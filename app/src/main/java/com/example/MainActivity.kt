@@ -424,8 +424,12 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(IronObsidian)) {
-        // Subtle animated video-style backdrop running smoothly behind the entire app
-        AnimatedGymBackdrop(modifier = Modifier.fillMaxSize(), overlayStrength = 0.88f)
+        // Full-screen looping realistic workout video running behind the entire app
+        AnimatedGymBackdrop(
+            modifier = Modifier.fillMaxSize(),
+            overlayStrength = 0.68f,
+            playing = !showSplash
+        )
 
         val triggerCheckForUpgrade: () -> Unit = {
             openNotificationPending = notifyOnOpenEnabled
@@ -1415,6 +1419,10 @@ private fun IronCoreDashboardScaffold(
                 },
                 onCacheCleared = { msg ->
                     coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                },
+                onGoHome = {
+                    selectedTab = 0
+                    showAppMenu = false
                 },
                 onDismiss = { showAppMenu = false }
             )

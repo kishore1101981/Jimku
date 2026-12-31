@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Watch
@@ -143,6 +144,7 @@ fun AppMenuSheet(
     onOpenWatchHub: () -> Unit,
     onExportCsv: () -> Unit,
     onCacheCleared: (String) -> Unit,
+    onGoHome: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -228,6 +230,34 @@ fun AppMenuSheet(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+
+            // ---- Quick Home Page Access ----
+            Button(
+                onClick = {
+                    onDismiss()
+                    onGoHome()
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NeonVolt,
+                    contentColor = OnNeonVolt
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("settings_go_home_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Home,
+                    contentDescription = "Open Home page",
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "OPEN HOME PAGE",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+                )
             }
 
             // ---- Connected User & Device Details ----

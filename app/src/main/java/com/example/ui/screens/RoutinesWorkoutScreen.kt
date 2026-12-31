@@ -926,11 +926,11 @@ private fun QuickAddPrDialog(
                 }
                 StickFigureGuide(
                     anim = selectedEx.anim,
-                    showPhaseBadge = false,
+                    showPhaseBadge = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(96.dp)
-                        .border(1.dp, NeonVolt.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                        .height(148.dp)
+                        .border(1.dp, NeonVolt.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                 )
                 OutlinedTextField(value, { value = it }, label = { Text("Value") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(unit, { unit = it }, label = { Text("Unit (kg, lb, s)") }, singleLine = true)

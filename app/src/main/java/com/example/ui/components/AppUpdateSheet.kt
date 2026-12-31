@@ -383,14 +383,21 @@ fun AppUpdateSheet(
                     title = "Update Available (Build ${updateState.availableVersionCode})",
                     body = "Download silently in the background while you keep training, then install with one tap."
                 )
-                is AppUpdateUiState.GitHubUpdateAvailable -> StatusBanner(
-                    icon = Icons.Rounded.RocketLaunch,
-                    tint = NeonVolt,
-                    title = "New GitHub Release: ${updateState.tagName}",
-                    body = updateState.releaseNotes.ifBlank {
-                        "${updateState.releaseName} is ready on ${updateState.repo}. Tap below to open the release page and install the new APK."
-                    }
-                )
+                is AppUpdateUiState.GitHubUpdateAvailable -> {
+                    val sizeText = if (updateState.apkSizeBytes > 0L) {
+                        val mb = updateState.apkSizeBytes / (1024.0 * 1024.0)
+                        String.format(Locale.US, " • %.1f MB", mb)
+                    } else ""
+                    val apkNote = updateState.apkFileName?.let { "APK: $it$sizeText\n" }.orEmpty()
+                    StatusBanner(
+                        icon = Icons.Rounded.RocketLaunch,
+                        tint = NeonVolt,
+                        title = "New GitHub Release: ${updateState.tagName}",
+                        body = apkNote + updateState.releaseNotes.ifBlank {
+                            "${updateState.releaseName} is ready on ${updateState.repo}. Tap Download APK below — wait for the full file to finish before tapping install."
+                        }
+                    )
+                }
                 is AppUpdateUiState.Error -> StatusBanner(
                     icon = Icons.Rounded.OpenInNew,
                     tint = CoralPulse,
@@ -455,8 +462,18 @@ fun AppUpdateSheet(
                     }
                 }
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
+                    val hasDirectApk = !updateState.apkDownloadUrl.isNullOrBlank()
+                    val sizeLabel = if (updateState.apkSizeBytes > 0L) {
+                        String.format(Locale.US, " (%.1f MB)", updateState.apkSizeBytes / (1024.0 * 1024.0))
+                    } else ""
                     Button(
-                        onClick = { JimkuAppUpdateController.openReleasePage(context, updateState.releaseUrl) },
+                        onClick = {
+                            JimkuAppUpdateController.openDirectApkDownload(
+                                context = context,
+                                apkDownloadUrl = updateState.apkDownloadUrl,
+                                fallbackReleaseUrl = updateState.releaseUrl
+                            )
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
@@ -464,9 +481,53 @@ fun AppUpdateSheet(
                             .height(52.dp)
                             .testTag("update_open_github_release_btn")
                     ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(
+                            if (hasDirectApk) Icons.Rounded.CloudDownload else Icons.Rounded.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text("OPEN RELEASE ${updateState.tagName}", fontWeight = FontWeight.Bold)
+                        Text(
+                            if (hasDirectApk) "DOWNLOAD ${updateState.tagName} APK$sizeLabel"
+                            else "OPEN RELEASE ${updateState.tagName}",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { JimkuAppUpdateController.openReleasePage(context, updateState.releaseUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("update_view_release_notes_btn")
+                    ) {
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("View Release Notes on GitHub")
+                    }
+                    // Clear fix card for Android's "App not installed" error
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(EmberAmber.copy(alpha = 0.10f))
+                            .border(1.dp, EmberAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Seeing \"App not installed\"?",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = EmberAmber,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "1. Let the full APK download finish before tapping open (avoid Source code zip).\n" +
+                                "2. Make sure at least 150 MB of storage is free.\n" +
+                                "3. If your older copy was built with a different signing key, uninstall it once first — your synced data returns when you sign back in.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 else -> {

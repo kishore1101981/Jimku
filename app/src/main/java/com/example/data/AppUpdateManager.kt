@@ -142,7 +142,10 @@ sealed interface AppUpdateUiState {
         val releaseNotes: String,
         val releaseUrl: String,
         val latestVersionCode: Int?,
-        val latestVersionName: String?
+        val latestVersionName: String?,
+        val apkDownloadUrl: String? = null,
+        val apkFileName: String? = null,
+        val apkSizeBytes: Long = 0L
     ) : AppUpdateUiState
 
     data class Downloading(
@@ -173,7 +176,10 @@ data class GitHubReleaseInfo(
     val releaseUrl: String,
     val latestVersionCode: Int?,
     val latestVersionName: String?,
-    val isNewer: Boolean
+    val isNewer: Boolean,
+    val apkDownloadUrl: String? = null,
+    val apkFileName: String? = null,
+    val apkSizeBytes: Long = 0L
 )
 
 /**
@@ -245,6 +251,26 @@ object GitHubReleaseChecker {
                 currentBuildCode = currentVersionCode,
                 currentVersionName = currentVersionName
             )
+            val assetsArray = json.optJSONArray("assets")
+            var apkDownloadUrl: String? = null
+            var apkFileName: String? = null
+            var apkSizeBytes = 0L
+            if (assetsArray != null) {
+                for (i in 0 until assetsArray.length()) {
+                    val asset = assetsArray.optJSONObject(i) ?: continue
+                    val name = asset.optString("name").trim()
+                    val dlUrl = asset.optString("browser_download_url").trim()
+                    if (name.endsWith(".apk", ignoreCase = true) &&
+                        dlUrl.startsWith("https://github.com/")
+                    ) {
+                        apkFileName = name
+                        apkDownloadUrl = dlUrl
+                        apkSizeBytes = asset.optLong("size", 0L).coerceAtLeast(0L)
+                        break
+                    }
+                }
+            }
+
             GitHubReleaseInfo(
                 repo = normalized,
                 tagName = tagName,
@@ -253,7 +279,10 @@ object GitHubReleaseChecker {
                 releaseUrl = htmlUrl,
                 latestVersionCode = remoteBuildCode,
                 latestVersionName = remoteVersionName,
-                isNewer = newer
+                isNewer = newer,
+                apkDownloadUrl = apkDownloadUrl,
+                apkFileName = apkFileName,
+                apkSizeBytes = apkSizeBytes
             )
         } catch (_: Exception) {
             null
@@ -414,7 +443,10 @@ class JimkuAppUpdateController(private val context: Context) {
                     releaseNotes = release.releaseNotes,
                     releaseUrl = release.releaseUrl,
                     latestVersionCode = release.latestVersionCode,
-                    latestVersionName = release.latestVersionName
+                    latestVersionName = release.latestVersionName,
+                    apkDownloadUrl = release.apkDownloadUrl,
+                    apkFileName = release.apkFileName,
+                    apkSizeBytes = release.apkSizeBytes
                 )
             } else if (release != null) {
                 _state.value = AppUpdateUiState.UpToDate(
@@ -579,6 +611,18 @@ class JimkuAppUpdateController(private val context: Context) {
             } catch (_: ActivityNotFoundException) {
                 // No browser available
             }
+        }
+
+        fun openDirectApkDownload(context: Context, apkDownloadUrl: String?, fallbackReleaseUrl: String) {
+            val targetUrl = if (!apkDownloadUrl.isNullOrBlank() &&
+                apkDownloadUrl.startsWith("https://github.com/") &&
+                apkDownloadUrl.contains(".apk", ignoreCase = true)
+            ) {
+                apkDownloadUrl
+            } else {
+                fallbackReleaseUrl
+            }
+            openReleasePage(context, targetUrl)
         }
 
         fun openReleasesHome(context: Context, repo: String) {

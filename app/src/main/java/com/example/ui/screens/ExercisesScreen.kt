@@ -66,7 +66,8 @@ import com.example.data.FocusArea
 import com.example.ui.components.CelebrationData
 import com.example.ui.components.CelebrationMessages
 import com.example.ui.components.IronCard
-import com.example.ui.components.StickFigureGuide
+import com.example.ui.components.RealisticExerciseThumbnail
+import com.example.ui.components.RealisticExerciseVideoGuide
 import com.example.ui.components.StickManCelebrationDialog
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
@@ -105,9 +106,9 @@ fun ExercisesScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Text("ANIMATED EXERCISE ATLAS", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+        Text("REALISTIC VIDEO ATLAS", style = MaterialTheme.typography.headlineLarge, color = Color.White)
         Text(
-            text = "${filtered.size} weightlifting & cardio guides with stick-figure animation",
+            text = "${filtered.size} weightlifting & cardio guides with realistic HD video",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -210,16 +211,16 @@ fun ExercisesScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        StickFigureGuide(
+                        RealisticExerciseThumbnail(
                             anim = ex.anim,
-                            showPhaseBadge = false,
                             accentColor = when (ex.category) {
                                 com.example.data.ExerciseCategory.CARDIO -> SteelCyan
                                 else -> NeonVolt
                             },
+                            contentDescription = "${ex.name} realistic form video thumbnail",
                             modifier = Modifier
                                 .size(84.dp)
-                                .border(1.dp, IronOutline, RoundedCornerShape(16.dp))
+                                .border(1.dp, IronOutline, RoundedCornerShape(14.dp))
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -280,14 +281,14 @@ fun ExercisesScreen(
                 Text(text = ex.name, style = MaterialTheme.typography.displayMedium, color = Color.White)
                 Spacer(Modifier.height(10.dp))
 
-                StickFigureGuide(
+                RealisticExerciseVideoGuide(
                     anim = ex.anim,
                     playing = playing,
                     speedMultiplier = speed,
                     accentColor = if (ex.category == com.example.data.ExerciseCategory.CARDIO) SteelCyan else NeonVolt,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(230.dp)
+                        .height(320.dp)
                         .border(1.dp, NeonVolt.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                 )
 

@@ -86,10 +86,11 @@ fun ExerciseMiniSample(
             .padding(vertical = if (showLabel) 2.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        StickFigureGuide(
+        RealisticExerciseThumbnail(
             anim = exercise.anim,
-            showPhaseBadge = false,
             accentColor = accent,
+            showPlayBadge = size >= 44.dp,
+            contentDescription = "${exercise.name} form video preview",
             modifier = Modifier
                 .size(size)
                 .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
@@ -148,14 +149,14 @@ fun ExerciseSampleDialog(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                StickFigureGuide(
+                RealisticExerciseVideoGuide(
                     anim = exercise.anim,
                     playing = playing,
                     speedMultiplier = speed,
                     accentColor = accent,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(195.dp)
+                        .height(280.dp)
                         .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                 )
 

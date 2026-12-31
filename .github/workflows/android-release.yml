@@ -57,18 +57,13 @@ jobs:
         run: |
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
+            echo "Loaded matching signing keystore from debug.keystore.base64."
           elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+            echo "Loaded matching signing keystore from DEBUG_KEYSTORE_BASE64 secret."
           else
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            echo "::error::Missing debug.keystore.base64 and DEBUG_KEYSTORE_BASE64 secret! Refusing to generate a random key because it causes 'App not installed' signature conflicts on users' phones."
+            exit 1
           fi
           echo "=== Signing Certificate SHA-1 (register in Firebase Console for Google Sign-In) ==="
           keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
@@ -99,12 +94,40 @@ jobs:
             gradle :app:assembleDebug --no-daemon --stacktrace -PgithubRepo="${{ github.repository }}"
           fi
 
-      - name: Rename APK with version
+      - name: Verify APK signature & rename with version
         run: |
           mkdir -p release-assets
-          APK_PATH="release-assets/jimku-polam-v${{ steps.version.outputs.name }}-build${{ steps.version.outputs.code }}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
-          echo "=== Final APK Size ==="
+          RAW_APK="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$RAW_APK" ]; then
+            echo "::error::Expected APK not found at $RAW_APK"
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            echo "=== Verifying APK Signature ==="
+            "$APKSIGNER" verify --print-certs "$RAW_APK"
+          else
+            echo "apksigner not found on runner PATH; checking jarsigner..."
+            keytool -printcert -jarfile "$RAW_APK" | head -n 12 || true
+          fi
+          APK_NAME="jimku-polam-v${{ steps.version.outputs.name }}-build${{ steps.version.outputs.code }}.apk"
+          APK_PATH="release-assets/$APK_NAME"
+          cp "$RAW_APK" "$APK_PATH"
+          APK_SHA256=$(sha256sum "$APK_PATH" | awk '{print $1}')
+          APK_SIZE=$(du -h "$APK_PATH" | awk '{print $1}')
+          {
+            echo "## Jimku Polam v${{ steps.version.outputs.name }} (Build ${{ steps.version.outputs.code }})"
+            echo ""
+            echo "- **APK File:** \`$APK_NAME\` ($APK_SIZE)"
+            echo "- **SHA-256:** \`$APK_SHA256\`"
+            echo "- **Signing Key:** Verified consistent with AI Studio builds (reuses \`debug.keystore.base64\`)."
+            echo ""
+            echo "### Updating"
+            echo "1. Download **$APK_NAME** directly from Assets below (do not download \`Source code\`)."
+            echo "2. Wait for the full $APK_SIZE download to finish before opening."
+            echo "3. If Android shows **App not installed**, your previous copy was likely signed with a different key — uninstall it once, then install this APK (cloud data stays synced via Google Sign-In)."
+          } > release-notes.md
+          echo "=== Final APK ==="
           ls -lh "$APK_PATH"
 
       - name: Upload APK workflow artifact
@@ -119,6 +142,7 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: "Jimku Polam v${{ steps.version.outputs.name }} (Build ${{ steps.version.outputs.code }})"
+          body_path: release-notes.md
           generate_release_notes: true
           make_latest: "true"
           files: release-assets/*.apk

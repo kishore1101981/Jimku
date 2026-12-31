@@ -89,7 +89,6 @@ import com.example.ui.components.BmiGaugeBar
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.IronCard
-import com.example.ui.components.JimkuPolamEmblem
 import com.example.ui.components.MacroRings
 import com.example.ui.components.MetricPill
 import com.example.ui.components.SparklineChart
@@ -144,7 +143,6 @@ fun HomeDashboardScreen(
     val dailyQuote = remember(dayIndex) { ExerciseCatalog.quotes[dayIndex % ExerciseCatalog.quotes.size] }
     var showEditHealthDialog by remember { mutableStateOf(false) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
-    var showFullEmblem by remember { mutableStateOf(false) }
     val logoTripleTap = remember { TripleTapDetector() }
     val appNameTripleTap = remember { TripleTapDetector() }
     val logoGlowTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "home_logo_glow")
@@ -293,16 +291,6 @@ fun HomeDashboardScreen(
                     }
                 }
             }
-        }
-
-        // ---- Animated Symbol-to-Gym-Equipment Emblem Card ----
-        item {
-            JimkuPolamEmblem(
-                compact = true,
-                modifier = Modifier
-                    .clickable { showFullEmblem = true }
-                    .testTag("home_jimku_emblem_card")
-            )
         }
 
         // ---- Daily Legendary Bodybuilder Quote ----
@@ -577,30 +565,6 @@ fun HomeDashboardScreen(
             exercise = ex,
             onDismiss = { sampleExercise = null }
         )
-    }
-
-    if (showFullEmblem) {
-        Dialog(
-            onDismissRequest = { showFullEmblem = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                JimkuPolamEmblem(compact = false)
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = { showFullEmblem = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                    modifier = Modifier.height(48.dp)
-                ) {
-                    Text("CLOSE", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                }
-            }
-        }
     }
 }
 

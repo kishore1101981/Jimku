@@ -8,10 +8,13 @@ import com.google.firebase.firestore.ServerTimestamp
 
 enum class FocusArea(val label: String, val wireName: String) {
     FULL_BODY("Full Body", "FULL_BODY"),
-    ABS("Abs", "ABS"),
     CHEST("Chest", "CHEST"),
     BACK("Back", "BACK"),
-    LEGS("Legs", "LEGS");
+    SHOULDERS("Shoulders", "SHOULDERS"),
+    ARMS("Arms", "ARMS"),
+    LEGS("Legs & Glutes", "LEGS"),
+    ABS("Core & Abs", "ABS"),
+    CARDIO("Cardio", "CARDIO");
 
     companion object {
         fun fromWire(raw: String?): FocusArea =
@@ -38,20 +41,28 @@ enum class ExerciseCategory(val label: String) {
 
 enum class StickFigureAnim {
     BENCH_PRESS,
+    CHEST_PRESS_ALT,
     PUSH_UP,
     SQUAT,
+    SQUAT_ALT,
     DEADLIFT,
     OVERHEAD_PRESS,
+    ARNOLD_PRESS,
     PULL_UP,
+    LAT_PULLDOWN,
     ROW,
     CURL,
+    HAMMER_CURL,
+    TRICEP_EXTENSION,
     PLANK,
     CRUNCH,
     LEG_RAISE,
     LUNGE,
+    LUNGE_ALT,
     BURPEE,
     JUMPING_JACK,
     SPRINT,
+    TREADMILL,
     JUMP_ROPE,
     KETTLEBELL_SWING,
     DIP

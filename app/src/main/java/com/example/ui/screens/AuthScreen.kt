@@ -69,8 +69,6 @@ import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
-import com.example.ui.components.AnimatedGymBackdrop
-import com.example.ui.components.JimkuPolamEmblem
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.attemptAutoSignIn
@@ -135,8 +133,6 @@ fun AuthScreen(
     val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_neon_silhouette_1798691489204) else null
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Looping cinematic animated gym video-style backdrop
-        AnimatedGymBackdrop(modifier = Modifier.fillMaxSize(), overlayStrength = 0.72f)
 
         Column(
             modifier = Modifier
@@ -250,7 +246,14 @@ fun AuthScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                Box(
+                Text(
+                    text = "JIMKU POLAM",
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 2.4.sp
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .clickable(
                             indication = null,
@@ -261,12 +264,10 @@ fun AuthScreen(
                             }
                         }
                         .testTag("auth_app_name_easter_egg_trigger")
-                ) {
-                    JimkuPolamEmblem(compact = true)
-                }
-                Spacer(Modifier.height(8.dp))
+                )
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "ANIMATED FORM • AI MACROS • LIVE IRON",
+                    text = "HD FORM VIDEOS • AI MACROS • LIVE IRON",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
                     color = NeonVolt
                 )
@@ -274,7 +275,7 @@ fun AuthScreen(
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = "Built for lifters who own every rep. Animated stick-figure guides, PR vaults, AI meal scanning, and offline-ready cloud sync.",
+                    text = "Built for lifters who own every rep. Realistic HD workout videos, PR vaults, AI meal scanning, and offline-ready cloud sync.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
