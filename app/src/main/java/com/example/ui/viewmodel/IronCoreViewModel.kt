@@ -1,0 +1,476 @@
+package com.example.ui.viewmodel
+
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.ActiveSetState
+import com.example.data.Challenge
+import com.example.data.DifficultyLevel
+import com.example.data.ExerciseCatalog
+import com.example.data.FeedPost
+import com.example.data.FocusArea
+import com.example.data.HealthDailyLog
+import com.example.data.IronCoreRepository
+import com.example.data.MealAiScanner
+import com.example.data.MealLog
+import com.example.data.MealMacroEstimate
+import com.example.data.PersonalRecord
+import com.example.data.ProgressPhotoMeta
+import com.example.data.UserProfile
+import com.example.data.WorkoutLog
+import com.example.data.WorkoutRoutine
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+private const val TAG = "IronCoreVM"
+
+sealed interface DataUiState<out T> {
+    data object Loading : DataUiState<Nothing>
+    data class Success<T>(val data: T) : DataUiState<T>
+    data class Error(val message: String) : DataUiState<Nothing>
+}
+
+sealed interface MealScanUiState {
+    data object Idle : MealScanUiState
+    data object Scanning : MealScanUiState
+    data class Success(val estimate: MealMacroEstimate) : MealScanUiState
+    data class Error(val message: String) : MealScanUiState
+}
+
+data class ActiveWorkoutState(
+    val routineName: String,
+    val focusArea: FocusArea,
+    val restSecondsDefault: Int,
+    val sets: List<ActiveSetState>,
+    val elapsedSeconds: Long = 0L,
+    val restRemainingSeconds: Int = 0,
+    val resting: Boolean = false,
+    val timerRunning: Boolean = false
+)
+
+class IronCoreViewModel(
+    private val repository: IronCoreRepository,
+    private val aiScanner: MealAiScanner = MealAiScanner()
+) : ViewModel() {
+
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val events: SharedFlow<String> = _events.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.ensureUserProfile().onFailure { err ->
+                _events.tryEmit("Profile sync warning: ${err.localizedMessage ?: "offline"}")
+            }
+        }
+    }
+
+    private fun <T> kotlinx.coroutines.flow.Flow<T>.toDataState(label: String): StateFlow<DataUiState<T>> =
+        map<T, DataUiState<T>> { DataUiState.Success(it) }
+            .catch { error ->
+                val fsError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (fsError == null && error is CancellationException) throw error
+                val root = fsError ?: error
+                emit(DataUiState.Error(root.message ?: "Failed to load $label"))
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000L),
+                initialValue = DataUiState.Loading
+            )
+
+    val profileState: StateFlow<DataUiState<UserProfile?>> =
+        repository.observeProfile().toDataState("profile")
+
+    val personalRecordsState: StateFlow<DataUiState<List<PersonalRecord>>> =
+        repository.observePersonalRecords().toDataState("personal records")
+
+    val routinesState: StateFlow<DataUiState<List<WorkoutRoutine>>> =
+        repository.observeRoutines().toDataState("routines")
+
+    val workoutLogsState: StateFlow<DataUiState<List<WorkoutLog>>> =
+        repository.observeWorkoutLogs().toDataState("workout logs")
+
+    val healthLogsState: StateFlow<DataUiState<List<HealthDailyLog>>> =
+        repository.observeHealthLogs().toDataState("health metrics")
+
+    val mealsState: StateFlow<DataUiState<List<MealLog>>> =
+        repository.observeMeals().toDataState("meals")
+
+    val progressPhotosState: StateFlow<DataUiState<List<ProgressPhotoMeta>>> =
+        repository.observeProgressPhotos().toDataState("progress photos")
+
+    val feedState: StateFlow<DataUiState<List<FeedPost>>> =
+        repository.observeFeedPosts().toDataState("community feed")
+
+    val challengesState: StateFlow<DataUiState<List<Challenge>>> =
+        repository.observeChallenges().toDataState("challenges")
+
+    // ---- AI Meal Photo Scanner State ----
+    private val _mealScanState = MutableStateFlow<MealScanUiState>(MealScanUiState.Idle)
+    val mealScanState: StateFlow<MealScanUiState> = _mealScanState.asStateFlow()
+
+    fun scanMealBitmap(bitmap: Bitmap, hint: String = "") {
+        viewModelScope.launch {
+            _mealScanState.value = MealScanUiState.Scanning
+            try {
+                val result = aiScanner.analyzeMealPhoto(bitmap, hint)
+                _mealScanState.value = MealScanUiState.Success(result)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "AI meal scan timed out", e)
+                _mealScanState.value = MealScanUiState.Error("Analysis timed out. Please retry with a clearer photo.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI meal scan failed", e)
+                _mealScanState.value = MealScanUiState.Error(e.localizedMessage ?: "Failed to analyze meal photo.")
+            }
+        }
+    }
+
+    fun clearMealScan() {
+        _mealScanState.value = MealScanUiState.Idle
+    }
+
+    // ---- Active Workout Session & Timer ----
+    private val _activeWorkout = MutableStateFlow<ActiveWorkoutState?>(null)
+    val activeWorkout: StateFlow<ActiveWorkoutState?> = _activeWorkout.asStateFlow()
+
+    private var timerJob: Job? = null
+
+    fun startWorkout(name: String, focusArea: FocusArea, exerciseIds: List<String>, restSeconds: Int) {
+        val sets = exerciseIds.flatMap { id ->
+            val ex = ExerciseCatalog.byId(id)
+            val displayName = ex?.name ?: id
+            val count = ex?.defaultSets ?: 3
+            val target = ex?.defaultReps ?: "10"
+            (1..count).map { num ->
+                ActiveSetState(
+                    exerciseId = id,
+                    exerciseName = displayName,
+                    setNumber = num,
+                    targetReps = target,
+                    weightKg = 40.0,
+                    reps = 10,
+                    done = false
+                )
+            }
+        }
+        timerJob?.cancel()
+        _activeWorkout.value = ActiveWorkoutState(
+            routineName = name,
+            focusArea = focusArea,
+            restSecondsDefault = restSeconds.coerceIn(15, 300),
+            sets = sets,
+            elapsedSeconds = 0L,
+            timerRunning = false
+        )
+    }
+
+    fun toggleWorkoutTimer() {
+        val curr = _activeWorkout.value ?: return
+        val nextRunning = !curr.timerRunning
+        _activeWorkout.value = curr.copy(timerRunning = nextRunning)
+        if (nextRunning) {
+            startTimerLoop()
+        } else {
+            timerJob?.cancel()
+        }
+    }
+
+    private fun startTimerLoop() {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val curr = _activeWorkout.value ?: break
+                if (!curr.timerRunning) break
+                val nextRest = if (curr.resting && curr.restRemainingSeconds > 0) {
+                    curr.restRemainingSeconds - 1
+                } else {
+                    0
+                }
+                val stillResting = curr.resting && nextRest > 0
+                _activeWorkout.value = curr.copy(
+                    elapsedSeconds = curr.elapsedSeconds + 1L,
+                    restRemainingSeconds = nextRest,
+                    resting = stillResting
+                )
+            }
+        }
+    }
+
+    fun toggleSetDone(index: Int, startRest: Boolean = true) {
+        val curr = _activeWorkout.value ?: return
+        if (index !in curr.sets.indices) return
+        val updated = curr.sets.toMutableList()
+        val nowDone = !updated[index].done
+        updated[index] = updated[index].copy(done = nowDone)
+        _activeWorkout.value = curr.copy(
+            sets = updated,
+            resting = if (nowDone && startRest) true else curr.resting,
+            restRemainingSeconds = if (nowDone && startRest) curr.restSecondsDefault else curr.restRemainingSeconds
+        )
+    }
+
+    fun updateSetWeightReps(index: Int, weightKg: Double, reps: Int) {
+        val curr = _activeWorkout.value ?: return
+        if (index !in curr.sets.indices) return
+        val updated = curr.sets.toMutableList()
+        updated[index] = updated[index].copy(
+            weightKg = weightKg.coerceIn(0.0, 1000.0),
+            reps = reps.coerceIn(1, 500)
+        )
+        _activeWorkout.value = curr.copy(sets = updated)
+    }
+
+    fun adjustRest(deltaSeconds: Int) {
+        val curr = _activeWorkout.value ?: return
+        val next = (curr.restRemainingSeconds + deltaSeconds).coerceIn(0, 600)
+        _activeWorkout.value = curr.copy(
+            restRemainingSeconds = next,
+            resting = next > 0
+        )
+    }
+
+    fun cancelActiveWorkout() {
+        timerJob?.cancel()
+        _activeWorkout.value = null
+    }
+
+    fun finishActiveWorkout(notes: String, postToFeed: Boolean) {
+        val curr = _activeWorkout.value ?: return
+        val profile = (profileState.value as? DataUiState.Success)?.data
+        val completedSets = curr.sets.filter { it.done }
+        val volumeKg = completedSets.sumOf { it.weightKg * it.reps }
+        val estCalories = ((curr.elapsedSeconds / 60.0) * 7.5 + completedSets.size * 8.0).toLong().coerceAtLeast(25L)
+
+        viewModelScope.launch {
+            repository.logCompletedWorkout(
+                routineName = curr.routineName,
+                focusArea = curr.focusArea,
+                durationSeconds = curr.elapsedSeconds,
+                setsCompleted = completedSets.size.toLong(),
+                totalVolumeKg = volumeKg,
+                caloriesBurned = estCalories,
+                notes = notes,
+                postToFeed = postToFeed,
+                authorName = profile?.displayName ?: "Iron Athlete",
+                currentStreak = profile?.streakDays ?: 0L
+            ).onSuccess {
+                timerJob?.cancel()
+                _activeWorkout.value = null
+                _events.tryEmit(if (postToFeed) "Workout saved & posted to live feed!" else "Workout saved to IronCore!")
+            }.onFailure { err ->
+                _events.tryEmit("Could not save workout: ${err.localizedMessage ?: "error"}")
+            }
+        }
+    }
+
+    // ---- Mutations ----
+    fun updateProfile(
+        displayName: String? = null,
+        heightCm: Double? = null,
+        unitSystem: String? = null,
+        proUnlocked: Boolean? = null,
+        reminderEnabled: Boolean? = null,
+        reminderHour: Long? = null,
+        reminderMinute: Long? = null
+    ) {
+        viewModelScope.launch {
+            repository.updateProfile(
+                displayName = displayName,
+                heightCm = heightCm,
+                unitSystem = unitSystem,
+                proUnlocked = proUnlocked,
+                reminderEnabled = reminderEnabled,
+                reminderHour = reminderHour,
+                reminderMinute = reminderMinute
+            ).onSuccess {
+                _events.tryEmit("Profile updated")
+            }.onFailure { err ->
+                _events.tryEmit("Update failed: ${err.localizedMessage ?: "error"}")
+            }
+        }
+    }
+
+    fun addPr(exerciseId: String, exerciseName: String, focusArea: FocusArea, value: Double, unit: String, reps: Int, notes: String) {
+        viewModelScope.launch {
+            repository.addPersonalRecord(exerciseId, exerciseName, focusArea, value, unit, reps, notes)
+                .onSuccess { _events.tryEmit("New PR logged for $exerciseName!") }
+                .onFailure { err -> _events.tryEmit("PR save failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun deletePr(id: String) {
+        viewModelScope.launch {
+            repository.deletePersonalRecord(id)
+                .onFailure { err -> _events.tryEmit("Delete failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun addCustomRoutine(name: String, focusArea: FocusArea, level: DifficultyLevel, exerciseIds: List<String>, restSeconds: Int) {
+        viewModelScope.launch {
+            val estMins = (exerciseIds.size * 9).coerceIn(15, 120)
+            repository.addRoutine(name, focusArea, level, exerciseIds, restSeconds, estMins)
+                .onSuccess { _events.tryEmit("Routine '$name' created!") }
+                .onFailure { err -> _events.tryEmit("Routine error: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun deleteRoutine(id: String) {
+        viewModelScope.launch {
+            repository.deleteRoutine(id)
+                .onFailure { err -> _events.tryEmit("Delete failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun saveTodayHealth(weightKg: Double, steps: Long, waterMl: Long, heartRateBpm: Long, sleepHours: Double, caloriesBurned: Long) {
+        viewModelScope.launch {
+            repository.upsertTodayHealthLog(
+                weightKg = weightKg,
+                steps = steps,
+                waterMl = waterMl,
+                heartRateBpm = heartRateBpm,
+                sleepHours = sleepHours,
+                caloriesBurned = caloriesBurned
+            ).onSuccess { _events.tryEmit("Health metrics synced") }
+                .onFailure { err -> _events.tryEmit("Health sync failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun addWaterQuick(addMl: Long) {
+        val list = (healthLogsState.value as? DataUiState.Success)?.data.orEmpty()
+        val today = IronCoreRepository.todayDateKey()
+        val current = list.firstOrNull { it.dateKey == today } ?: list.firstOrNull()
+        saveTodayHealth(
+            weightKg = current?.weightKg ?: 75.0,
+            steps = current?.steps ?: 0L,
+            waterMl = (current?.waterMl ?: 0L) + addMl,
+            heartRateBpm = current?.heartRateBpm ?: 68L,
+            sleepHours = current?.sleepHours ?: 7.0,
+            caloriesBurned = current?.caloriesBurned ?: 1800L
+        )
+    }
+
+    fun saveMeal(
+        mealName: String,
+        calories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double,
+        aiAnalyzed: Boolean,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            repository.addMeal(
+                mealName = mealName,
+                calories = calories,
+                proteinG = proteinG,
+                carbsG = carbsG,
+                fatG = fatG,
+                fiberG = fiberG,
+                aiAnalyzed = aiAnalyzed,
+                notes = notes
+            ).onSuccess {
+                _mealScanState.value = MealScanUiState.Idle
+                _events.tryEmit("Meal '$mealName' logged!")
+            }.onFailure { err ->
+                _events.tryEmit("Meal save failed: ${err.localizedMessage ?: "error"}")
+            }
+        }
+    }
+
+    fun deleteMeal(id: String) {
+        viewModelScope.launch {
+            repository.deleteMeal(id)
+                .onFailure { err -> _events.tryEmit("Delete failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun addProgressPhotoMeta(localFileName: String, label: String, weightKg: Double, dayNumber: Int) {
+        viewModelScope.launch {
+            repository.addProgressPhotoMeta(localFileName, label, weightKg, dayNumber)
+                .onSuccess { _events.tryEmit("Encrypted Day-$dayNumber photo saved!") }
+                .onFailure { err -> _events.tryEmit("Photo metadata error: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun createPost(routineName: String, focusArea: FocusArea, caption: String) {
+        val profile = (profileState.value as? DataUiState.Success)?.data
+        viewModelScope.launch {
+            repository.createFeedPost(
+                authorName = profile?.displayName ?: "Iron Athlete",
+                routineName = routineName,
+                focusArea = focusArea,
+                durationSeconds = 2400L,
+                setsCompleted = 12L,
+                totalVolumeKg = 3200.0,
+                caption = caption,
+                streakDays = profile?.streakDays ?: 1L
+            ).onSuccess { _events.tryEmit("Posted to live feed!") }
+                .onFailure { err -> _events.tryEmit("Post failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun toggleLike(postId: String) {
+        viewModelScope.launch {
+            repository.toggleFeedLike(postId)
+                .onFailure { err -> _events.tryEmit("Could not update fist bump: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun deleteFeedPost(postId: String) {
+        viewModelScope.launch {
+            repository.deleteFeedPost(postId)
+                .onSuccess { _events.tryEmit("Post removed") }
+                .onFailure { err -> _events.tryEmit("Delete failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun createChallenge(title: String, description: String, targetLabel: String, focusArea: FocusArea, durationDays: Int) {
+        val profile = (profileState.value as? DataUiState.Success)?.data
+        viewModelScope.launch {
+            repository.createChallenge(
+                creatorName = profile?.displayName ?: "Iron Athlete",
+                title = title,
+                description = description,
+                targetLabel = targetLabel,
+                focusArea = focusArea,
+                durationDays = durationDays
+            ).onSuccess { _events.tryEmit("Challenge launched!") }
+                .onFailure { err -> _events.tryEmit("Challenge error: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun joinChallenge(challengeId: String) {
+        val profile = (profileState.value as? DataUiState.Success)?.data
+        viewModelScope.launch {
+            repository.joinChallenge(challengeId, profile?.displayName ?: "Iron Athlete")
+                .onSuccess { _events.tryEmit("You joined the challenge!") }
+                .onFailure { err -> _events.tryEmit("Join failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    override fun onCleared() {
+        timerJob?.cancel()
+        super.onCleared()
+    }
+}

@@ -1,0 +1,500 @@
+package com.example.ui.components
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.util.Log
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.example.R
+import com.example.ui.theme.CoralPulse
+import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.IronOutline
+import com.example.ui.theme.IronSurfaceContainer
+import com.example.ui.theme.IronSurfaceHigh
+import com.example.ui.theme.NeonVolt
+import com.example.ui.theme.OnNeonVolt
+import com.example.ui.theme.SteelCyan
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+import com.google.firebase.Firebase
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+
+// ---- Auth Helpers (Credential Manager + One Option Per Request) ----
+
+tailrec fun Context?.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+fun attemptAutoSignIn(
+    context: Context,
+    credentialManager: CredentialManager,
+    onAuthSuccess: () -> Unit,
+    onUnauthenticated: () -> Unit,
+    scope: CoroutineScope
+) {
+    if (Firebase.auth.currentUser != null) {
+        onAuthSuccess()
+        return
+    }
+    val activity = context.findActivity() ?: run {
+        onUnauthenticated()
+        return
+    }
+    val clientId = try {
+        context.getString(R.string.default_web_client_id)
+    } catch (_: Exception) {
+        onUnauthenticated()
+        return
+    }
+    val googleIdOption = GetGoogleIdOption.Builder()
+        .setFilterByAuthorizedAccounts(true)
+        .setServerClientId(clientId)
+        .setAutoSelectEnabled(true)
+        .build()
+    val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
+    scope.launch {
+        try {
+            val cred = credentialManager.getCredential(activity, request).credential
+            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                onAuthSuccess()
+            } else {
+                onUnauthenticated()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            onUnauthenticated()
+        }
+    }
+}
+
+fun onGoogleSignInClicked(
+    context: Context,
+    credentialManager: CredentialManager,
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+    scope: CoroutineScope,
+    onAuthCancelled: () -> Unit = {}
+) {
+    val activity = context.findActivity() ?: run {
+        onAuthError("Unable to launch Google Sign-In without an Activity context.")
+        return
+    }
+    val clientId = try {
+        context.getString(R.string.default_web_client_id)
+    } catch (_: Exception) {
+        onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
+        return
+    }
+    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+    val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+    scope.launch {
+        try {
+            val cred = credentialManager.getCredential(activity, request).credential
+            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                onAuthSuccess()
+            } else {
+                onAuthError("Unexpected credential type returned.")
+            }
+        } catch (e: GetCredentialCancellationException) {
+            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+            onAuthCancelled()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Auth", "Google Sign-In failed", e)
+            onAuthError(e.localizedMessage ?: "Sign in failed.")
+        }
+    }
+}
+
+fun signOutUser(
+    credentialManager: CredentialManager,
+    scope: CoroutineScope,
+    onComplete: () -> Unit = {}
+) {
+    scope.launch {
+        withContext(NonCancellable) {
+            try {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: Exception) {
+                Log.w("Auth", "Failed to clear credential state: ${e.message}")
+            } finally {
+                Firebase.auth.signOut()
+                onComplete()
+            }
+        }
+    }
+}
+
+@Composable
+fun GoogleSignInButton(
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    var isLoading by remember { mutableStateOf(false) }
+
+    Button(
+        onClick = {
+            isLoading = true
+            onGoogleSignInClicked(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = {
+                    isLoading = false
+                    onAuthSuccess()
+                },
+                onAuthError = { msg ->
+                    isLoading = false
+                    onAuthError(msg)
+                },
+                scope = scope,
+                onAuthCancelled = { isLoading = false }
+            )
+        },
+        enabled = !isLoading,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = NeonVolt,
+            contentColor = OnNeonVolt
+        ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier
+            .height(54.dp)
+            .testTag("google_sign_in_button")
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = OnNeonVolt,
+                strokeWidth = 2.5.dp
+            )
+        } else {
+            Text(
+                text = "SIGN IN WITH GOOGLE",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            )
+        }
+    }
+}
+
+// ---- Reusable IronCore UI Primitives ----
+
+@Composable
+fun IronCard(
+    modifier: Modifier = Modifier,
+    borderColor: Color = IronOutline.copy(alpha = 0.65f),
+    containerColor: Color = IronSurfaceContainer,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        content = content
+    )
+}
+
+@Composable
+fun MetricPill(
+    label: String,
+    value: String,
+    accent: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    IronCard(
+        modifier = modifier,
+        borderColor = accent.copy(alpha = 0.28f)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = accent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Text(
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+fun BmiGaugeBar(bmi: Double, modifier: Modifier = Modifier) {
+    val clamped = bmi.coerceIn(14.0, 38.0)
+    val progress = ((clamped - 14.0) / 24.0).toFloat()
+    val (zoneLabel, zoneColor) = when {
+        bmi < 18.5 -> "Underweight" to SteelCyan
+        bmi < 25.0 -> "Optimal" to NeonVolt
+        bmi < 30.0 -> "Overweight" to EmberAmber
+        else -> "High" to CoralPulse
+    }
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "BMI ${"%.1f".format(bmi)}",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = zoneLabel.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = zoneColor
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+        ) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(SteelCyan, NeonVolt, EmberAmber, CoralPulse)
+                ),
+                size = size
+            )
+            val markerX = (size.width * progress).coerceIn(6f, size.width - 6f)
+            drawCircle(
+                color = IronObsidian,
+                radius = 7.dp.toPx(),
+                center = Offset(markerX, size.height / 2f)
+            )
+            drawCircle(
+                color = Color.White,
+                radius = 4.dp.toPx(),
+                center = Offset(markerX, size.height / 2f)
+            )
+        }
+    }
+}
+
+@Composable
+fun MacroRings(
+    proteinG: Double,
+    carbsG: Double,
+    fatG: Double,
+    targetProtein: Double = 160.0,
+    targetCarbs: Double = 240.0,
+    targetFat: Double = 70.0,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        SingleRing("PROTEIN", "${proteinG.toInt()}g", (proteinG / targetProtein).toFloat().coerceIn(0f, 1f), NeonVolt)
+        SingleRing("CARBS", "${carbsG.toInt()}g", (carbsG / targetCarbs).toFloat().coerceIn(0f, 1f), SteelCyan)
+        SingleRing("FAT", "${fatG.toInt()}g", (fatG / targetFat).toFloat().coerceIn(0f, 1f), EmberAmber)
+    }
+}
+
+@Composable
+private fun SingleRing(label: String, value: String, progress: Float, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val stroke = 7.dp.toPx()
+                drawArc(
+                    color = color.copy(alpha = 0.16f),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                    topLeft = Offset(stroke / 2, stroke / 2),
+                    size = Size(size.width - stroke, size.height - stroke)
+                )
+                drawArc(
+                    color = color,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                    topLeft = Offset(stroke / 2, stroke / 2),
+                    size = Size(size.width - stroke, size.height - stroke)
+                )
+            }
+            Text(text = value, style = MaterialTheme.typography.labelMedium, color = color)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+fun SparklineChart(
+    values: List<Float>,
+    color: Color = NeonVolt,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        if (values.size < 2) {
+            drawLine(
+                color = color.copy(alpha = 0.35f),
+                start = Offset(0f, size.height * 0.5f),
+                end = Offset(size.width, size.height * 0.5f),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            return@Canvas
+        }
+        val min = values.minOrNull() ?: 0f
+        val max = values.maxOrNull() ?: 1f
+        val range = (max - min).takeIf { it > 0.001f } ?: 1f
+        val stepX = size.width / (values.size - 1)
+        val path = Path()
+        values.forEachIndexed { idx, v ->
+            val x = idx * stepX
+            val y = size.height - ((v - min) / range) * size.height * 0.8f - size.height * 0.1f
+            if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+        val lastX = (values.size - 1) * stepX
+        val lastY = size.height - ((values.last() - min) / range) * size.height * 0.8f - size.height * 0.1f
+        drawCircle(color.copy(alpha = 0.25f), radius = 7.dp.toPx(), center = Offset(lastX, lastY))
+        drawCircle(color, radius = 3.5.dp.toPx(), center = Offset(lastX, lastY))
+    }
+}
+
+@Composable
+fun WearOsPreviewDial(
+    heartRate: Long,
+    timerText: String,
+    setsCompleted: Int,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(148.dp)
+            .clip(CircleShape)
+            .background(IronObsidian),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 6.dp.toPx()
+            drawCircle(
+                color = IronSurfaceHigh,
+                style = Stroke(stroke)
+            )
+            drawArc(
+                color = NeonVolt,
+                startAngle = -90f,
+                sweepAngle = 240f,
+                useCenter = false,
+                style = Stroke(stroke, cap = StrokeCap.Round),
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke)
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("IRONCORE", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+            Text(timerText, style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$heartRate bpm", style = MaterialTheme.typography.labelSmall, color = CoralPulse)
+                Spacer(Modifier.width(6.dp))
+                Text("${setsCompleted} sets", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+            }
+        }
+    }
+}

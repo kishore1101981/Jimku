@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private athlete profile, streak counter, height, unit preferences, and pro support status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Athlete display name." },
+        "email": { "type": "string", "description": "Private user email from Google Sign-In." },
+        "heightCm": { "type": "number", "description": "User height in centimeters for BMI calculation." },
+        "streakDays": { "type": "integer", "description": "Current consecutive workout streak days." },
+        "totalWorkouts": { "type": "integer", "description": "Total logged workouts." },
+        "proUnlocked": { "type": "boolean", "description": "Local coffee supporter unlock flag." },
+        "unitSystem": { "type": "string", "enum": ["KG", "LB"] },
+        "reminderEnabled": { "type": "boolean" },
+        "reminderHour": { "type": "integer" },
+        "reminderMinute": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "heightCm", "streakDays", "totalWorkouts", "proUnlocked", "unitSystem", "reminderEnabled", "reminderHour", "reminderMinute", "createdAt", "updatedAt"]
+    },
+    "PersonalRecord": {
+      "title": "PersonalRecord",
+      "description": "Logged personal record for an exercise.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "exerciseId": { "type": "string" },
+        "exerciseName": { "type": "string" },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "value": { "type": "number" },
+        "unit": { "type": "string" },
+        "reps": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "exerciseId", "exerciseName", "focusArea", "value", "unit", "reps", "createdAt", "updatedAt"]
+    },
+    "WorkoutRoutine": {
+      "title": "WorkoutRoutine",
+      "description": "Custom workout routine created by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "level": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "exerciseIds": { "type": "array" },
+        "restSeconds": { "type": "integer" },
+        "estimatedMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "focusArea", "level", "exerciseIds", "restSeconds", "estimatedMinutes", "createdAt", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed workout session record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "routineName": { "type": "string" },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "durationSeconds": { "type": "integer" },
+        "setsCompleted": { "type": "integer" },
+        "totalVolumeKg": { "type": "number" },
+        "caloriesBurned": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "routineName", "focusArea", "durationSeconds", "setsCompleted", "totalVolumeKg", "caloriesBurned", "createdAt", "updatedAt"]
+    },
+    "HealthDailyLog": {
+      "title": "HealthDailyLog",
+      "description": "Unified daily health metrics log keyed by yyyy-MM-dd.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "weightKg": { "type": "number" },
+        "steps": { "type": "integer" },
+        "waterMl": { "type": "integer" },
+        "heartRateBpm": { "type": "integer" },
+        "sleepHours": { "type": "number" },
+        "caloriesBurned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "weightKg", "steps", "waterMl", "heartRateBpm", "sleepHours", "caloriesBurned", "createdAt", "updatedAt"]
+    },
+    "MealLog": {
+      "title": "MealLog",
+      "description": "Nutritional macro log entry (manual or AI meal photo scan).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "mealName": { "type": "string" },
+        "calories": { "type": "integer" },
+        "proteinG": { "type": "number" },
+        "carbsG": { "type": "number" },
+        "fatG": { "type": "number" },
+        "fiberG": { "type": "number" },
+        "aiAnalyzed": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "mealName", "calories", "proteinG", "carbsG", "fatG", "fiberG", "aiAnalyzed", "createdAt", "updatedAt"]
+    },
+    "ProgressPhotoMeta": {
+      "title": "ProgressPhotoMeta",
+      "description": "Metadata for private Day-1 progress photo stored locally on device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localFileName": { "type": "string" },
+        "label": { "type": "string" },
+        "weightKg": { "type": "number" },
+        "dayNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "localFileName", "label", "weightKg", "dayNumber", "createdAt", "updatedAt"]
+    },
+    "FeedPost": {
+      "title": "FeedPost",
+      "description": "Community workout completion post visible to authenticated athletes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "routineName": { "type": "string" },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "durationSeconds": { "type": "integer" },
+        "setsCompleted": { "type": "integer" },
+        "totalVolumeKg": { "type": "number" },
+        "caption": { "type": "string" },
+        "streakDays": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "visibility", "routineName", "focusArea", "durationSeconds", "setsCompleted", "totalVolumeKg", "caption", "streakDays", "likesCount", "createdAt", "updatedAt"]
+    },
+    "FeedLike": {
+      "title": "FeedLike",
+      "description": "Per-user fist-bump/like record for a feed post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Group workout challenge visible to signed-in athletes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "durationDays": { "type": "integer" },
+        "participantsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "creatorName", "visibility", "title", "description", "targetLabel", "focusArea", "durationDays", "participantsCount", "createdAt", "updatedAt"]
+    },
+    "ChallengeParticipant": {
+      "title": "ChallengeParticipant",
+      "description": "A user's participation progress in a challenge.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "progressValue": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "progressValue", "createdAt", "updatedAt"]
+    },
+    "AppUsage": {
+      "title": "AppUsage",
+      "description": "Minimal non-clinical app usage telemetry for owner-verified connected-user analytics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "watchBrand": { "type": "string" },
+        "daysUsed": { "type": "integer" },
+        "totalOpens": { "type": "integer" },
+        "lastOpenedAtMs": { "type": "integer" },
+        "lastDateKey": { "type": "string" },
+        "lastActivity": { "type": "string" },
+        "activitiesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "watchBrand", "daysUsed", "totalOpens", "lastOpenedAtMs", "lastDateKey", "lastActivity", "activitiesCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private athlete profile document."
+    },
+    "/users/{userId}/personalRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/PersonalRecord" },
+      "description": "Owner-only personal records log."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/WorkoutRoutine" },
+      "description": "Owner-only custom workout routines."
+    },
+    "/users/{userId}/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Owner-only completed workout logs."
+    },
+    "/users/{userId}/healthLogs/{dateId}": {
+      "schema": { "$ref": "#/entities/HealthDailyLog" },
+      "description": "Owner-only daily health metrics."
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/MealLog" },
+      "description": "Owner-only nutritional meal entries."
+    },
+    "/users/{userId}/progressPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/ProgressPhotoMeta" },
+      "description": "Owner-only progress photo metadata."
+    },
+    "/feedPosts/{postId}": {
+      "schema": { "$ref": "#/entities/FeedPost" },
+      "description": "Public workout completion feed for signed-in athletes."
+    },
+    "/feedPosts/{postId}/likes/{likerUid}": {
+      "schema": { "$ref": "#/entities/FeedLike" },
+      "description": "Per-user likes on a feed post."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/Challenge" },
+      "description": "Group workout challenges."
+    },
+    "/challenges/{challengeId}/participants/{participantUid}": {
+      "schema": { "$ref": "#/entities/ChallengeParticipant" },
+      "description": "Participant progress inside a challenge."
+    },
+    "/appUsage/{userId}": {
+      "schema": { "$ref": "#/entities/AppUsage" },
+      "description": "Minimal non-clinical usage telemetry; cross-user listing restricted strictly to verified app owner."
+    }
+  }
+}

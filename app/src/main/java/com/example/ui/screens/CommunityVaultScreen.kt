@@ -1,0 +1,791 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Coffee
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import com.example.data.Challenge
+import com.example.data.Exercise
+import com.example.data.FeedPost
+import com.example.data.FocusArea
+import com.example.data.HealthDailyLog
+import com.example.data.LocalPhotoVault
+import com.example.data.MealLog
+import com.example.data.PersonalRecord
+import com.example.data.ProgressPhotoMeta
+import com.example.data.ReminderScheduler
+import com.example.data.ReportExporter
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.UserProfile
+import com.example.data.WatchCatalog
+import com.example.data.WatchPreferences
+import com.example.data.WorkoutLog
+import com.example.ui.components.ExerciseMiniSample
+import com.example.ui.components.ExerciseSampleDialog
+import com.example.ui.components.IronCard
+import com.example.ui.components.WearOsPreviewDial
+import com.example.ui.components.sampleExerciseForFocus
+import com.example.ui.components.signOutUser
+import com.example.ui.theme.CoralPulse
+import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.NeonVolt
+import com.example.ui.theme.OnNeonVolt
+import com.example.ui.theme.SteelCyan
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import java.util.UUID
+
+@Composable
+fun CommunityVaultScreen(
+    initialTab: Int = 0,
+    profile: UserProfile?,
+    feedPosts: List<FeedPost>,
+    challenges: List<Challenge>,
+    photos: List<ProgressPhotoMeta>,
+    workouts: List<WorkoutLog>,
+    prs: List<PersonalRecord>,
+    healthLogs: List<HealthDailyLog>,
+    meals: List<MealLog>,
+    onCreatePost: (String, FocusArea, String) -> Unit,
+    onToggleLike: (String) -> Unit,
+    onDeletePost: (String) -> Unit,
+    onCreateChallenge: (String, String, String, FocusArea, Int) -> Unit,
+    onJoinChallenge: (String) -> Unit,
+    onAddProgressPhoto: (String, String, Double, Int) -> Unit,
+    onUnlockProCoffee: () -> Unit,
+    onToggleReminder: (Boolean) -> Unit,
+    onOpenWatchHub: () -> Unit = {},
+    onSignedOut: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val currentUid = Firebase.auth.currentUser?.uid
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var showCreatePost by remember { mutableStateOf(false) }
+    var showCreateChallenge by remember { mutableStateOf(false) }
+    var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            ReminderScheduler.scheduleDaily(context, (profile?.reminderHour ?: 7L).toInt(), (profile?.reminderMinute ?: 30L).toInt())
+            onToggleReminder(true)
+        }
+    }
+
+    val vaultPhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val fileName = "vault_${UUID.randomUUID()}.enc"
+            val saved = LocalPhotoVault.saveEncryptedPhoto(context, uri, fileName)
+            if (saved) {
+                val dayNum = photos.size + 1
+                val latestWeight = healthLogs.firstOrNull()?.weightKg ?: 75.0
+                onAddProgressPhoto(fileName, "Day $dayNum Check-In", latestWeight, dayNum)
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Transparent)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "COMMUNITY & VAULT",
+                style = MaterialTheme.typography.headlineLarge,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = Color.Transparent,
+                contentColor = NeonVolt
+            ) {
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Live Feed") })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Challenges") })
+                Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Vault & Pro") })
+            }
+
+            when (selectedTab) {
+                0 -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 88.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (feedPosts.isEmpty()) {
+                            item {
+                                IronCard {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(26.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = EmberAmber, modifier = Modifier.size(38.dp))
+                                        Spacer(Modifier.height(8.dp))
+                                        Text("Be the first to drop a workout!", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        Text("Complete a session or tap + to share your grind.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        items(feedPosts, key = { it.id }) { post ->
+                            val postSample = remember(post.focusArea) {
+                                sampleExerciseForFocus(FocusArea.fromWire(post.focusArea))
+                            }
+                            IronCard(borderColor = NeonVolt.copy(alpha = 0.22f)) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ExerciseMiniSample(
+                                            exercise = postSample,
+                                            size = 48.dp,
+                                            onClick = { sampleExercise = postSample }
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(post.authorName, style = MaterialTheme.typography.titleMedium, color = NeonVolt)
+                                            Text(
+                                                "${post.routineName} • ${FocusArea.fromWire(post.focusArea).label}",
+                                                style = MaterialTheme.typography.titleLarge,
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        if (post.userId == currentUid) {
+                                            IconButton(onClick = { onDeletePost(post.id) }) {
+                                                Icon(Icons.Rounded.Delete, contentDescription = "Delete post", tint = CoralPulse)
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(post.caption, style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "${post.setsCompleted} sets  •  ${post.totalVolumeKg.toInt()} kg vol  •  ${post.durationSeconds / 60}m  •  ${post.streakDays}d streak",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SteelCyan
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = { onToggleLike(post.id) },
+                                            modifier = Modifier.height(48.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Favorite, contentDescription = "Fist bump", tint = CoralPulse, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("${post.likesCount}")
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                ReportExporter.shareWorkoutText(
+                                                    context,
+                                                    "IronCore Workout",
+                                                    "${post.authorName} crushed ${post.routineName}: ${post.setsCompleted} sets, ${post.totalVolumeKg.toInt()} kg volume! #IronCore"
+                                                )
+                                            },
+                                            modifier = Modifier.height(48.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Share, contentDescription = "Share workout", modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Share")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                1 -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 88.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (challenges.isEmpty()) {
+                            item {
+                                IronCard {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(26.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(Icons.Rounded.Group, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(38.dp))
+                                        Spacer(Modifier.height(8.dp))
+                                        Text("No active group challenges", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        Text("Tap + to challenge friends on abs, chest, legs, or full body.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        items(challenges, key = { it.id }) { ch ->
+                            val chSample = remember(ch.focusArea) {
+                                sampleExerciseForFocus(FocusArea.fromWire(ch.focusArea))
+                            }
+                            IronCard(borderColor = SteelCyan.copy(alpha = 0.3f)) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ExerciseMiniSample(
+                                            exercise = chSample,
+                                            size = 48.dp,
+                                            onClick = { sampleExercise = chSample }
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("${FocusArea.fromWire(ch.focusArea).label.uppercase()} • ${ch.durationDays} DAYS", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                                            Text(ch.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(ch.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("${ch.participantsCount} athletes • Target: ${ch.targetLabel}", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                                        Button(
+                                            onClick = { onJoinChallenge(ch.id) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                            modifier = Modifier.height(48.dp)
+                                        ) {
+                                            Text("JOIN")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                2 -> {
+                    val pro = profile?.proUnlocked == true
+                    val reminderOn = profile?.reminderEnabled == true
+                    val latestHr = healthLogs.firstOrNull()?.heartRateBpm ?: 68L
+
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 40.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        // ---- Encrypted Day-1 Progress Photo Vault ----
+                        item {
+                            IronCard(borderColor = NeonVolt.copy(alpha = 0.35f)) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                        Column {
+                                            Text("DAY-1 PROGRESS VAULT", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                                            Text("AES-256-GCM Device Encrypted", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        }
+                                        Icon(Icons.Rounded.Lock, contentDescription = "Encrypted vault", tint = NeonVolt)
+                                    }
+                                    if (photos.size >= 2) {
+                                        BeforeAfterSlider(
+                                            firstFile = photos.first().localFileName,
+                                            latestFile = photos.last().localFileName,
+                                            firstLabel = photos.first().label,
+                                            latestLabel = photos.last().label
+                                        )
+                                    } else if (photos.size == 1) {
+                                        val bmp = remember(photos.first().localFileName) {
+                                            LocalPhotoVault.loadDecryptedBytes(context, photos.first().localFileName)
+                                                ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                                        }
+                                        if (bmp != null) {
+                                            Image(
+                                                bitmap = bmp.asImageBitmap(),
+                                                contentDescription = photos.first().label,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(180.dp)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                            )
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            if (pro || photos.size < 2) {
+                                                vaultPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("add_vault_photo_btn")
+                                    ) {
+                                        Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(if (pro || photos.size < 2) "ADD PROGRESS PHOTO (${photos.size})" else "UNLOCK PRO FOR MORE PHOTOS")
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- Buy Me a Coffee Pro Support Card ----
+                        item {
+                            IronCard(borderColor = EmberAmber.copy(alpha = 0.45f)) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmberAmber)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            if (pro) "IRONCORE PRO ACTIVE" else "SUPPORT THE DEVELOPER (PRO)",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = EmberAmber
+                                        )
+                                    }
+                                    Text(
+                                        if (pro) "Thanks for the coffee! Unlimited Day-1 vault slots & trainer report styling are unlocked locally."
+                                        else "Buy the developer a coffee to unlock unlimited encrypted Day-1 progress photo storage and trainer reports. (Local preview unlock — Play Billing not attached.)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (!pro) {
+                                        Button(
+                                            onClick = onUnlockProCoffee,
+                                            colors = ButtonDefaults.buttonColors(containerColor = EmberAmber, contentColor = IronObsidian),
+                                            modifier = Modifier.height(48.dp)
+                                        ) {
+                                            Text("UNLOCK PRO PREVIEW", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- Export Reports ----
+                        item {
+                            IronCard {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("EXPORT & TRAINER REPORTS", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                ReportExporter.shareCsvAndReport(
+                                                    context, profile?.displayName ?: "Athlete", workouts, prs, healthLogs, meals, asTrainerSummary = false
+                                                )
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Export CSV")
+                                        }
+                                        Button(
+                                            onClick = {
+                                                ReportExporter.shareCsvAndReport(
+                                                    context, profile?.displayName ?: "Athlete", workouts, prs, healthLogs, meals, asTrainerSummary = true
+                                                )
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = SteelCyan, contentColor = IronObsidian),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                        ) {
+                                            Text("Trainer Report")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- Daily Push Reminders ----
+                        item {
+                            IronCard {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = NeonVolt)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column {
+                                            Text("Daily Workout Reminder", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                            Text("Scheduled locally at %02d:%02d".format(profile?.reminderHour ?: 7, profile?.reminderMinute ?: 30), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    Switch(
+                                        checked = reminderOn,
+                                        onCheckedChange = { enable ->
+                                            if (enable) {
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                } else {
+                                                    ReminderScheduler.scheduleDaily(context, (profile?.reminderHour ?: 7L).toInt(), (profile?.reminderMinute ?: 30L).toInt())
+                                                    onToggleReminder(true)
+                                                }
+                                            } else {
+                                                ReminderScheduler.cancel(context)
+                                                onToggleReminder(false)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        // ---- Wear OS & Smartwatch Companion Hub ----
+                        item {
+                            val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
+                            val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
+                            val selectedWatch = WatchCatalog.byId(selectedWatchId)
+                            IronCard(borderColor = selectedWatch.accent.copy(alpha = 0.4f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenWatchHub() }
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        WearOsPreviewDial(heartRate = latestHr, timerText = "24:10", setsCompleted = 9)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Rounded.Watch, contentDescription = null, tint = selectedWatch.accent, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("SMARTWATCH HUB", style = MaterialTheme.typography.labelSmall, color = selectedWatch.accent)
+                                            }
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "${selectedWatch.brand} • ${selectedWatch.osLabel}",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = Color.White
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "Select your watch to mirror live workouts, timers, and metrics or view the Wear OS multi-APK setup guide.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Button(
+                                        onClick = onOpenWatchHub,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = selectedWatch.accent,
+                                            contentColor = IronObsidian
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("vault_open_watch_hub_btn")
+                                    ) {
+                                        Icon(Icons.Rounded.Watch, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("OPEN WATCH HUB", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- Encryption & Compliance Notice ----
+                        item {
+                            IronCard {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("SECURITY & PRIVACY", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                                    Text(
+                                        "Cloud records are isolated per Google account in Firestore with TLS transit encryption and local offline caching. Progress photos are encrypted at rest on device with Android Keystore AES-256-GCM. Note: Full HIPAA compliance for clinical records requires a formal Business Associate Agreement (BAA) and is not certified in this standalone app.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        // ---- Sign Out ----
+                        item {
+                            OutlinedButton(
+                                onClick = { signOutUser(credentialManager, scope, onSignedOut) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("sign_out_btn")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = CoralPulse)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (profile?.userId == "guest") "EXIT GUEST MODE / SIGN IN" else "SIGN OUT",
+                                    color = CoralPulse
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (selectedTab == 0 || selectedTab == 1) {
+            FloatingActionButton(
+                onClick = { if (selectedTab == 0) showCreatePost = true else showCreateChallenge = true },
+                containerColor = NeonVolt,
+                contentColor = OnNeonVolt,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(18.dp)
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = if (selectedTab == 0) "New post" else "New challenge")
+            }
+        }
+    }
+
+    if (showCreatePost) {
+        CreatePostDialog(
+            onDismiss = { showCreatePost = false },
+            onSave = { routine, area, caption ->
+                onCreatePost(routine, area, caption)
+                showCreatePost = false
+            }
+        )
+    }
+
+    if (showCreateChallenge) {
+        CreateChallengeDialog(
+            onDismiss = { showCreateChallenge = false },
+            onSave = { title, desc, target, area, days ->
+                onCreateChallenge(title, desc, target, area, days)
+                showCreateChallenge = false
+            }
+        )
+    }
+
+    sampleExercise?.let { ex ->
+        ExerciseSampleDialog(
+            exercise = ex,
+            onDismiss = { sampleExercise = null }
+        )
+    }
+}
+
+@Composable
+private fun BeforeAfterSlider(
+    firstFile: String,
+    latestFile: String,
+    firstLabel: String,
+    latestLabel: String
+) {
+    val context = LocalContext.current
+    val firstBmp = remember(firstFile) {
+        LocalPhotoVault.loadDecryptedBytes(context, firstFile)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    }
+    val latestBmp = remember(latestFile) {
+        LocalPhotoVault.loadDecryptedBytes(context, latestFile)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    }
+    var fraction by remember { mutableFloatStateOf(0.5f) }
+
+    if (firstBmp != null && latestBmp != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, dragAmount ->
+                        change.consume()
+                        fraction = (fraction + dragAmount / size.width.toFloat()).coerceIn(0.05f, 0.95f)
+                    }
+                }
+        ) {
+            Image(latestBmp.asImageBitmap(), latestLabel, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(
+                firstBmp.asImageBitmap(),
+                firstLabel,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        val splitX = size.width * fraction
+                        clipRect(right = splitX) {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawLine(
+                            color = NeonVolt,
+                            start = androidx.compose.ui.geometry.Offset(splitX, 0f),
+                            end = androidx.compose.ui.geometry.Offset(splitX, size.height),
+                            strokeWidth = 2.5.dp.toPx()
+                        )
+                    }
+            )
+            Text(firstLabel, style = MaterialTheme.typography.labelSmall, color = NeonVolt, modifier = Modifier.align(Alignment.BottomStart).background(IronObsidian.copy(0.75f)).padding(6.dp))
+            Text(latestLabel, style = MaterialTheme.typography.labelSmall, color = SteelCyan, modifier = Modifier.align(Alignment.BottomEnd).background(IronObsidian.copy(0.75f)).padding(6.dp))
+        }
+    }
+}
+
+@Composable
+private fun CreatePostDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, FocusArea, String) -> Unit
+) {
+    var routine by remember { mutableStateOf("") }
+    var caption by remember { mutableStateOf("") }
+    var area by remember { mutableStateOf(FocusArea.FULL_BODY) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Share Workout to Feed") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(routine, { routine = it }, label = { Text("Workout / Routine Name") }, singleLine = true)
+                OutlinedTextField(caption, { caption = it }, label = { Text("Caption") }, maxLines = 3)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusArea.entries.forEach { a ->
+                        FilterChip(selected = area == a, onClick = { area = a }, label = { Text(a.label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { if (routine.isNotBlank()) onSave(routine, area, caption) },
+                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+            ) { Text("Post") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun CreateChallengeDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, FocusArea, Int) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var desc by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf("20 workouts") }
+    var days by remember { mutableStateOf("30") }
+    var area by remember { mutableStateOf(FocusArea.FULL_BODY) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Launch Group Challenge") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Challenge Title") }, singleLine = true)
+                OutlinedTextField(desc, { desc = it }, label = { Text("Description") }, maxLines = 2)
+                OutlinedTextField(target, { target = it }, label = { Text("Goal (e.g., 3000 push-ups)") }, singleLine = true)
+                OutlinedTextField(days, { days = it }, label = { Text("Duration (days)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusArea.entries.forEach { a ->
+                        FilterChip(selected = area == a, onClick = { area = a }, label = { Text(a.label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (title.trim().length >= 3 && desc.trim().length >= 3) {
+                        onSave(title, desc, target, area, days.toIntOrNull() ?: 30)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+            ) { Text("Launch") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}

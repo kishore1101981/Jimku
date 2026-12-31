@@ -1,0 +1,463 @@
+package com.example.ui.viewmodel
+
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.ActiveSetState
+import com.example.data.Challenge
+import com.example.data.DifficultyLevel
+import com.example.data.ExerciseCatalog
+import com.example.data.FeedPost
+import com.example.data.FocusArea
+import com.example.data.HealthDailyLog
+import com.example.data.IronCoreRepository
+import com.example.data.MealAiScanner
+import com.example.data.MealLog
+import com.example.data.PersonalRecord
+import com.example.data.ProgressPhotoMeta
+import com.example.data.UserProfile
+import com.example.data.WorkoutLog
+import com.example.data.WorkoutRoutine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+private const val GUEST_TAG = "GuestIronCoreVM"
+
+/**
+ * Local offline ViewModel for Guest Mode. Never calls Firebase Auth anonymous sign-in
+ * or Firestore, so guests can immediately explore exercises, run live workouts/timers,
+ * log PRs, track health metrics, and scan meal macros locally.
+ */
+class GuestIronCoreViewModel(
+    private val aiScanner: MealAiScanner = MealAiScanner()
+) : ViewModel() {
+
+    private val today = IronCoreRepository.todayDateKey()
+
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val events: SharedFlow<String> = _events.asSharedFlow()
+
+    val profile = MutableStateFlow(
+        UserProfile(
+            id = "guest",
+            userId = "guest",
+            displayName = "Guest Lifter",
+            email = "Local Guest Session",
+            heightCm = 176.0,
+            streakDays = 3L,
+            totalWorkouts = 1L,
+            proUnlocked = false,
+            unitSystem = "KG",
+            reminderEnabled = false
+        )
+    )
+
+    val healthLogs = MutableStateFlow(
+        listOf(
+            HealthDailyLog(
+                id = today,
+                userId = "guest",
+                dateKey = today,
+                weightKg = 76.2,
+                steps = 6420L,
+                waterMl = 1250L,
+                heartRateBpm = 64L,
+                sleepHours = 7.4,
+                caloriesBurned = 2180L
+            )
+        )
+    )
+
+    val personalRecords = MutableStateFlow<List<PersonalRecord>>(
+        listOf(
+            PersonalRecord(
+                id = "guest_pr_1",
+                userId = "guest",
+                exerciseId = "barbell_bench_press",
+                exerciseName = "Barbell Bench Press",
+                focusArea = FocusArea.CHEST.wireName,
+                value = 85.0,
+                unit = "kg",
+                reps = 5L,
+                notes = "Sample guest record"
+            )
+        )
+    )
+
+    val customRoutines = MutableStateFlow<List<WorkoutRoutine>>(emptyList())
+    val workoutLogs = MutableStateFlow<List<WorkoutLog>>(emptyList())
+    val meals = MutableStateFlow<List<MealLog>>(emptyList())
+    val progressPhotos = MutableStateFlow<List<ProgressPhotoMeta>>(emptyList())
+
+    val feedPosts = MutableStateFlow(
+        listOf(
+            FeedPost(
+                id = "guest_sample_feed",
+                userId = "ironcore_demo",
+                authorName = "IronCore Coach",
+                visibility = "public",
+                routineName = "Chest & Press Armor",
+                focusArea = FocusArea.CHEST.wireName,
+                durationSeconds = 2640L,
+                setsCompleted = 14L,
+                totalVolumeKg = 4820.0,
+                caption = "Sign in with Google to post your sessions live & connect with athletes.",
+                streakDays = 14L,
+                likesCount = 12L
+            )
+        )
+    )
+
+    val challenges = MutableStateFlow(
+        listOf(
+            Challenge(
+                id = "guest_sample_ch",
+                userId = "ironcore_demo",
+                creatorName = "IronCore Coach",
+                visibility = "public",
+                title = "30-Day Core Furnace",
+                description = "15 minutes of abs & core bracing every single day.",
+                targetLabel = "30 sessions",
+                focusArea = FocusArea.ABS.wireName,
+                durationDays = 30L,
+                participantsCount = 42L
+            )
+        )
+    )
+
+    private val _mealScanState = MutableStateFlow<MealScanUiState>(MealScanUiState.Idle)
+    val mealScanState: StateFlow<MealScanUiState> = _mealScanState.asStateFlow()
+
+    private val _activeWorkout = MutableStateFlow<ActiveWorkoutState?>(null)
+    val activeWorkout: StateFlow<ActiveWorkoutState?> = _activeWorkout.asStateFlow()
+    private var timerJob: Job? = null
+
+    fun scanMealBitmap(bitmap: Bitmap, hint: String = "") {
+        viewModelScope.launch {
+            _mealScanState.value = MealScanUiState.Scanning
+            try {
+                val result = aiScanner.analyzeMealPhoto(bitmap, hint)
+                _mealScanState.value = MealScanUiState.Success(result)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(GUEST_TAG, "AI meal scan timed out", e)
+                _mealScanState.value = MealScanUiState.Error("Analysis timed out. Please retry.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(GUEST_TAG, "AI meal scan failed", e)
+                _mealScanState.value = MealScanUiState.Error(e.localizedMessage ?: "Failed to analyze meal photo.")
+            }
+        }
+    }
+
+    fun clearMealScan() {
+        _mealScanState.value = MealScanUiState.Idle
+    }
+
+    fun startWorkout(name: String, focusArea: FocusArea, exerciseIds: List<String>, restSeconds: Int) {
+        val sets = exerciseIds.flatMap { id ->
+            val ex = ExerciseCatalog.byId(id)
+            val displayName = ex?.name ?: id
+            val count = ex?.defaultSets ?: 3
+            val target = ex?.defaultReps ?: "10"
+            (1..count).map { num ->
+                ActiveSetState(id, displayName, num, target, 40.0, 10, false)
+            }
+        }
+        timerJob?.cancel()
+        _activeWorkout.value = ActiveWorkoutState(
+            routineName = name,
+            focusArea = focusArea,
+            restSecondsDefault = restSeconds.coerceIn(15, 300),
+            sets = sets,
+            elapsedSeconds = 0L,
+            timerRunning = false
+        )
+    }
+
+    fun toggleWorkoutTimer() {
+        val curr = _activeWorkout.value ?: return
+        val nextRunning = !curr.timerRunning
+        _activeWorkout.value = curr.copy(timerRunning = nextRunning)
+        if (nextRunning) {
+            timerJob?.cancel()
+            timerJob = viewModelScope.launch {
+                while (true) {
+                    delay(1000L)
+                    val c = _activeWorkout.value ?: break
+                    if (!c.timerRunning) break
+                    val nextRest = if (c.resting && c.restRemainingSeconds > 0) c.restRemainingSeconds - 1 else 0
+                    _activeWorkout.value = c.copy(
+                        elapsedSeconds = c.elapsedSeconds + 1L,
+                        restRemainingSeconds = nextRest,
+                        resting = c.resting && nextRest > 0
+                    )
+                }
+            }
+        } else {
+            timerJob?.cancel()
+        }
+    }
+
+    fun toggleSetDone(index: Int) {
+        val curr = _activeWorkout.value ?: return
+        if (index !in curr.sets.indices) return
+        val updated = curr.sets.toMutableList()
+        val nowDone = !updated[index].done
+        updated[index] = updated[index].copy(done = nowDone)
+        _activeWorkout.value = curr.copy(
+            sets = updated,
+            resting = if (nowDone) true else curr.resting,
+            restRemainingSeconds = if (nowDone) curr.restSecondsDefault else curr.restRemainingSeconds
+        )
+    }
+
+    fun updateSetWeightReps(index: Int, weightKg: Double, reps: Int) {
+        val curr = _activeWorkout.value ?: return
+        if (index !in curr.sets.indices) return
+        val updated = curr.sets.toMutableList()
+        updated[index] = updated[index].copy(weightKg = weightKg.coerceIn(0.0, 1000.0), reps = reps.coerceIn(1, 500))
+        _activeWorkout.value = curr.copy(sets = updated)
+    }
+
+    fun adjustRest(deltaSeconds: Int) {
+        val curr = _activeWorkout.value ?: return
+        val next = (curr.restRemainingSeconds + deltaSeconds).coerceIn(0, 600)
+        _activeWorkout.value = curr.copy(restRemainingSeconds = next, resting = next > 0)
+    }
+
+    fun cancelActiveWorkout() {
+        timerJob?.cancel()
+        _activeWorkout.value = null
+    }
+
+    fun finishActiveWorkout(notes: String, postToFeed: Boolean) {
+        val curr = _activeWorkout.value ?: return
+        val completed = curr.sets.filter { it.done }
+        val vol = completed.sumOf { it.weightKg * it.reps }
+        val cal = ((curr.elapsedSeconds / 60.0) * 7.5 + completed.size * 8.0).toLong().coerceAtLeast(25L)
+        workoutLogs.value = listOf(
+            WorkoutLog(
+                id = "guest_wl_${UUID.randomUUID().toString().take(8)}",
+                userId = "guest",
+                routineName = curr.routineName,
+                focusArea = curr.focusArea.wireName,
+                durationSeconds = curr.elapsedSeconds,
+                setsCompleted = completed.size.toLong(),
+                totalVolumeKg = vol,
+                caloriesBurned = cal,
+                notes = notes
+            )
+        ) + workoutLogs.value
+        profile.value = profile.value.copy(
+            streakDays = profile.value.streakDays + 1L,
+            totalWorkouts = profile.value.totalWorkouts + 1L
+        )
+        if (postToFeed) {
+            feedPosts.value = listOf(
+                FeedPost(
+                    id = "guest_fp_${UUID.randomUUID().toString().take(8)}",
+                    userId = "guest",
+                    authorName = profile.value.displayName,
+                    visibility = "public",
+                    routineName = curr.routineName,
+                    focusArea = curr.focusArea.wireName,
+                    durationSeconds = curr.elapsedSeconds,
+                    setsCompleted = completed.size.toLong(),
+                    totalVolumeKg = vol,
+                    caption = notes.ifBlank { "Crushed ${curr.routineName} in guest mode!" },
+                    streakDays = profile.value.streakDays,
+                    likesCount = 0L
+                )
+            ) + feedPosts.value
+        }
+        timerJob?.cancel()
+        _activeWorkout.value = null
+        _events.tryEmit("Saved locally in Guest Mode — sign in with Google to cloud sync!")
+    }
+
+    fun saveTodayHealth(weightKg: Double, steps: Long, waterMl: Long, heartRateBpm: Long, sleepHours: Double, caloriesBurned: Long) {
+        val log = HealthDailyLog(
+            id = today,
+            userId = "guest",
+            dateKey = today,
+            weightKg = weightKg.coerceIn(20.0, 400.0),
+            steps = steps.coerceIn(0L, 200000L),
+            waterMl = waterMl.coerceIn(0L, 20000L),
+            heartRateBpm = heartRateBpm.coerceIn(30L, 250L),
+            sleepHours = sleepHours.coerceIn(0.0, 24.0),
+            caloriesBurned = caloriesBurned.coerceIn(0L, 15000L)
+        )
+        healthLogs.value = listOf(log) + healthLogs.value.filterNot { it.dateKey == today }
+        _events.tryEmit("Health metrics updated (Guest local)")
+    }
+
+    fun addWaterQuick(addMl: Long) {
+        val curr = healthLogs.value.firstOrNull { it.dateKey == today } ?: healthLogs.value.firstOrNull()
+        saveTodayHealth(
+            weightKg = curr?.weightKg ?: 76.2,
+            steps = curr?.steps ?: 6420L,
+            waterMl = (curr?.waterMl ?: 0L) + addMl,
+            heartRateBpm = curr?.heartRateBpm ?: 64L,
+            sleepHours = curr?.sleepHours ?: 7.4,
+            caloriesBurned = curr?.caloriesBurned ?: 2180L
+        )
+    }
+
+    fun addPr(exerciseId: String, exerciseName: String, focusArea: FocusArea, value: Double, unit: String, reps: Int, notes: String) {
+        personalRecords.value = listOf(
+            PersonalRecord(
+                id = "guest_pr_${UUID.randomUUID().toString().take(8)}",
+                userId = "guest",
+                exerciseId = exerciseId,
+                exerciseName = exerciseName,
+                focusArea = focusArea.wireName,
+                value = value,
+                unit = unit,
+                reps = reps.toLong(),
+                notes = notes
+            )
+        ) + personalRecords.value
+        _events.tryEmit("PR saved locally for $exerciseName!")
+    }
+
+    fun deletePr(id: String) {
+        personalRecords.value = personalRecords.value.filterNot { it.id == id }
+    }
+
+    fun addCustomRoutine(name: String, focusArea: FocusArea, level: DifficultyLevel, exerciseIds: List<String>, restSeconds: Int) {
+        customRoutines.value = listOf(
+            WorkoutRoutine(
+                id = "guest_rt_${UUID.randomUUID().toString().take(8)}",
+                userId = "guest",
+                name = name,
+                focusArea = focusArea.wireName,
+                level = level.wireName,
+                exerciseIds = exerciseIds,
+                restSeconds = restSeconds.toLong(),
+                estimatedMinutes = (exerciseIds.size * 9).coerceIn(15, 120).toLong()
+            )
+        ) + customRoutines.value
+        _events.tryEmit("Routine '$name' created locally!")
+    }
+
+    fun deleteRoutine(id: String) {
+        customRoutines.value = customRoutines.value.filterNot { it.id == id }
+    }
+
+    fun saveMeal(mealName: String, calories: Int, proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double, aiAnalyzed: Boolean, notes: String) {
+        meals.value = listOf(
+            MealLog(
+                id = "guest_m_${UUID.randomUUID().toString().take(8)}",
+                userId = "guest",
+                dateKey = today,
+                mealName = mealName,
+                calories = calories.toLong(),
+                proteinG = proteinG,
+                carbsG = carbsG,
+                fatG = fatG,
+                fiberG = fiberG,
+                aiAnalyzed = aiAnalyzed,
+                notes = notes
+            )
+        ) + meals.value
+        _mealScanState.value = MealScanUiState.Idle
+        _events.tryEmit("Meal '$mealName' logged locally!")
+    }
+
+    fun deleteMeal(id: String) {
+        meals.value = meals.value.filterNot { it.id == id }
+    }
+
+    fun addProgressPhoto(fileName: String, label: String, weightKg: Double, dayNumber: Int) {
+        progressPhotos.value = progressPhotos.value + ProgressPhotoMeta(
+            id = "guest_p_${UUID.randomUUID().toString().take(8)}",
+            userId = "guest",
+            localFileName = fileName,
+            label = label,
+            weightKg = weightKg,
+            dayNumber = dayNumber.toLong()
+        )
+        _events.tryEmit("Encrypted Day-$dayNumber photo saved locally!")
+    }
+
+    fun createPost(routineName: String, focusArea: FocusArea, caption: String) {
+        _events.tryEmit("Sign in with Google to publish posts to the live cloud feed.")
+        feedPosts.value = listOf(
+            FeedPost(
+                id = "guest_fp_${UUID.randomUUID().toString().take(8)}",
+                userId = "guest",
+                authorName = profile.value.displayName,
+                visibility = "public",
+                routineName = routineName,
+                focusArea = focusArea.wireName,
+                durationSeconds = 2400L,
+                setsCompleted = 12L,
+                totalVolumeKg = 3200.0,
+                caption = caption.ifBlank { "Local guest draft" },
+                streakDays = profile.value.streakDays,
+                likesCount = 0L
+            )
+        ) + feedPosts.value
+    }
+
+    fun toggleLike(postId: String) {
+        feedPosts.value = feedPosts.value.map { p ->
+            if (p.id == postId) p.copy(likesCount = p.likesCount + 1L) else p
+        }
+    }
+
+    fun deletePost(postId: String) {
+        feedPosts.value = feedPosts.value.filterNot { it.id == postId }
+    }
+
+    fun createChallenge(title: String, desc: String, target: String, area: FocusArea, days: Int) {
+        challenges.value = listOf(
+            Challenge(
+                id = "guest_ch_${UUID.randomUUID().toString().take(8)}",
+                userId = "guest",
+                creatorName = profile.value.displayName,
+                visibility = "public",
+                title = title,
+                description = desc,
+                targetLabel = target,
+                focusArea = area.wireName,
+                durationDays = days.toLong(),
+                participantsCount = 1L
+            )
+        ) + challenges.value
+        _events.tryEmit("Challenge created locally (sign in to share live)!")
+    }
+
+    fun joinChallenge(challengeId: String) {
+        challenges.value = challenges.value.map { ch ->
+            if (ch.id == challengeId) ch.copy(participantsCount = ch.participantsCount + 1L) else ch
+        }
+        _events.tryEmit("Joined locally! Sign in with Google to sync leaderboards.")
+    }
+
+    fun unlockPro() {
+        profile.value = profile.value.copy(proUnlocked = true)
+        _events.tryEmit("Pro preview unlocked!")
+    }
+
+    fun toggleReminder(enabled: Boolean) {
+        profile.value = profile.value.copy(reminderEnabled = enabled)
+    }
+
+    override fun onCleared() {
+        timerJob?.cancel()
+        super.onCleared()
+    }
+}

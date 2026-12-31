@@ -1,0 +1,448 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOwnerAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'kishore1101981@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidFocusArea(area) {
+      return area in ['FULL_BODY', 'ABS', 'CHEST', 'BACK', 'LEGS'];
+    }
+
+    function isValidLevel(level) {
+      return level in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+    }
+
+    function isValidTimestampField(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.heightCm is number && data.heightCm >= 80 && data.heightCm <= 260 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.totalWorkouts is int && data.totalWorkouts >= 0 && data.totalWorkouts <= 100000 &&
+             data.proUnlocked is bool &&
+             data.unitSystem in ['KG', 'LB'] &&
+             data.reminderEnabled is bool &&
+             data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23 &&
+             data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59;
+    }
+
+    function isValidPersonalRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.exerciseId is string && data.exerciseId.size() >= 1 && data.exerciseId.size() <= 64 &&
+             data.exerciseName is string && data.exerciseName.size() >= 1 && data.exerciseName.size() <= 80 &&
+             isValidFocusArea(data.focusArea) &&
+             data.value is number && data.value > 0 && data.value <= 5000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 16 &&
+             data.reps is int && data.reps >= 1 && data.reps <= 5000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 240));
+    }
+
+    function isValidWorkoutRoutine(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             isValidFocusArea(data.focusArea) &&
+             isValidLevel(data.level) &&
+             data.exerciseIds is list && data.exerciseIds.size() >= 1 && data.exerciseIds.size() <= 25 &&
+             data.exerciseIds[0] is string &&
+             data.restSeconds is int && data.restSeconds >= 10 && data.restSeconds <= 600 &&
+             data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 240;
+    }
+
+    function isValidWorkoutLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.routineName is string && data.routineName.size() >= 1 && data.routineName.size() <= 80 &&
+             isValidFocusArea(data.focusArea) &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.setsCompleted is int && data.setsCompleted >= 0 && data.setsCompleted <= 500 &&
+             data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 500000 &&
+             data.caloriesBurned is int && data.caloriesBurned >= 0 && data.caloriesBurned <= 10000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidHealthDailyLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 400 &&
+             data.steps is int && data.steps >= 0 && data.steps <= 200000 &&
+             data.waterMl is int && data.waterMl >= 0 && data.waterMl <= 20000 &&
+             data.heartRateBpm is int && data.heartRateBpm >= 30 && data.heartRateBpm <= 250 &&
+             data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24 &&
+             data.caloriesBurned is int && data.caloriesBurned >= 0 && data.caloriesBurned <= 15000;
+    }
+
+    function isValidMealLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.mealName is string && data.mealName.size() >= 1 && data.mealName.size() <= 100 &&
+             data.calories is int && data.calories >= 0 && data.calories <= 10000 &&
+             data.proteinG is number && data.proteinG >= 0 && data.proteinG <= 500 &&
+             data.carbsG is number && data.carbsG >= 0 && data.carbsG <= 1000 &&
+             data.fatG is number && data.fatG >= 0 && data.fatG <= 500 &&
+             data.fiberG is number && data.fiberG >= 0 && data.fiberG <= 200 &&
+             data.aiAnalyzed is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500));
+    }
+
+    function isValidProgressPhotoMeta(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localFileName is string && data.localFileName.size() >= 1 && data.localFileName.size() <= 120 &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+             data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 400 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 36500;
+    }
+
+    function isValidFeedPost(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.visibility == 'public' &&
+             data.routineName is string && data.routineName.size() >= 1 && data.routineName.size() <= 80 &&
+             isValidFocusArea(data.focusArea) &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.setsCompleted is int && data.setsCompleted >= 0 && data.setsCompleted <= 500 &&
+             data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 500000 &&
+             data.caption is string && data.caption.size() >= 0 && data.caption.size() <= 280 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 1000000;
+    }
+
+    function isValidChallenge(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
+             data.visibility == 'public' &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 60 &&
+             data.description is string && data.description.size() >= 3 && data.description.size() <= 240 &&
+             data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 40 &&
+             isValidFocusArea(data.focusArea) &&
+             data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 365 &&
+             data.participantsCount is int && data.participantsCount >= 0 && data.participantsCount <= 1000000;
+    }
+
+    function isValidChallengeParticipant(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.progressValue is int && data.progressValue >= 0 && data.progressValue <= 100000;
+    }
+
+    function isValidAppUsage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.watchBrand is string && data.watchBrand.size() >= 1 && data.watchBrand.size() <= 40 &&
+             data.daysUsed is int && data.daysUsed >= 1 && data.daysUsed <= 36500 &&
+             data.totalOpens is int && data.totalOpens >= 1 && data.totalOpens <= 1000000 &&
+             data.lastOpenedAtMs is int && data.lastOpenedAtMs >= 0 &&
+             data.lastDateKey is string && data.lastDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.lastActivity is string && data.lastActivity.size() >= 1 && data.lastActivity.size() <= 140 &&
+             data.activitiesCount is int && data.activitiesCount >= 0 && data.activitiesCount <= 100000;
+    }
+
+    // ---- Private User Profile & Subcollections ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'heightCm', 'streakDays', 'totalWorkouts', 'proUnlocked', 'unitSystem', 'reminderEnabled', 'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'heightCm', 'streakDays', 'totalWorkouts', 'proUnlocked', 'unitSystem', 'reminderEnabled', 'reminderHour', 'reminderMinute', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampField(incoming().createdAt) &&
+                       isValidTimestampField(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestampField(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'heightCm', 'streakDays', 'totalWorkouts', 'proUnlocked', 'unitSystem', 'reminderEnabled', 'reminderHour', 'reminderMinute', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /personalRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(recordId) &&
+                         incoming().keys().hasAll(['userId', 'exerciseId', 'exerciseName', 'focusArea', 'value', 'unit', 'reps', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'exerciseId', 'exerciseName', 'focusArea', 'value', 'unit', 'reps', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidPersonalRecord(incoming());
+
+        allow update: if isOwner(userId) && isValidId(recordId) &&
+                         isValidPersonalRecord(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['value', 'unit', 'reps', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      match /routines/{routineId} {
+        allow get: if isOwner(userId) && isValidId(routineId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(routineId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'focusArea', 'level', 'exerciseIds', 'restSeconds', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'focusArea', 'level', 'exerciseIds', 'restSeconds', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidWorkoutRoutine(incoming());
+
+        allow update: if isOwner(userId) && isValidId(routineId) &&
+                         isValidWorkoutRoutine(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'focusArea', 'level', 'exerciseIds', 'restSeconds', 'estimatedMinutes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(routineId);
+      }
+
+      match /workoutLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'routineName', 'focusArea', 'durationSeconds', 'setsCompleted', 'totalVolumeKg', 'caloriesBurned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'routineName', 'focusArea', 'durationSeconds', 'setsCompleted', 'totalVolumeKg', 'caloriesBurned', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidWorkoutLog(incoming());
+
+        allow update: if isOwner(userId) && isValidId(logId) &&
+                         isValidWorkoutLog(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /healthLogs/{dateId} {
+        allow get: if isOwner(userId) && isValidId(dateId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(dateId) &&
+                         incoming().dateKey == dateId &&
+                         incoming().keys().hasAll(['userId', 'dateKey', 'weightKg', 'steps', 'waterMl', 'heartRateBpm', 'sleepHours', 'caloriesBurned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dateKey', 'weightKg', 'steps', 'waterMl', 'heartRateBpm', 'sleepHours', 'caloriesBurned', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidHealthDailyLog(incoming());
+
+        allow update: if isOwner(userId) && isValidId(dateId) &&
+                         isValidHealthDailyLog(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['weightKg', 'steps', 'waterMl', 'heartRateBpm', 'sleepHours', 'caloriesBurned', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(dateId);
+      }
+
+      match /meals/{mealId} {
+        allow get: if isOwner(userId) && isValidId(mealId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(mealId) &&
+                         incoming().keys().hasAll(['userId', 'dateKey', 'mealName', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'aiAnalyzed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dateKey', 'mealName', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'aiAnalyzed', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidMealLog(incoming());
+
+        allow update: if isOwner(userId) && isValidId(mealId) &&
+                         isValidMealLog(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['mealName', 'calories', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(mealId);
+      }
+
+      match /progressPhotos/{photoId} {
+        allow get: if isOwner(userId) && isValidId(photoId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(photoId) &&
+                         incoming().keys().hasAll(['userId', 'localFileName', 'label', 'weightKg', 'dayNumber', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'localFileName', 'label', 'weightKg', 'dayNumber', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidProgressPhotoMeta(incoming());
+
+        allow update: if isOwner(userId) && isValidId(photoId) &&
+                         isValidProgressPhotoMeta(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['label', 'weightKg', 'dayNumber', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(photoId);
+      }
+    }
+
+    // ---- Shared Community Feed ----
+    match /feedPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && resource.data.visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().keys().hasAll(['userId', 'authorName', 'visibility', 'routineName', 'focusArea', 'durationSeconds', 'setsCompleted', 'totalVolumeKg', 'caption', 'streakDays', 'likesCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authorName', 'visibility', 'routineName', 'focusArea', 'durationSeconds', 'setsCompleted', 'totalVolumeKg', 'caption', 'streakDays', 'likesCount', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampField(incoming().createdAt) &&
+                       isValidTimestampField(incoming().updatedAt) &&
+                       isValidFeedPost(incoming());
+
+      allow update: if isSignedIn() && isValidId(postId) &&
+                       isValidFeedPost(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestampField(incoming().updatedAt) && (
+                         (existing().userId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          ((incoming().likesCount == existing().likesCount + 1 &&
+                            !exists(/databases/$(database)/documents/feedPosts/$(postId)/likes/$(request.auth.uid)) &&
+                            existsAfter(/databases/$(database)/documents/feedPosts/$(postId)/likes/$(request.auth.uid))) ||
+                           (incoming().likesCount == existing().likesCount - 1 &&
+                            exists(/databases/$(database)/documents/feedPosts/$(postId)/likes/$(request.auth.uid)) &&
+                            !existsAfter(/databases/$(database)/documents/feedPosts/$(postId)/likes/$(request.auth.uid)))))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
+
+      match /likes/{likerUid} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(likerUid) && request.auth.uid == likerUid;
+        allow list: if isSignedIn() && isValidId(postId) && request.auth.uid == likerUid;
+
+        allow create: if isSignedIn() && isValidId(postId) && isValidId(likerUid) &&
+                         request.auth.uid == likerUid &&
+                         incoming().keys().hasAll(['userId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         exists(/databases/$(database)/documents/feedPosts/$(postId));
+
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(likerUid) &&
+                         request.auth.uid == likerUid;
+      }
+    }
+
+    // ---- Shared Group Challenges ----
+    match /challenges/{challengeId} {
+      allow get: if isSignedIn() && isValidId(challengeId) && resource.data.visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isSignedIn() && isValidId(challengeId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().participantsCount == 1 &&
+                       incoming().keys().hasAll(['userId', 'creatorName', 'visibility', 'title', 'description', 'targetLabel', 'focusArea', 'durationDays', 'participantsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'creatorName', 'visibility', 'title', 'description', 'targetLabel', 'focusArea', 'durationDays', 'participantsCount', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampField(incoming().createdAt) &&
+                       isValidTimestampField(incoming().updatedAt) &&
+                       isValidChallenge(incoming());
+
+      allow update: if isSignedIn() && isValidId(challengeId) &&
+                       isValidChallenge(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestampField(incoming().updatedAt) && (
+                         (existing().userId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'targetLabel', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['participantsCount', 'updatedAt']) &&
+                          incoming().participantsCount == existing().participantsCount + 1 &&
+                          !exists(/databases/$(database)/documents/challenges/$(challengeId)/participants/$(request.auth.uid)) &&
+                          existsAfter(/databases/$(database)/documents/challenges/$(challengeId)/participants/$(request.auth.uid)))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(challengeId) && existing().userId == request.auth.uid;
+
+      match /participants/{participantUid} {
+        allow get: if isSignedIn() && isValidId(challengeId) && isValidId(participantUid);
+        allow list: if isSignedIn() && isValidId(challengeId);
+
+        allow create: if isSignedIn() && isValidId(challengeId) && isValidId(participantUid) &&
+                         request.auth.uid == participantUid &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'progressValue', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'progressValue', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidChallengeParticipant(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/challenges/$(challengeId));
+
+        allow update: if isSignedIn() && isValidId(challengeId) && isValidId(participantUid) &&
+                         request.auth.uid == participantUid &&
+                         isValidChallengeParticipant(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'progressValue', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(participantUid) &&
+                         request.auth.uid == participantUid;
+      }
+    }
+
+    // ---- Non-Clinical Usage Telemetry (Owner-Only Cross-User Listing) ----
+    match /appUsage/{userId} {
+      allow get: if (isOwner(userId) || isOwnerAdmin()) && isValidId(userId);
+      allow list: if isOwnerAdmin();
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'watchBrand', 'daysUsed', 'totalOpens', 'lastOpenedAtMs', 'lastDateKey', 'lastActivity', 'activitiesCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'watchBrand', 'daysUsed', 'totalOpens', 'lastOpenedAtMs', 'lastDateKey', 'lastActivity', 'activitiesCount', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampField(incoming().createdAt) &&
+                       isValidTimestampField(incoming().updatedAt) &&
+                       isValidAppUsage(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidAppUsage(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestampField(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'watchBrand', 'daysUsed', 'totalOpens', 'lastOpenedAtMs', 'lastDateKey', 'lastActivity', 'activitiesCount', 'updatedAt']);
+
+      allow delete: if (isOwner(userId) || isOwnerAdmin()) && isValidId(userId);
+    }
+  }
+}
