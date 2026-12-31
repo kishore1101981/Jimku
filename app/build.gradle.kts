@@ -16,8 +16,14 @@ android {
     applicationId = "com.aistudio.ironcore.vknqzr"
     minSdk = 24
     targetSdk = 37
-    versionCode = 6
-    versionName = "2.4"
+    versionCode = 7
+    versionName = "2.5"
+
+    val rawGithubRepo = (System.getenv("GITHUB_REPOSITORY")
+      ?: (project.findProperty("githubRepo") as? String)
+      ?: "").trim()
+    val escapedGithubRepo = rawGithubRepo.replace("\\", "\\\\").replace("\"", "\\\"")
+    buildConfigField("String", "GITHUB_REPO", "\"$escapedGithubRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

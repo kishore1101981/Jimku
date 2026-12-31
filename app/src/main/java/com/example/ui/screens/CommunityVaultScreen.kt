@@ -593,6 +593,7 @@ fun CommunityVaultScreen(
                         item {
                             val badgeText = when (appUpdateState) {
                                 is AppUpdateUiState.UpdateAvailable -> "NEW UPDATE"
+                                is AppUpdateUiState.GitHubUpdateAvailable -> "NEW RELEASE"
                                 is AppUpdateUiState.Downloading -> "${appUpdateState.progressPercent}%"
                                 is AppUpdateUiState.ReadyToInstall -> "INSTALL NOW"
                                 is AppUpdateUiState.Checking -> "CHECKING"
@@ -600,6 +601,7 @@ fun CommunityVaultScreen(
                             }
                             val badgeTint = when (appUpdateState) {
                                 is AppUpdateUiState.UpdateAvailable -> SteelCyan
+                                is AppUpdateUiState.GitHubUpdateAvailable -> NeonVolt
                                 is AppUpdateUiState.ReadyToInstall -> NeonVolt
                                 is AppUpdateUiState.Downloading -> EmberAmber
                                 else -> NeonVolt
@@ -607,13 +609,15 @@ fun CommunityVaultScreen(
                             val statusSubtitle = when (appUpdateState) {
                                 is AppUpdateUiState.UpdateAvailable ->
                                     "New Build ${appUpdateState.availableVersionCode} available for silent background download."
+                                is AppUpdateUiState.GitHubUpdateAvailable ->
+                                    "${appUpdateState.releaseName} (${appUpdateState.tagName}) is ready on GitHub Releases."
                                 is AppUpdateUiState.Downloading ->
                                     "Downloading update (${appUpdateState.progressPercent}%) • Tap to view animated gym progress."
                                 is AppUpdateUiState.ReadyToInstall ->
                                     "Update downloaded! Tap to install in one tap."
                                 is AppUpdateUiState.UpToDate -> appUpdateState.note
-                                is AppUpdateUiState.Checking -> "Checking Google Play for the latest release..."
-                                else -> "Silent background download, one-tap install, and animated 0%→100% gym update page."
+                                is AppUpdateUiState.Checking -> "Checking Google Play & GitHub Releases..."
+                                else -> "Silent background download, GitHub Release alerts, one-tap install, and animated 0%→100% update page."
                             }
                             IronCard(borderColor = badgeTint.copy(alpha = 0.42f)) {
                                 Column(
@@ -678,6 +682,7 @@ fun CommunityVaultScreen(
                                         Text(
                                             when (appUpdateState) {
                                                 is AppUpdateUiState.ReadyToInstall -> "RESTART & INSTALL (1-TAP)"
+                                                is AppUpdateUiState.GitHubUpdateAvailable -> "VIEW UPDATE (${appUpdateState.tagName})"
                                                 is AppUpdateUiState.Downloading -> "VIEW LIVE UPDATE (${appUpdateState.progressPercent}%)"
                                                 else -> "OPEN APP UPDATE PAGE"
                                             },

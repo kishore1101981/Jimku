@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
@@ -67,7 +68,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.BuildConfig
 import com.example.R
+import com.example.data.AppUpdateUiState
 import com.example.data.Exercise
 import com.example.data.ExerciseCatalog
 import com.example.data.FocusArea
@@ -114,7 +117,9 @@ fun HomeDashboardScreen(
     onOpenScanner: () -> Unit,
     onStartQuickRoutine: (FocusArea) -> Unit,
     onOpenWearPreview: () -> Unit,
-    onOpenSecretOwnerMenu: () -> Unit = {}
+    onOpenSecretOwnerMenu: () -> Unit = {},
+    appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    onOpenAppUpdates: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
@@ -307,6 +312,56 @@ fun HomeDashboardScreen(
                             Spacer(Modifier.width(4.dp))
                             Text("TRAIN", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
+                    }
+
+                    // Prominent Silent Auto-Update bar right on the Home screen
+                    val hasNewUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
+                        appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
+                        (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
+                    val updateTint = if (hasNewUpdate) NeonVolt else SteelCyan
+                    val updateText = when (appUpdateState) {
+                        is AppUpdateUiState.ReadyToInstall -> "Update Ready • Tap to Install (1-Tap)"
+                        is AppUpdateUiState.GitHubUpdateAvailable -> "New GitHub Update: ${appUpdateState.tagName} • Tap to Update"
+                        is AppUpdateUiState.UpdateAvailable -> "New Play Update • Build ${appUpdateState.availableVersionCode}"
+                        is AppUpdateUiState.Downloading -> "Silent Auto-Update • ${appUpdateState.progressPercent}%"
+                        is AppUpdateUiState.Checking -> "Checking for updates..."
+                        else -> "Silent Auto-Update • v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(updateTint.copy(alpha = if (hasNewUpdate) 0.22f else 0.12f))
+                            .border(1.dp, updateTint.copy(alpha = if (hasNewUpdate) 0.85f else 0.38f), RoundedCornerShape(12.dp))
+                            .clickable { onOpenAppUpdates() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("home_open_app_updates_btn"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = "Open Silent Auto-Update",
+                                tint = updateTint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = updateText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = updateTint,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            text = if (hasNewUpdate) "OPEN" else "CHECK",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = updateTint,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
                 }
             }

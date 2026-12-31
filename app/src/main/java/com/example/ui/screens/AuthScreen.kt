@@ -34,12 +34,14 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PersonOutline
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
+import com.example.BuildConfig
 import com.example.R
 import com.example.ui.components.AnimatedGymBackdrop
 import com.example.ui.components.JimkuPolamEmblem
@@ -83,7 +86,8 @@ import com.example.ui.theme.SteelCyan
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
     onContinueAsGuest: () -> Unit,
-    onOpenSecretOwnerMenu: () -> Unit = {}
+    onOpenSecretOwnerMenu: () -> Unit = {},
+    onOpenAppUpdates: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -139,7 +143,36 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(IronSurfaceContainer.copy(alpha = 0.85f))
+                        .border(1.dp, SteelCyan.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .clickable { onOpenAppUpdates() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("auth_open_app_updates_btn"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = "Open App Updates",
+                        tint = SteelCyan,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} • Updates",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SteelCyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(

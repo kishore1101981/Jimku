@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -123,10 +124,12 @@ fun AppUpdateSheet(
     notifyOnOpenEnabled: Boolean,
     backgroundAlertsEnabled: Boolean,
     lastCheckedEpochMs: Long,
+    githubRepo: String = "",
     onToggleAutoCheck: (Boolean) -> Unit,
     onToggleSilentDownload: (Boolean) -> Unit,
     onToggleNotifyOnOpen: (Boolean) -> Unit,
     onToggleBackgroundAlerts: (Boolean) -> Unit,
+    onSaveGithubRepo: (String) -> Unit = {},
     onTestNotification: () -> Unit,
     onCheckNow: () -> Unit,
     onStartDownload: () -> Unit,
@@ -137,6 +140,7 @@ fun AppUpdateSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var runningPreview by remember { mutableStateOf(false) }
+    var repoDraft by remember(githubRepo) { mutableStateOf(githubRepo) }
 
     // Drive smooth 0 -> 100 preview animation when user taps Preview
     LaunchedEffect(runningPreview) {
@@ -369,10 +373,18 @@ fun AppUpdateSheet(
                     title = "Update Available (Build ${updateState.availableVersionCode})",
                     body = "Download silently in the background while you keep training, then install with one tap."
                 )
+                is AppUpdateUiState.GitHubUpdateAvailable -> StatusBanner(
+                    icon = Icons.Rounded.RocketLaunch,
+                    tint = NeonVolt,
+                    title = "New GitHub Release: ${updateState.tagName}",
+                    body = updateState.releaseNotes.ifBlank {
+                        "${updateState.releaseName} is ready on ${updateState.repo}. Tap below to open the release page and install the new APK."
+                    }
+                )
                 is AppUpdateUiState.Error -> StatusBanner(
                     icon = Icons.Rounded.OpenInNew,
                     tint = CoralPulse,
-                    title = "Play Update Unavailable",
+                    title = "Update Check Unavailable",
                     body = updateState.message
                 )
                 is AppUpdateUiState.Checking -> Row(
@@ -385,7 +397,7 @@ fun AppUpdateSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = NeonVolt)
-                    Text("Checking Google Play for new builds...", style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    Text("Checking Google Play & GitHub Releases...", style = MaterialTheme.typography.bodySmall, color = Color.White)
                 }
                 else -> Unit
             }
@@ -426,6 +438,21 @@ fun AppUpdateSheet(
                         Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("SILENT BACKGROUND DOWNLOAD", fontWeight = FontWeight.Bold)
+                    }
+                }
+                is AppUpdateUiState.GitHubUpdateAvailable -> {
+                    Button(
+                        onClick = { JimkuAppUpdateController.openReleasePage(context, updateState.releaseUrl) },
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("update_open_github_release_btn")
+                    ) {
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("OPEN RELEASE ${updateState.tagName}", fontWeight = FontWeight.Bold)
                     }
                 }
                 else -> {
@@ -563,6 +590,33 @@ fun AppUpdateSheet(
                         Icon(Icons.Rounded.SystemUpdate, contentDescription = "Test update notification", tint = NeonVolt, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("TEST UPDATE NOTIFICATION", color = NeonVolt, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "GitHub Releases Source (auto-filled in GitHub CI builds)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = repoDraft,
+                            onValueChange = { repoDraft = it },
+                            placeholder = { Text("owner/Jimku") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("update_github_repo_input")
+                        )
+                        Button(
+                            onClick = { onSaveGithubRepo(repoDraft) },
+                            colors = ButtonDefaults.buttonColors(containerColor = SteelCyan, contentColor = IronObsidian),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(52.dp).testTag("update_github_repo_save_btn")
+                        ) {
+                            Text("SAVE", fontWeight = FontWeight.Bold)
+                        }
                     }
                     if (lastCheckedEpochMs > 0L) {
                         Text(

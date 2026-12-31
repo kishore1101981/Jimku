@@ -89,11 +89,13 @@ jobs:
           fi
 
       - name: Build Android APK
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           if [ -f gradlew ]; then
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace -PgithubRepo="${{ github.repository }}"
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleDebug --no-daemon --stacktrace -PgithubRepo="${{ github.repository }}"
           fi
 
       - name: Rename APK with version

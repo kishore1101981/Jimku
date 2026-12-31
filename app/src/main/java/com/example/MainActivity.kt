@@ -204,6 +204,10 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val notifyOnOpenEnabled by updatePrefs.notifyOnOpenEnabled.collectAsStateWithLifecycle(initialValue = true)
     val backgroundAlertsEnabled by updatePrefs.backgroundAlertsEnabled.collectAsStateWithLifecycle(initialValue = true)
     val lastCheckedEpochMs by updatePrefs.lastCheckedEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
+    val githubRepoOverride by updatePrefs.githubRepoOverride.collectAsStateWithLifecycle(initialValue = "")
+    val effectiveGithubRepo = remember(context, githubRepoOverride) {
+        com.example.data.GitHubReleaseChecker.resolveEffectiveRepo(context, githubRepoOverride)
+    }
     val updateController = remember(context) { JimkuAppUpdateController(context.applicationContext) }
     val appUpdateState by updateController.state.collectAsStateWithLifecycle()
 
@@ -230,6 +234,11 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                         "Tap to restart Jimku Polam and apply the latest update."
                     )
                 }
+                is AppUpdateUiState.GitHubUpdateAvailable -> ReminderScheduler.showAppUpdateNotification(
+                    context,
+                    "New Jimku Polam Update: ${s.tagName}",
+                    "${s.releaseName} is available on GitHub Releases. Tap to update."
+                )
                 is AppUpdateUiState.UpToDate -> ReminderScheduler.showAppUpdateNotification(
                     context,
                     "Jimku Polam v${s.versionName} • Auto-Update Active",
@@ -294,6 +303,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val latestAutoCheck by rememberUpdatedState(autoCheckEnabled)
     val latestSilentDownload by rememberUpdatedState(silentDownloadEnabled)
     val latestNotifyOnOpen by rememberUpdatedState(notifyOnOpenEnabled)
+    val latestGithubRepo by rememberUpdatedState(effectiveGithubRepo)
     DisposableEffect(lifecycleOwner, updateController) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && latestAutoCheck) {
@@ -301,7 +311,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
                 updateController.checkForUpdate(
                     autoStartFlexible = latestSilentDownload,
-                    launcher = updateFlowLauncher
+                    launcher = updateFlowLauncher,
+                    githubRepoOverride = latestGithubRepo
                 )
             }
         }
@@ -322,6 +333,16 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     body = "Build ${s.availableVersionCode} is ready to download silently in the background."
                 )
             }
+            is AppUpdateUiState.GitHubUpdateAvailable -> {
+                openNotificationPending = false
+                openBannerTitle = null
+                openBannerBody = null
+                ReminderScheduler.showAppUpdateNotification(
+                    context = context,
+                    title = "New Jimku Polam Update: ${s.tagName}",
+                    body = "${s.releaseName} is available on GitHub Releases. Tap to open & install."
+                )
+            }
             is AppUpdateUiState.ReadyToInstall -> {
                 if (!s.isPreviewAnimation) {
                     openNotificationPending = false
@@ -338,10 +359,10 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 if (openNotificationPending && notifyOnOpenEnabled) {
                     openNotificationPending = false
                     val title = "Jimku Polam v${s.versionName} • Auto-Update Active"
-                    val body = if (s.playConnected) {
-                        "Checked on open: you're on the latest Play build (${s.versionCode})."
-                    } else {
-                        "Checked on open: Build ${s.versionCode} active. Tap for Update Hub."
+                    val body = when {
+                        s.githubChecked -> "Checked GitHub (${s.githubRepo}): latest build (${s.versionCode}) installed."
+                        s.playConnected -> "Checked on open: you're on the latest Play build (${s.versionCode})."
+                        else -> "Checked on open: Build ${s.versionCode} active. Tap for Update Hub."
                     }
                     ReminderScheduler.showAppUpdateNotification(context, title, body)
                     openBannerTitle = title
@@ -416,7 +437,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                         guestMode = false
                     },
                     onContinueAsGuest = { guestMode = true },
-                    onOpenSecretOwnerMenu = { showSecretOwnerMenu = true }
+                    onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
+                    onOpenAppUpdates = { showAppUpdateSheet = true }
                 )
             }
         }
@@ -425,8 +447,9 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
         val isRealUpdateReady = appUpdateState is AppUpdateUiState.ReadyToInstall &&
             !(appUpdateState as AppUpdateUiState.ReadyToInstall).isPreviewAnimation
         val isRealUpdateAvailable = appUpdateState is AppUpdateUiState.UpdateAvailable
+        val gitHubUpdate = appUpdateState as? AppUpdateUiState.GitHubUpdateAvailable
         val showBanner = !showSplash && !showAppUpdateSheet &&
-            (isRealUpdateAvailable || isRealUpdateReady || openBannerTitle != null)
+            (isRealUpdateAvailable || isRealUpdateReady || gitHubUpdate != null || openBannerTitle != null)
 
         AnimatedVisibility(
             visible = showBanner,
@@ -436,11 +459,13 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
         ) {
             val bannerTitle = when {
                 isRealUpdateReady -> "Update Downloaded • Tap to Install"
+                gitHubUpdate != null -> "New GitHub Update: ${gitHubUpdate.tagName}"
                 isRealUpdateAvailable -> "New App Update Available!"
                 else -> openBannerTitle.orEmpty()
             }
             val bannerBody = when {
                 isRealUpdateReady -> "Restart & install in one tap."
+                gitHubUpdate != null -> "Tap to view ${gitHubUpdate.releaseName} & install new APK."
                 isRealUpdateAvailable -> "Tap to download silently with 0%→100% gym animation."
                 else -> openBannerBody.orEmpty()
             }
@@ -514,6 +539,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 notifyOnOpenEnabled = notifyOnOpenEnabled,
                 backgroundAlertsEnabled = backgroundAlertsEnabled,
                 lastCheckedEpochMs = lastCheckedEpochMs,
+                githubRepo = effectiveGithubRepo,
                 onToggleAutoCheck = { enabled ->
                     coroutineScope.launch { updatePrefs.setAutoCheckEnabled(enabled) }
                 },
@@ -525,6 +551,18 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 },
                 onToggleBackgroundAlerts = { enabled ->
                     coroutineScope.launch { updatePrefs.setBackgroundAlertsEnabled(enabled) }
+                },
+                onSaveGithubRepo = { repo ->
+                    coroutineScope.launch {
+                        updatePrefs.setGithubRepoOverride(repo)
+                        openNotificationPending = notifyOnOpenEnabled
+                        updatePrefs.recordCheckTimestamp()
+                        updateController.checkForUpdate(
+                            autoStartFlexible = silentDownloadEnabled,
+                            launcher = updateFlowLauncher,
+                            githubRepoOverride = repo
+                        )
+                    }
                 },
                 onTestNotification = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -548,7 +586,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
                     updateController.checkForUpdate(
                         autoStartFlexible = silentDownloadEnabled,
-                        launcher = updateFlowLauncher
+                        launcher = updateFlowLauncher,
+                        githubRepoOverride = effectiveGithubRepo
                     )
                 },
                 onStartDownload = {
@@ -1002,7 +1041,9 @@ private fun IronCoreDashboardScaffold(
                             selectedTab = 2
                         },
                         onOpenWearPreview = { showWatchSheet = true },
-                        onOpenSecretOwnerMenu = onOpenSecretOwnerMenu
+                        onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+                        appUpdateState = appUpdateState,
+                        onOpenAppUpdates = onOpenAppUpdates
                     )
 
                     1 -> ExercisesScreen(

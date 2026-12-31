@@ -23,6 +23,7 @@ import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.InputStream
 import java.security.KeyStore
@@ -480,34 +481,58 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             ReminderScheduler.ACTION_APP_UPDATE_CHECK -> {
                 val pendingResult = goAsync()
+                val appCtx = context.applicationContext
+                val checkGitHubAndFinish: () -> Unit = {
+                    val repo = GitHubReleaseChecker.resolveEffectiveRepo(appCtx)
+                    if (repo.isEmpty()) {
+                        pendingResult.finish()
+                    } else {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            try {
+                                val release = GitHubReleaseChecker.fetchLatestRelease(repo)
+                                if (release != null && release.isNewer) {
+                                    ReminderScheduler.showAppUpdateNotification(
+                                        context = appCtx,
+                                        title = "New Jimku Polam Update: ${release.tagName}",
+                                        body = "${release.releaseName} is available on GitHub Releases. Tap to view & update."
+                                    )
+                                }
+                            } finally {
+                                pendingResult.finish()
+                            }
+                        }
+                    }
+                }
                 try {
-                    val manager = AppUpdateManagerFactory.create(context.applicationContext)
+                    val manager = AppUpdateManagerFactory.create(appCtx)
                     manager.appUpdateInfo
                         .addOnSuccessListener { info ->
                             when {
                                 info.installStatus() == InstallStatus.DOWNLOADED -> {
                                     ReminderScheduler.showAppUpdateNotification(
-                                        context = context,
+                                        context = appCtx,
                                         title = "Update Ready • One-Tap Install",
                                         body = "A new Jimku Polam update is downloaded and ready to install."
                                     )
+                                    pendingResult.finish()
                                 }
                                 info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
                                     info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
                                     ReminderScheduler.showAppUpdateNotification(
-                                        context = context,
+                                        context = appCtx,
                                         title = "New Jimku Polam Update Available",
                                         body = "Build ${info.availableVersionCode()} is ready to download."
                                     )
+                                    pendingResult.finish()
                                 }
+                                else -> checkGitHubAndFinish()
                             }
-                            pendingResult.finish()
                         }
                         .addOnFailureListener {
-                            pendingResult.finish()
+                            checkGitHubAndFinish()
                         }
                 } catch (_: Exception) {
-                    pendingResult.finish()
+                    checkGitHubAndFinish()
                 }
                 return
             }
