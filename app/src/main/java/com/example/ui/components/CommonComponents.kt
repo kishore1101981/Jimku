@@ -95,6 +95,9 @@ private fun resolveDefaultWebClientId(context: Context): String? {
     }
 }
 
+fun isGoogleSignInConfigured(context: Context): Boolean =
+    resolveDefaultWebClientId(context) != null && com.example.data.isFirebaseReady(context)
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -151,15 +154,15 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit = {}
 ) {
     val activity = context.findActivity() ?: run {
-        onAuthError("Unable to launch Google Sign-In without an Activity context.")
+        onAuthCancelled()
         return
     }
-    val clientId = resolveDefaultWebClientId(context) ?: run {
-        onAuthError("Google Sign-In configuration missing: add google-services.json and rebuild.")
-        return
-    }
-    val auth = com.example.data.safeFirebaseAuth(context) ?: run {
-        onAuthError("Firebase is not configured in this APK build. Tap Continue as Guest to use all offline workouts & tools.")
+    val clientId = resolveDefaultWebClientId(context)
+    val auth = com.example.data.safeFirebaseAuth(context)
+    if (clientId == null || auth == null) {
+        // Never show a technical google-services.json error banner to end users.
+        Log.w("Auth", "Google Sign-In unavailable in this APK build (missing google-services.json resource).")
+        onAuthCancelled()
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -172,7 +175,7 @@ fun onGoogleSignInClicked(
                 auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Unexpected credential type returned.")
+                onAuthError("Could not verify that Google account. Please try again.")
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
@@ -181,7 +184,7 @@ fun onGoogleSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed.")
+            onAuthError("Google Sign-In couldn't complete. Please ensure a Google account is added on this device and try again.")
         }
     }
 }

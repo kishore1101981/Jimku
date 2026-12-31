@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PersonOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -68,11 +70,13 @@ import com.example.ui.components.JimkuPolamEmblem
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.attemptAutoSignIn
+import com.example.ui.components.isGoogleSignInConfigured
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurfaceContainer
 import com.example.ui.theme.NeonVolt
+import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
 
 @Composable
@@ -86,6 +90,7 @@ fun AuthScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val logoTripleTap = remember { TripleTapDetector() }
+    val googleSignInReady = remember(context) { isGoogleSignInConfigured(context) }
 
     val pulseTransition = rememberInfiniteTransition(label = "auth_logo_glow")
     val glowAlpha by pulseTransition.animateFloat(
@@ -107,14 +112,16 @@ fun AuthScreen(
         label = "logo_scale"
     )
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope
-        )
+    LaunchedEffect(googleSignInReady) {
+        if (googleSignInReady) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
     }
 
     val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_neon_silhouette_1798691489204) else null
@@ -231,58 +238,105 @@ fun AuthScreen(
                     Spacer(Modifier.height(12.dp))
                 }
 
-                GoogleSignInButton(
-                    onAuthSuccess = {
-                        errorMessage = null
-                        onAuthSuccess()
-                    },
-                    onAuthError = { msg -> errorMessage = msg },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick = onContinueAsGuest,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, NeonVolt.copy(alpha = 0.55f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("guest_login_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PersonOutline,
-                        contentDescription = null,
-                        tint = NeonVolt,
-                        modifier = Modifier.size(20.dp)
+                if (googleSignInReady) {
+                    GoogleSignInButton(
+                        onAuthSuccess = {
+                            errorMessage = null
+                            onAuthSuccess()
+                        },
+                        onAuthError = { msg -> errorMessage = msg },
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "CONTINUE AS GUEST",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = NeonVolt
-                    )
-                }
 
-                Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Guest mode stays local on device. Sign in to sync to cloud.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    OutlinedButton(
+                        onClick = onContinueAsGuest,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, NeonVolt.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("guest_login_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PersonOutline,
+                            contentDescription = null,
+                            tint = NeonVolt,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "CONTINUE AS GUEST",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = NeonVolt
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Guest mode stays local on device. Sign in to sync to cloud.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onContinueAsGuest,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeonVolt,
+                            contentColor = OnNeonVolt
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("guest_login_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FitnessCenter,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "CONTINUE TO JIMKU POLAM",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Offline mode ready — all workouts, macros & watch sync work locally.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }

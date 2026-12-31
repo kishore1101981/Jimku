@@ -714,7 +714,12 @@ fun CommunityVaultScreen(
                                 Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = CoralPulse)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    if (profile?.userId == "guest") "EXIT GUEST MODE / SIGN IN" else "SIGN OUT",
+                                    text = when {
+                                        profile?.userId == "guest" && !com.example.ui.components.isGoogleSignInConfigured(context) ->
+                                            "RETURN TO WELCOME SCREEN"
+                                        profile?.userId == "guest" -> "EXIT GUEST MODE / SIGN IN"
+                                        else -> "SIGN OUT"
+                                    },
                                     color = CoralPulse
                                 )
                             }

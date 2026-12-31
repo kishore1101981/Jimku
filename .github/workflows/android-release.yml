@@ -79,6 +79,10 @@ jobs:
             echo "Loaded app/google-services.json from GOOGLE_SERVICES_JSON secret."
           elif [ ! -f app/google-services.json ]; then
             echo "::warning::GOOGLE_SERVICES_JSON secret not set — Google Sign-In and Firebase will be disabled in this APK."
+            echo "### Google Sign-In Disabled in This Build" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add GitHub repository secrets **GOOGLE_SERVICES_JSON** and **DEBUG_KEYSTORE_BASE64** (matching Firebase SHA-1), then re-run this workflow." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Using bundled app/google-services.json for Google Sign-In & Firebase."
           fi
           if [ -f gradlew ]; then
             chmod +x gradlew

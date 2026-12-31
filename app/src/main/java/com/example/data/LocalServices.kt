@@ -1,5 +1,6 @@
 package com.example.data
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,15 +8,21 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.example.MainActivity
 import com.example.R
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.InstallStatus
+import com.google.android.play.core.install.model.UpdateAvailability
 import java.io.File
 import java.io.InputStream
 import java.security.KeyStore
@@ -196,10 +203,23 @@ object ReminderScheduler {
     const val UPDATES_CHANNEL_ID = "jimku_app_updates"
     const val ACTION_DAILY_REMINDER = "com.example.ACTION_DAILY_REMINDER"
     const val ACTION_INACTIVITY_CHECK = "com.example.ACTION_INACTIVITY_CHECK"
+    const val ACTION_APP_UPDATE_CHECK = "com.example.ACTION_APP_UPDATE_CHECK"
     private const val REQUEST_CODE = 4401
     private const val INACTIVITY_REQUEST_CODE = 4402
+    private const val UPDATE_CHECK_REQUEST_CODE = 4403
     private const val INACTIVITY_NOTIF_ID = 1002
     private const val UPDATE_NOTIF_ID = 1003
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -240,11 +260,13 @@ object ReminderScheduler {
     fun showAppUpdateNotification(
         context: Context,
         title: String,
-        body: String
+        body: String,
+        notificationId: Int = UPDATE_NOTIF_ID
     ): Boolean {
+        if (!hasNotificationPermission(context)) return false
         ensureChannel(context)
         val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("open_app_update_sheet", true)
         }
         val pi = PendingIntent.getActivity(
@@ -263,10 +285,54 @@ object ReminderScheduler {
             .setAutoCancel(true)
             .build()
         return try {
-            NotificationManagerCompat.from(context).notify(UPDATE_NOTIF_ID, notification)
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
             true
         } catch (_: SecurityException) {
             false
+        }
+    }
+
+    fun scheduleAutoUpdateCheck(context: Context, intervalHours: Long = 6L) {
+        try {
+            ensureChannel(context)
+            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_APP_UPDATE_CHECK
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                UPDATE_CHECK_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val intervalMs = (intervalHours.coerceAtLeast(1L)) * 60L * 60L * 1000L
+            val triggerAt = System.currentTimeMillis() + intervalMs
+            alarmManager.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                triggerAt,
+                intervalMs,
+                pi
+            )
+        } catch (_: Exception) {
+            // Gracefully skip scheduling on restricted OEM devices
+        }
+    }
+
+    fun cancelAutoUpdateCheck(context: Context) {
+        try {
+            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_APP_UPDATE_CHECK
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                UPDATE_CHECK_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.cancel(pi)
+        } catch (_: Exception) {
+            // Gracefully ignore cancel failure
         }
     }
 
@@ -403,13 +469,48 @@ object ReminderScheduler {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == ReminderScheduler.ACTION_INACTIVITY_CHECK) {
-            if (AppUsageTracker.isInactivityAlertsEnabled(context) &&
-                !AppUsageTracker.hasOpenedToday(context)
-            ) {
-                ReminderScheduler.showMotivationalNotification(context, isTest = false)
+        when (intent?.action) {
+            ReminderScheduler.ACTION_INACTIVITY_CHECK -> {
+                if (AppUsageTracker.isInactivityAlertsEnabled(context) &&
+                    !AppUsageTracker.hasOpenedToday(context)
+                ) {
+                    ReminderScheduler.showMotivationalNotification(context, isTest = false)
+                }
+                return
             }
-            return
+            ReminderScheduler.ACTION_APP_UPDATE_CHECK -> {
+                val pendingResult = goAsync()
+                try {
+                    val manager = AppUpdateManagerFactory.create(context.applicationContext)
+                    manager.appUpdateInfo
+                        .addOnSuccessListener { info ->
+                            when {
+                                info.installStatus() == InstallStatus.DOWNLOADED -> {
+                                    ReminderScheduler.showAppUpdateNotification(
+                                        context = context,
+                                        title = "Update Ready • One-Tap Install",
+                                        body = "A new Jimku Polam update is downloaded and ready to install."
+                                    )
+                                }
+                                info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
+                                    info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
+                                    ReminderScheduler.showAppUpdateNotification(
+                                        context = context,
+                                        title = "New Jimku Polam Update Available",
+                                        body = "Build ${info.availableVersionCode()} is ready to download."
+                                    )
+                                }
+                            }
+                            pendingResult.finish()
+                        }
+                        .addOnFailureListener {
+                            pendingResult.finish()
+                        }
+                } catch (_: Exception) {
+                    pendingResult.finish()
+                }
+                return
+            }
         }
 
         ReminderScheduler.ensureChannel(context)

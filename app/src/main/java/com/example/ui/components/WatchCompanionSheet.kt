@@ -310,10 +310,11 @@ fun WatchCompanionSheet(
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("RECENT SYNCED EVENTS", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
-                            syncStatus.recentEvents.take(4).forEach { ev ->
+                            Text("RECENT AUTO-SYNCED TASKS", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                            syncStatus.recentEvents.take(6).forEach { ev ->
+                                val badge = if (ev.deliveredToWatch) "✓" else "◷"
                                 Text(
-                                    text = "• [${ev.type}] ${ev.summary}",
+                                    text = "$badge [${ev.type}] ${ev.summary}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (ev.deliveredToWatch) NeonVolt else Color.White
                                 )
@@ -401,8 +402,8 @@ fun WatchCompanionSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Remember Selected Watch", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            Text("Saved locally via DataStore • Mirror metrics: ${if (autoSync) "ON" else "OFF"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Auto-Sync Completed Tasks", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                            Text("Pushes every set, workout, PR, meal & water log to paired watch: ${if (autoSync) "ON" else "OFF"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = autoSync,
@@ -440,7 +441,8 @@ fun WatchCompanionSheet(
                             Text("• Module: :wear (separate APK, NOT embedded inside :app)", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
                             Text("• Package ID: com.aistudio.ironcore.vknqzr (must match phone)", style = MaterialTheme.typography.labelSmall, color = Color.White)
                             Text("• Min SDK: 30 (Wear OS 3+), Compose for Wear OS", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                            Text("• Outbound paths: /ironcore/activity/daily, /cycling, /exercise, /workout", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                            Text("• Outbound Data paths: /ironcore/activity/daily, /cycling, /exercise, /workout, /task_completed", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                            Text("• Instant push path: /ironcore/event/task_completed (MessageClient)", style = MaterialTheme.typography.labelSmall, color = Color.White)
                             Text("• Inbound paths: /ironcore/watch/steps, /heart_rate, /workout", style = MaterialTheme.typography.labelSmall, color = Color.White)
                             Text("• Distribution: Upload both APKs/AABs to the same Play Console release.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

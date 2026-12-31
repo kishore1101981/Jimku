@@ -32,6 +32,8 @@ private val Context.updateDataStore by preferencesDataStore(name = "jimku_update
 class UpdatePreferences(private val context: Context) {
     private val autoCheckKey = booleanPreferencesKey("auto_check_enabled")
     private val silentDownloadKey = booleanPreferencesKey("silent_download_enabled")
+    private val notifyOnOpenKey = booleanPreferencesKey("notify_on_open_enabled")
+    private val backgroundAlertsKey = booleanPreferencesKey("background_alerts_enabled")
     private val lastCheckedKey = longPreferencesKey("last_checked_epoch_ms")
 
     val autoCheckEnabled: Flow<Boolean> = context.updateDataStore.data.map { prefs ->
@@ -40,6 +42,14 @@ class UpdatePreferences(private val context: Context) {
 
     val silentDownloadEnabled: Flow<Boolean> = context.updateDataStore.data.map { prefs ->
         prefs[silentDownloadKey] ?: true
+    }
+
+    val notifyOnOpenEnabled: Flow<Boolean> = context.updateDataStore.data.map { prefs ->
+        prefs[notifyOnOpenKey] ?: true
+    }
+
+    val backgroundAlertsEnabled: Flow<Boolean> = context.updateDataStore.data.map { prefs ->
+        prefs[backgroundAlertsKey] ?: true
     }
 
     val lastCheckedEpochMs: Flow<Long> = context.updateDataStore.data.map { prefs ->
@@ -52,6 +62,14 @@ class UpdatePreferences(private val context: Context) {
 
     suspend fun setSilentDownloadEnabled(enabled: Boolean) {
         context.updateDataStore.edit { it[silentDownloadKey] = enabled }
+    }
+
+    suspend fun setNotifyOnOpenEnabled(enabled: Boolean) {
+        context.updateDataStore.edit { it[notifyOnOpenKey] = enabled }
+    }
+
+    suspend fun setBackgroundAlertsEnabled(enabled: Boolean) {
+        context.updateDataStore.edit { it[backgroundAlertsKey] = enabled }
     }
 
     suspend fun recordCheckTimestamp(epochMs: Long = System.currentTimeMillis()) {

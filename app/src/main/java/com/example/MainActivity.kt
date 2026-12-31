@@ -1,5 +1,8 @@
 package com.example
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,13 +38,15 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -61,19 +67,23 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import com.example.data.AppUpdateUiState
 import com.example.data.AppUsageTracker
 import com.example.data.Challenge
@@ -87,7 +97,6 @@ import com.example.data.JimkuAppUpdateController
 import com.example.data.MealLog
 import com.example.data.OwnerTelemetryRepository
 import com.example.data.PersonalRecord
-import androidx.compose.runtime.rememberUpdatedState
 import com.example.data.ProgressPhotoMeta
 import com.example.data.ReminderScheduler
 import com.example.data.ReportExporter
@@ -105,6 +114,7 @@ import com.example.ui.components.AppUpdateSheet
 import com.example.ui.components.IronCoreGlowSplash
 import com.example.ui.components.SecretOwnerSettingsSheet
 import com.example.ui.components.WatchCompanionSheet
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CommunityVaultScreen
@@ -127,13 +137,17 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
+    private var openUpdatesSignal by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Configure Firebase App Check with launch intent BEFORE Compose UI, ViewModels, or Firebase calls.
         configureAppCheck(this, intent)
 
-        val openUpdatesFromNotif = intent?.getBooleanExtra("open_app_update_sheet", false) == true
+        if (intent?.getBooleanExtra("open_app_update_sheet", false) == true) {
+            openUpdatesSignal++
+        }
         enableEdgeToEdge()
         setContent {
             IronCoreTheme {
@@ -141,9 +155,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = IronObsidian
                 ) {
-                    IronCoreAppContent(initialOpenUpdates = openUpdatesFromNotif)
+                    IronCoreAppContent(openUpdatesSignal = openUpdatesSignal)
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_app_update_sheet", false)) {
+            openUpdatesSignal++
         }
     }
 }
@@ -163,8 +185,10 @@ private val ironCoreTabs = listOf(
 )
 
 @Composable
-private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
+private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
     val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
     var showSplash by remember { mutableStateOf(true) }
     var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
@@ -172,6 +196,82 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
     var showSecretOwnerMenu by remember { mutableStateOf(false) }
     val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
     val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
+
+    // Auto app update state & preferences live at the app root so checks + notifications run on EVERY app open (even before login)
+    val updatePrefs = remember(context) { UpdatePreferences(context.applicationContext) }
+    val autoCheckEnabled by updatePrefs.autoCheckEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val silentDownloadEnabled by updatePrefs.silentDownloadEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val notifyOnOpenEnabled by updatePrefs.notifyOnOpenEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val backgroundAlertsEnabled by updatePrefs.backgroundAlertsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val lastCheckedEpochMs by updatePrefs.lastCheckedEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
+    val updateController = remember(context) { JimkuAppUpdateController(context.applicationContext) }
+    val appUpdateState by updateController.state.collectAsStateWithLifecycle()
+
+    var showAppUpdateSheet by remember { mutableStateOf(false) }
+    var openNotificationPending by remember { mutableStateOf(true) }
+    var openBannerTitle by remember { mutableStateOf<String?>(null) }
+    var openBannerBody by remember { mutableStateOf<String?>(null) }
+    var requestedNotifPermissionThisSession by remember { mutableStateOf(false) }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && openNotificationPending && notifyOnOpenEnabled) {
+            when (val s = appUpdateState) {
+                is AppUpdateUiState.UpdateAvailable -> ReminderScheduler.showAppUpdateNotification(
+                    context,
+                    "New Jimku Polam Update Available",
+                    "Build ${s.availableVersionCode} is ready to download silently."
+                )
+                is AppUpdateUiState.ReadyToInstall -> if (!s.isPreviewAnimation) {
+                    ReminderScheduler.showAppUpdateNotification(
+                        context,
+                        "Update Ready • One-Tap Install",
+                        "Tap to restart Jimku Polam and apply the latest update."
+                    )
+                }
+                is AppUpdateUiState.UpToDate -> ReminderScheduler.showAppUpdateNotification(
+                    context,
+                    "Jimku Polam v${s.versionName} • Auto-Update Active",
+                    "Up to date (Build ${s.versionCode}). Tap to check for new builds."
+                )
+                else -> Unit
+            }
+        }
+    }
+
+    val updateFlowLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { _ ->
+        // Play InstallStateUpdatedListener receives progress & completion updates automatically.
+    }
+
+    LaunchedEffect(openUpdatesSignal) {
+        if (openUpdatesSignal > 0) {
+            showAppUpdateSheet = true
+        }
+    }
+
+    // Request notification permission smoothly on Android 13+ so update alerts always show
+    LaunchedEffect(notifyOnOpenEnabled, backgroundAlertsEnabled) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            (notifyOnOpenEnabled || backgroundAlertsEnabled) &&
+            !requestedNotifPermissionThisSession &&
+            !ReminderScheduler.hasNotificationPermission(context)
+        ) {
+            requestedNotifPermissionThisSession = true
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Schedule/cancel periodic background update check alarm
+    LaunchedEffect(backgroundAlertsEnabled) {
+        if (backgroundAlertsEnabled) {
+            ReminderScheduler.scheduleAutoUpdateCheck(context.applicationContext, intervalHours = 6L)
+        } else {
+            ReminderScheduler.cancelAutoUpdateCheck(context.applicationContext)
+        }
+    }
 
     // Record daily app open & schedule daily inactivity motivational check
     LaunchedEffect(Unit) {
@@ -182,6 +282,89 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
                 hour = snap.inactivityCheckHour,
                 minute = snap.inactivityCheckMinute
             )
+        }
+    }
+
+    DisposableEffect(updateController) {
+        updateController.startListening()
+        onDispose { updateController.stopListening() }
+    }
+
+    // Re-check for updates automatically on EVERY app open & foreground resume
+    val latestAutoCheck by rememberUpdatedState(autoCheckEnabled)
+    val latestSilentDownload by rememberUpdatedState(silentDownloadEnabled)
+    val latestNotifyOnOpen by rememberUpdatedState(notifyOnOpenEnabled)
+    DisposableEffect(lifecycleOwner, updateController) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && latestAutoCheck) {
+                openNotificationPending = latestNotifyOnOpen
+                coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
+                updateController.checkForUpdate(
+                    autoStartFlexible = latestSilentDownload,
+                    launcher = updateFlowLauncher
+                )
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Post real Android system notification + in-app alert banner whenever an update check finishes on app open
+    LaunchedEffect(appUpdateState, notifyOnOpenEnabled) {
+        when (val s = appUpdateState) {
+            is AppUpdateUiState.UpdateAvailable -> {
+                openNotificationPending = false
+                openBannerTitle = null
+                openBannerBody = null
+                ReminderScheduler.showAppUpdateNotification(
+                    context = context,
+                    title = "New Jimku Polam Update Available",
+                    body = "Build ${s.availableVersionCode} is ready to download silently in the background."
+                )
+            }
+            is AppUpdateUiState.ReadyToInstall -> {
+                if (!s.isPreviewAnimation) {
+                    openNotificationPending = false
+                    openBannerTitle = null
+                    openBannerBody = null
+                    ReminderScheduler.showAppUpdateNotification(
+                        context = context,
+                        title = "Update Ready • One-Tap Install",
+                        body = "Tap to restart Jimku Polam and apply the latest update."
+                    )
+                }
+            }
+            is AppUpdateUiState.UpToDate -> {
+                if (openNotificationPending && notifyOnOpenEnabled) {
+                    openNotificationPending = false
+                    val title = "Jimku Polam v${s.versionName} • Auto-Update Active"
+                    val body = if (s.playConnected) {
+                        "Checked on open: you're on the latest Play build (${s.versionCode})."
+                    } else {
+                        "Checked on open: Build ${s.versionCode} active. Tap for Update Hub."
+                    }
+                    ReminderScheduler.showAppUpdateNotification(context, title, body)
+                    openBannerTitle = title
+                    openBannerBody = body
+                }
+            }
+            is AppUpdateUiState.Error -> {
+                if (openNotificationPending && notifyOnOpenEnabled) {
+                    openNotificationPending = false
+                    openBannerTitle = "Update Check Paused"
+                    openBannerBody = "Tap to check again or open Google Play."
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    // Auto-dismiss the app-open status pill after 6 seconds (update-available banners stay until tapped)
+    LaunchedEffect(openBannerTitle) {
+        if (openBannerTitle != null) {
+            delay(6000L)
+            openBannerTitle = null
+            openBannerBody = null
         }
     }
 
@@ -208,7 +391,8 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
                 key(uid) {
                     IronCoreAuthenticatedShell(
                         uid = uid,
-                        initialOpenUpdates = initialOpenUpdates,
+                        appUpdateState = appUpdateState,
+                        onOpenAppUpdates = { showAppUpdateSheet = true },
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                         onSignedOut = {
                             currentUser = firebaseAuth?.currentUser
@@ -219,7 +403,8 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
             }
             guestMode -> {
                 IronCoreGuestShell(
-                    initialOpenUpdates = initialOpenUpdates,
+                    appUpdateState = appUpdateState,
+                    onOpenAppUpdates = { showAppUpdateSheet = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                     onExitGuest = { guestMode = false }
                 )
@@ -236,12 +421,147 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
             }
         }
 
+        // Persistent banner when a real update is available or ready, OR auto-hiding banner on app open check
+        val isRealUpdateReady = appUpdateState is AppUpdateUiState.ReadyToInstall &&
+            !(appUpdateState as AppUpdateUiState.ReadyToInstall).isPreviewAnimation
+        val isRealUpdateAvailable = appUpdateState is AppUpdateUiState.UpdateAvailable
+        val showBanner = !showSplash && !showAppUpdateSheet &&
+            (isRealUpdateAvailable || isRealUpdateReady || openBannerTitle != null)
+
+        AnimatedVisibility(
+            visible = showBanner,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(250)),
+            modifier = Modifier.align(Alignment.TopCenter)
+        ) {
+            val bannerTitle = when {
+                isRealUpdateReady -> "Update Downloaded • Tap to Install"
+                isRealUpdateAvailable -> "New App Update Available!"
+                else -> openBannerTitle.orEmpty()
+            }
+            val bannerBody = when {
+                isRealUpdateReady -> "Restart & install in one tap."
+                isRealUpdateAvailable -> "Tap to download silently with 0%→100% gym animation."
+                else -> openBannerBody.orEmpty()
+            }
+            Row(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(IronSurface.copy(alpha = 0.96f))
+                    .border(1.5.dp, NeonVolt, RoundedCornerShape(16.dp))
+                    .clickable {
+                        openBannerTitle = null
+                        openBannerBody = null
+                        if (isRealUpdateReady) updateController.completeOneTapInstall()
+                        else showAppUpdateSheet = true
+                    }
+                    .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        Icons.Rounded.SystemUpdate,
+                        contentDescription = "App update notification",
+                        tint = NeonVolt,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = bannerTitle,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = NeonVolt,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = bannerBody,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                IconButton(onClick = {
+                    openBannerTitle = null
+                    openBannerBody = null
+                }) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = "Dismiss update notification",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
         AnimatedVisibility(
             visible = showSplash,
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(450))
         ) {
             IronCoreGlowSplash(onFinished = { showSplash = false })
+        }
+
+        if (showAppUpdateSheet) {
+            AppUpdateSheet(
+                updateState = appUpdateState,
+                autoCheckEnabled = autoCheckEnabled,
+                silentDownloadEnabled = silentDownloadEnabled,
+                notifyOnOpenEnabled = notifyOnOpenEnabled,
+                backgroundAlertsEnabled = backgroundAlertsEnabled,
+                lastCheckedEpochMs = lastCheckedEpochMs,
+                onToggleAutoCheck = { enabled ->
+                    coroutineScope.launch { updatePrefs.setAutoCheckEnabled(enabled) }
+                },
+                onToggleSilentDownload = { enabled ->
+                    coroutineScope.launch { updatePrefs.setSilentDownloadEnabled(enabled) }
+                },
+                onToggleNotifyOnOpen = { enabled ->
+                    coroutineScope.launch { updatePrefs.setNotifyOnOpenEnabled(enabled) }
+                },
+                onToggleBackgroundAlerts = { enabled ->
+                    coroutineScope.launch { updatePrefs.setBackgroundAlertsEnabled(enabled) }
+                },
+                onTestNotification = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !ReminderScheduler.hasNotificationPermission(context)
+                    ) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        val sent = ReminderScheduler.showAppUpdateNotification(
+                            context = context,
+                            title = "Jimku Polam • Auto-Update Alert Test",
+                            body = "Auto update notifications are working! You'll be alerted when opening the app and every 6h in the background."
+                        )
+                        if (sent) {
+                            openBannerTitle = "Update Notification Sent!"
+                            openBannerBody = "Check your phone notification shade."
+                        }
+                    }
+                },
+                onCheckNow = {
+                    openNotificationPending = notifyOnOpenEnabled
+                    coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
+                    updateController.checkForUpdate(
+                        autoStartFlexible = silentDownloadEnabled,
+                        launcher = updateFlowLauncher
+                    )
+                },
+                onStartDownload = {
+                    updateController.startFlexibleDownload(updateFlowLauncher)
+                },
+                onOneTapInstall = {
+                    updateController.completeOneTapInstall()
+                },
+                onPreviewProgressChanged = { pct ->
+                    updateController.setPreviewProgress(pct)
+                },
+                onDismiss = { showAppUpdateSheet = false }
+            )
         }
 
         if (showSecretOwnerMenu) {
@@ -258,7 +578,8 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
 @Composable
 private fun IronCoreAuthenticatedShell(
     uid: String,
-    initialOpenUpdates: Boolean = false,
+    appUpdateState: AppUpdateUiState,
+    onOpenAppUpdates: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
     onSignedOut: () -> Unit
 ) {
@@ -328,14 +649,16 @@ private fun IronCoreAuthenticatedShell(
         onUnlockPro = { vm.updateProfile(proUnlocked = true) },
         onToggleReminder = { vm.updateProfile(reminderEnabled = it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
-        initialOpenUpdates = initialOpenUpdates,
+        appUpdateState = appUpdateState,
+        onOpenAppUpdates = onOpenAppUpdates,
         onSignedOut = onSignedOut
     )
 }
 
 @Composable
 private fun IronCoreGuestShell(
-    initialOpenUpdates: Boolean = false,
+    appUpdateState: AppUpdateUiState,
+    onOpenAppUpdates: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
     onExitGuest: () -> Unit
 ) {
@@ -402,14 +725,16 @@ private fun IronCoreGuestShell(
         onUnlockPro = { vm.unlockPro() },
         onToggleReminder = { vm.toggleReminder(it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
-        initialOpenUpdates = initialOpenUpdates,
+        appUpdateState = appUpdateState,
+        onOpenAppUpdates = onOpenAppUpdates,
         onSignedOut = onExitGuest
     )
 }
 
 @Composable
 private fun IronCoreDashboardScaffold(
-    initialOpenUpdates: Boolean = false,
+    appUpdateState: AppUpdateUiState,
+    onOpenAppUpdates: () -> Unit,
     snackbarHostState: SnackbarHostState,
     profile: UserProfile?,
     prs: List<PersonalRecord>,
@@ -477,6 +802,10 @@ private fun IronCoreDashboardScaffold(
         }
     }
 
+    val coroutineScope = rememberCoroutineScope()
+    val latestAutoSyncState = rememberUpdatedState(autoSyncEnabled)
+    var lastMajorSyncToastMs by remember { mutableStateOf(0L) }
+
     val syncManager = remember(context) {
         WearOsSyncManager(
             context = context.applicationContext,
@@ -490,10 +819,37 @@ private fun IronCoreDashboardScaffold(
                     curr?.sleepHours ?: 7.0,
                     curr?.caloriesBurned ?: 0L
                 )
+            },
+            onTaskSynced = { summary, delivered, nodeName ->
+                val now = System.currentTimeMillis()
+                if (delivered && latestAutoSyncState.value && (now - lastMajorSyncToastMs) > 2500L) {
+                    lastMajorSyncToastMs = now
+                    coroutineScope.launch {
+                        val target = nodeName ?: "paired watch"
+                        snackbarHostState.showSnackbar("Synced to $target: $summary")
+                    }
+                }
             }
         )
     }
     val wearSyncStatus by syncManager.status.collectAsStateWithLifecycle()
+
+    fun syncTaskToWatch(
+        taskType: String,
+        title: String,
+        detail: String,
+        notifyUser: Boolean = false
+    ) {
+        if (autoSyncEnabled) {
+            syncManager.syncTaskCompleted(
+                taskType = taskType,
+                title = title,
+                detail = detail,
+                watchId = selectedWatchId,
+                notifyCallback = notifyUser
+            )
+        }
+    }
 
     DisposableEffect(syncManager) {
         syncManager.startListening()
@@ -553,62 +909,6 @@ private fun IronCoreDashboardScaffold(
     var selectedTab by remember { mutableIntStateOf(0) }
     var socialInitialTab by remember { mutableIntStateOf(0) }
     var showWatchSheet by remember { mutableStateOf(false) }
-    var showAppUpdateSheet by remember(initialOpenUpdates) { mutableStateOf(initialOpenUpdates) }
-    val coroutineScope = rememberCoroutineScope()
-
-    val updatePrefs = remember(context) { UpdatePreferences(context.applicationContext) }
-    val autoCheckEnabled by updatePrefs.autoCheckEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val silentDownloadEnabled by updatePrefs.silentDownloadEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val lastCheckedEpochMs by updatePrefs.lastCheckedEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
-    val updateController = remember(context) { JimkuAppUpdateController(context.applicationContext) }
-    val appUpdateState by updateController.state.collectAsStateWithLifecycle()
-
-    val updateFlowLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
-    ) { _ ->
-        // Play InstallStateUpdatedListener receives progress & completion updates automatically.
-    }
-
-    DisposableEffect(updateController) {
-        updateController.startListening()
-        onDispose { updateController.stopListening() }
-    }
-
-    // Automatically check Google Play on launch when Auto-Check is enabled
-    LaunchedEffect(autoCheckEnabled, silentDownloadEnabled) {
-        if (autoCheckEnabled) {
-            updatePrefs.recordCheckTimestamp()
-            updateController.checkForUpdate(
-                autoStartFlexible = silentDownloadEnabled,
-                launcher = updateFlowLauncher
-            )
-        }
-    }
-
-    // Show in-app notification + system notification whenever a real update is available or ready
-    LaunchedEffect(appUpdateState) {
-        when (val s = appUpdateState) {
-            is AppUpdateUiState.UpdateAvailable -> {
-                ReminderScheduler.showAppUpdateNotification(
-                    context = context,
-                    title = "New Jimku Polam Update Available",
-                    body = "Build ${s.availableVersionCode} is ready to download silently in the background."
-                )
-                snackbarHostState.showSnackbar("New app update available (Build ${s.availableVersionCode}). Tap Settings → App Updates.")
-            }
-            is AppUpdateUiState.ReadyToInstall -> {
-                if (!s.isPreviewAnimation) {
-                    ReminderScheduler.showAppUpdateNotification(
-                        context = context,
-                        title = "Update Ready • One-Tap Install",
-                        body = "Tap to restart Jimku Polam and apply the latest update."
-                    )
-                    snackbarHostState.showSnackbar("Update downloaded! Open App Updates to install in one tap.")
-                }
-            }
-            else -> Unit
-        }
-    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -685,13 +985,20 @@ private fun IronCoreDashboardScaffold(
                         meals = meals,
                         workoutLogs = workoutLogs,
                         prs = prs,
-                        onQuickWater = onQuickWater,
-                        onSaveHealth = onSaveHealth,
+                        onQuickWater = { ml ->
+                            onQuickWater(ml)
+                            syncTaskToWatch("HYDRATION", "Water logged", "+${ml}ml", notifyUser = false)
+                        },
+                        onSaveHealth = { w, s, wa, hr, sl, burn ->
+                            onSaveHealth(w, s, wa, hr, sl, burn)
+                            syncTaskToWatch("HEALTH", "Health log saved", "$s steps • $hr bpm", notifyUser = true)
+                        },
                         onOpenScanner = { selectedTab = 3 },
                         onStartQuickRoutine = { area ->
                             val starter = ExerciseCatalog.starterRoutines.firstOrNull { it.focusArea == area }
                                 ?: ExerciseCatalog.starterRoutines.first()
                             onStartWorkout(starter.name, starter.focusArea, starter.exerciseIds, starter.restSeconds)
+                            syncTaskToWatch("WORKOUT", "Started ${starter.name}", starter.focusArea.label, notifyUser = false)
                             selectedTab = 2
                         },
                         onOpenWearPreview = { showWatchSheet = true },
@@ -702,6 +1009,7 @@ private fun IronCoreDashboardScaffold(
                         onLogPr = { ex, value, unit, reps, note ->
                             AppUsageTracker.logActivity(context, "PR", "${ex.name} • $value $unit x $reps")
                             onLogPr(ex.id, ex.name, ex.focusArea, value, unit, reps, note)
+                            syncTaskToWatch("PR", "New PR: ${ex.name}", "$value $unit × $reps", notifyUser = true)
                         },
                         onExerciseCompleted = { ex ->
                             AppUsageTracker.logActivity(context, "EXERCISE", "Completed ${ex.name}")
@@ -726,9 +1034,21 @@ private fun IronCoreDashboardScaffold(
                         onStartWorkout = { name, area, ids, rest ->
                             AppUsageTracker.logActivity(context, "WORKOUT", "Started $name")
                             onStartWorkout(name, area, ids, rest)
+                            syncTaskToWatch("WORKOUT", "Started $name", area.label, notifyUser = false)
                         },
                         onToggleWorkoutTimer = onToggleWorkoutTimer,
-                        onToggleSetDone = onToggleSetDone,
+                        onToggleSetDone = { idx ->
+                            val setBefore = activeWorkout?.sets?.getOrNull(idx)
+                            onToggleSetDone(idx)
+                            if (setBefore != null && !setBefore.done) {
+                                syncTaskToWatch(
+                                    taskType = "SET",
+                                    title = "Set done: ${setBefore.exerciseName}",
+                                    detail = "Set ${setBefore.setNumber} • ${setBefore.weightKg}kg × ${setBefore.reps}",
+                                    notifyUser = false
+                                )
+                            }
+                        },
                         onUpdateSet = onUpdateSet,
                         onAdjustRest = onAdjustRest,
                         onCancelWorkout = onCancelWorkout,
@@ -736,11 +1056,15 @@ private fun IronCoreDashboardScaffold(
                             AppUsageTracker.logActivity(context, "WORKOUT", "Finished ${activeWorkout?.routineName ?: "session"}")
                             onFinishWorkout(n, post)
                         },
-                        onCreateRoutine = onCreateRoutine,
+                        onCreateRoutine = { n, a, l, ids, r ->
+                            onCreateRoutine(n, a, l, ids, r)
+                            syncTaskToWatch("ROUTINE", "Routine created: $n", "${ids.size} exercises", notifyUser = true)
+                        },
                         onDeleteRoutine = onDeleteRoutine,
                         onAddPr = { exId, exName, a, v, u, r, n ->
                             AppUsageTracker.logActivity(context, "PR", "$exName • $v $u x $r")
                             onLogPr(exId, exName, a, v, u, r, n)
+                            syncTaskToWatch("PR", "New PR: $exName", "$v $u × $r", notifyUser = true)
                         },
                         onDeletePr = onDeletePr,
                         onExerciseCompleted = { exId, exName, area, setsDone, repsLbl ->
@@ -766,6 +1090,7 @@ private fun IronCoreDashboardScaffold(
                         onSaveMeal = { n, cal, p, c, f, fib, ai, note ->
                             AppUsageTracker.logActivity(context, "MEAL", "$n • $cal kcal")
                             onSaveMeal(n, cal, p, c, f, fib, ai, note)
+                            syncTaskToWatch("MEAL", "Meal logged: $n", "$cal kcal • ${p.toInt()}g P", notifyUser = true)
                         },
                         onDeleteMeal = onDeleteMeal
                     )
@@ -780,95 +1105,37 @@ private fun IronCoreDashboardScaffold(
                         prs = prs,
                         healthLogs = healthLogs,
                         meals = meals,
-                        onCreatePost = onCreatePost,
+                        onCreatePost = { r, a, c ->
+                            onCreatePost(r, a, c)
+                            syncTaskToWatch("COMMUNITY", "Workout shared", "$r • ${a.label}", notifyUser = false)
+                        },
                         onToggleLike = onToggleLike,
                         onDeletePost = onDeletePost,
-                        onCreateChallenge = onCreateChallenge,
-                        onJoinChallenge = onJoinChallenge,
-                        onAddProgressPhoto = onAddProgressPhoto,
+                        onCreateChallenge = { t, d, g, a, days ->
+                            onCreateChallenge(t, d, g, a, days)
+                            syncTaskToWatch("CHALLENGE", "Challenge created: $t", "$days days", notifyUser = true)
+                        },
+                        onJoinChallenge = { chId ->
+                            val title = challenges.firstOrNull { it.id == chId }?.title ?: "Challenge"
+                            onJoinChallenge(chId)
+                            syncTaskToWatch("CHALLENGE", "Challenge joined", title, notifyUser = true)
+                        },
+                        onAddProgressPhoto = { file, lbl, w, day ->
+                            onAddProgressPhoto(file, lbl, w, day)
+                            syncTaskToWatch("VAULT", "Progress check-in", "$lbl • Day $day", notifyUser = true)
+                        },
                         onUnlockProCoffee = onUnlockPro,
                         onToggleReminder = onToggleReminder,
                         onOpenWatchHub = { showWatchSheet = true },
                         appUpdateState = appUpdateState,
-                        onOpenAppUpdates = { showAppUpdateSheet = true },
+                        onOpenAppUpdates = onOpenAppUpdates,
                         onSignedOut = onSignedOut
                     )
                 }
             }
         }
 
-        // Floating in-app notification pill when a new update is ready or available
-        val showUpdateAlertBanner = appUpdateState is AppUpdateUiState.UpdateAvailable ||
-            (appUpdateState is AppUpdateUiState.ReadyToInstall && !(appUpdateState as AppUpdateUiState.ReadyToInstall).isPreviewAnimation)
-        if (showUpdateAlertBanner && !showAppUpdateSheet) {
-            val isReady = appUpdateState is AppUpdateUiState.ReadyToInstall
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(IronSurface.copy(alpha = 0.96f))
-                    .border(1.5.dp, NeonVolt, RoundedCornerShape(16.dp))
-                    .clickable {
-                        if (isReady) updateController.completeOneTapInstall()
-                        else showAppUpdateSheet = true
-                    }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.SystemUpdate, contentDescription = "App update alert", tint = NeonVolt, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = if (isReady) "Update Downloaded • Tap to Install" else "New App Update Available!",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = NeonVolt,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (isReady) "Restart & install in one tap." else "Tap to download silently with 0%→100% gym animation.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
 
-        if (showAppUpdateSheet) {
-            AppUpdateSheet(
-                updateState = appUpdateState,
-                autoCheckEnabled = autoCheckEnabled,
-                silentDownloadEnabled = silentDownloadEnabled,
-                lastCheckedEpochMs = lastCheckedEpochMs,
-                onToggleAutoCheck = { enabled ->
-                    coroutineScope.launch { updatePrefs.setAutoCheckEnabled(enabled) }
-                },
-                onToggleSilentDownload = { enabled ->
-                    coroutineScope.launch { updatePrefs.setSilentDownloadEnabled(enabled) }
-                },
-                onCheckNow = {
-                    coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
-                    updateController.checkForUpdate(
-                        autoStartFlexible = silentDownloadEnabled,
-                        launcher = updateFlowLauncher
-                    )
-                },
-                onStartDownload = {
-                    updateController.startFlexibleDownload(updateFlowLauncher)
-                },
-                onOneTapInstall = {
-                    updateController.completeOneTapInstall()
-                },
-                onPreviewProgressChanged = { pct ->
-                    updateController.setPreviewProgress(pct)
-                },
-                onDismiss = { showAppUpdateSheet = false }
-            )
-        }
 
         if (showWatchSheet) {
             val latestHealth = healthLogs.firstOrNull()

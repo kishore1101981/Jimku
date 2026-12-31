@@ -120,9 +120,14 @@ fun AppUpdateSheet(
     updateState: AppUpdateUiState,
     autoCheckEnabled: Boolean,
     silentDownloadEnabled: Boolean,
+    notifyOnOpenEnabled: Boolean,
+    backgroundAlertsEnabled: Boolean,
     lastCheckedEpochMs: Long,
     onToggleAutoCheck: (Boolean) -> Unit,
     onToggleSilentDownload: (Boolean) -> Unit,
+    onToggleNotifyOnOpen: (Boolean) -> Unit,
+    onToggleBackgroundAlerts: (Boolean) -> Unit,
+    onTestNotification: () -> Unit,
     onCheckNow: () -> Unit,
     onStartDownload: () -> Unit,
     onOneTapInstall: () -> Unit,
@@ -514,6 +519,50 @@ fun AppUpdateSheet(
                             colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
                             modifier = Modifier.testTag("update_silent_download_toggle")
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Notify when opening app", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                            Text("Shows an auto app update notification every time you open Jimku Polam", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = notifyOnOpenEnabled,
+                            onCheckedChange = onToggleNotifyOnOpen,
+                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
+                            modifier = Modifier.testTag("update_notify_on_open_toggle")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Background update alerts", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                            Text("Checks every 6 hours and pushes a notification when a new build arrives", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = backgroundAlertsEnabled,
+                            onCheckedChange = onToggleBackgroundAlerts,
+                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
+                            modifier = Modifier.testTag("update_background_alerts_toggle")
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onTestNotification,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("update_test_notification_btn")
+                    ) {
+                        Icon(Icons.Rounded.SystemUpdate, contentDescription = "Test update notification", tint = NeonVolt, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("TEST UPDATE NOTIFICATION", color = NeonVolt, fontWeight = FontWeight.Bold)
                     }
                     if (lastCheckedEpochMs > 0L) {
                         Text(

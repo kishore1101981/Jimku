@@ -9,6 +9,7 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,7 +29,7 @@ import kotlin.coroutines.resume
 
 data class WearSyncEvent(
     val id: String,
-    val type: String,       // "STEPS", "CYCLING", "WORKOUT", "EXERCISE", "WATCH_IN"
+    val type: String,       // "STEPS", "CYCLING", "WORKOUT", "EXERCISE", "SET", "PR", "MEAL", "HYDRATION", "TASK", "WATCH_IN"
     val summary: String,
     val timestampMs: Long,
     val deliveredToWatch: Boolean
@@ -49,6 +51,10 @@ object WearSyncPaths {
     const val COMPLETED_WORKOUT = "/ironcore/activity/workout"
     const val EXERCISE_EVENT = "/ironcore/activity/exercise"
     const val CYCLING_EVENT = "/ironcore/activity/cycling"
+    const val TASK_COMPLETED = "/ironcore/activity/task_completed"
+
+    // Instant MessageClient push path so the paired watch wakes up with real-time alert/haptics
+    const val TASK_MESSAGE_PUSH = "/ironcore/event/task_completed"
 
     // Incoming paths written by the paired Wear OS companion app
     const val WATCH_STEPS_IN = "/ironcore/watch/steps"
@@ -58,7 +64,8 @@ object WearSyncPaths {
 
 class WearOsSyncManager(
     context: Context,
-    private val onWatchMetricsReceived: (steps: Long?, heartRateBpm: Long?) -> Unit = { _, _ -> }
+    private val onWatchMetricsReceived: (steps: Long?, heartRateBpm: Long?) -> Unit = { _, _ -> },
+    private val onTaskSynced: (summary: String, delivered: Boolean, nodeName: String?) -> Unit = { _, _, _ -> }
 ) : DataClient.OnDataChangedListener {
 
     private val appContext = context.applicationContext
@@ -82,9 +89,11 @@ class WearOsSyncManager(
         }
     }
 
-    private fun isPlayServicesWearableReady(): Boolean {
+    private fun isPlayServicesWearableReady(): Boolean = try {
         val code = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(appContext)
-        return code == ConnectionResult.SUCCESS
+        code == ConnectionResult.SUCCESS
+    } catch (_: Exception) {
+        false
     }
 
     fun startListening() {
@@ -242,10 +251,24 @@ class WearOsSyncManager(
 
     fun syncCompletedWorkout(log: WorkoutLog) {
         val now = System.currentTimeMillis()
+        val payload = JSONObject()
+            .put("type", "WORKOUT")
+            .put("title", log.routineName)
+            .put("detail", "${log.setsCompleted} sets • ${log.caloriesBurned} kcal")
+            .put("workout_id", log.id)
+            .put("duration_seconds", log.durationSeconds)
+            .put("sets_completed", log.setsCompleted)
+            .put("total_volume_kg", log.totalVolumeKg)
+            .put("calories_burned", log.caloriesBurned)
+            .put("timestamp_ms", now)
+            .toString()
         pushDataMap(
             path = WearSyncPaths.COMPLETED_WORKOUT,
             eventType = "WORKOUT",
-            summary = "Workout: ${log.routineName} • ${log.setsCompleted} sets • ${log.caloriesBurned} kcal"
+            summary = "Workout: ${log.routineName} • ${log.setsCompleted} sets • ${log.caloriesBurned} kcal",
+            pushMessage = true,
+            messagePayload = payload,
+            notifyCallback = true
         ) {
             putString("workout_id", log.id)
             putString("routine_name", log.routineName)
@@ -270,10 +293,26 @@ class WearOsSyncManager(
         val isCycling = exerciseName.contains("cycl", ignoreCase = true) ||
             exerciseName.contains("bike", ignoreCase = true) ||
             exerciseId.contains("cycl", ignoreCase = true)
+        val type = if (isCycling) "CYCLING" else "EXERCISE"
+        val payload = JSONObject()
+            .put("type", type)
+            .put("title", exerciseName)
+            .put("detail", "$setsCompleted sets ($repsLabel)")
+            .put("exercise_id", exerciseId)
+            .put("category", category)
+            .put("focus_area", focusArea)
+            .put("sets_completed", setsCompleted)
+            .put("reps_label", repsLabel)
+            .put("is_cycling", isCycling)
+            .put("timestamp_ms", now)
+            .toString()
         pushDataMap(
             path = if (isCycling) WearSyncPaths.CYCLING_EVENT else WearSyncPaths.EXERCISE_EVENT,
-            eventType = if (isCycling) "CYCLING" else "EXERCISE",
-            summary = "$exerciseName • $setsCompleted sets ($repsLabel)"
+            eventType = type,
+            summary = "$exerciseName • $setsCompleted sets ($repsLabel)",
+            pushMessage = true,
+            messagePayload = payload,
+            notifyCallback = true
         ) {
             putString("exercise_id", exerciseId)
             putString("exercise_name", exerciseName)
@@ -293,10 +332,24 @@ class WearOsSyncManager(
         caloriesBurned: Long
     ) {
         val now = System.currentTimeMillis()
+        val summary = "Cycling: %.1f km • %d min • %d kcal".format(distanceKm, durationMinutes, caloriesBurned)
+        val payload = JSONObject()
+            .put("type", "CYCLING")
+            .put("title", "Cycling Session")
+            .put("detail", "%.1f km • %d min • %d kcal".format(distanceKm, durationMinutes, caloriesBurned))
+            .put("distance_km", distanceKm)
+            .put("duration_minutes", durationMinutes)
+            .put("avg_heart_rate_bpm", avgHeartRate)
+            .put("calories_burned", caloriesBurned)
+            .put("timestamp_ms", now)
+            .toString()
         pushDataMap(
             path = WearSyncPaths.CYCLING_EVENT,
             eventType = "CYCLING",
-            summary = "Cycling: %.1f km • %d min • %d kcal".format(distanceKm, durationMinutes, caloriesBurned)
+            summary = summary,
+            pushMessage = true,
+            messagePayload = payload,
+            notifyCallback = true
         ) {
             putString("activity_type", "CYCLING")
             putDouble("distance_km", distanceKm)
@@ -307,10 +360,76 @@ class WearOsSyncManager(
         }
     }
 
+    /**
+     * Automatically syncs ANY completed task (set, PR, meal, hydration, challenge, routine, post, check-in)
+     * to the paired watch using BOTH an urgent Wear OS DataClient item (survives reconnects) and an
+     * instant MessageClient push so the connected watch receives real-time feedback immediately.
+     */
+    fun syncTaskCompleted(
+        taskType: String,
+        title: String,
+        detail: String,
+        watchId: String,
+        timestampMs: Long = System.currentTimeMillis(),
+        notifyCallback: Boolean = true
+    ) {
+        val cleanType = taskType.uppercase(Locale.US)
+        val summary = if (detail.isNotBlank()) "$title • $detail" else title
+        val payload = JSONObject()
+            .put("type", cleanType)
+            .put("title", title)
+            .put("detail", detail)
+            .put("watch_profile", watchId)
+            .put("timestamp_ms", timestampMs)
+            .toString()
+        pushDataMap(
+            path = WearSyncPaths.TASK_COMPLETED,
+            eventType = cleanType,
+            summary = summary,
+            pushMessage = true,
+            messagePayload = payload,
+            notifyCallback = notifyCallback
+        ) {
+            putString("task_type", cleanType)
+            putString("title", title)
+            putString("detail", detail)
+            putString("watch_profile", watchId)
+            putLong("timestamp_ms", timestampMs)
+        }
+    }
+
+    private suspend fun pushInstantMessage(
+        path: String,
+        jsonPayload: String,
+        nodes: List<Node>
+    ): Int {
+        if (nodes.isEmpty()) return 0
+        val bytes = jsonPayload.toByteArray(Charsets.UTF_8)
+        val messageClient = try {
+            Wearable.getMessageClient(appContext)
+        } catch (e: Exception) {
+            Log.w(TAG, "Wearable MessageClient unavailable", e)
+            return 0
+        }
+        var deliveredCount = 0
+        for (node in nodes) {
+            try {
+                val res = messageClient.sendMessage(node.id, path, bytes).awaitResult()
+                if (res != null) deliveredCount++
+            } catch (e: Exception) {
+                Log.w(TAG, "Instant message push failed for node ${node.displayName}", e)
+            }
+        }
+        return deliveredCount
+    }
+
     private fun pushDataMap(
         path: String,
         eventType: String,
         summary: String,
+        pushMessage: Boolean = false,
+        messagePayload: String? = null,
+        notifyCallback: Boolean = false,
         populate: com.google.android.gms.wearable.DataMap.() -> Unit
     ) {
         scope.launch {
@@ -334,13 +453,24 @@ class WearOsSyncManager(
 
                 val putResult = client.putDataItem(request).awaitResult()
                 val nodes = try {
-                    Wearable.getNodeClient(appContext).connectedNodes.awaitResult()
+                    Wearable.getNodeClient(appContext).connectedNodes.awaitResult().orEmpty()
                 } catch (_: Exception) {
-                    null
+                    emptyList()
                 }
-                val names = nodes?.map { it.displayName }.orEmpty()
-                val delivered = putResult != null && names.isNotEmpty()
+                val names = nodes.map { it.displayName }
+
+                var messageDeliveredCount = 0
+                if (pushMessage && messagePayload != null && nodes.isNotEmpty()) {
+                    messageDeliveredCount = pushInstantMessage(
+                        path = WearSyncPaths.TASK_MESSAGE_PUSH,
+                        jsonPayload = messagePayload,
+                        nodes = nodes
+                    )
+                }
+
+                val delivered = (putResult != null && names.isNotEmpty()) || messageDeliveredCount > 0
                 val now = System.currentTimeMillis()
+                val nodeLabel = names.joinToString(", ").takeIf { it.isNotBlank() }
 
                 recordEvent(
                     type = eventType,
@@ -354,11 +484,16 @@ class WearOsSyncManager(
                     connectedNodeNames = names,
                     lastSyncTimeMs = now,
                     statusMessage = if (delivered) {
-                        "Synced to ${names.joinToString(", ")} at ${formatTime(now)}"
+                        "Auto-synced to ${nodeLabel ?: "paired watch"} at ${formatTime(now)}"
                     } else {
                         "Queued on Wear Data Layer at ${formatTime(now)} — auto-delivers when watch connects"
                     }
                 )
+                if (notifyCallback) {
+                    withContext(Dispatchers.Main.immediate) {
+                        onTaskSynced(summary, delivered, nodeLabel)
+                    }
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Wear Data Layer sync failed for $path", e)
                 recordEvent(eventType, "$summary (retry pending)", delivered = false)
