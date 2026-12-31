@@ -125,10 +125,12 @@ fun AppUpdateSheet(
     backgroundAlertsEnabled: Boolean,
     lastCheckedEpochMs: Long,
     githubRepo: String = "",
+    usePlayStoreUpdates: Boolean = false,
     onToggleAutoCheck: (Boolean) -> Unit,
     onToggleSilentDownload: (Boolean) -> Unit,
     onToggleNotifyOnOpen: (Boolean) -> Unit,
     onToggleBackgroundAlerts: (Boolean) -> Unit,
+    onTogglePlayStoreUpdates: (Boolean) -> Unit = {},
     onSaveGithubRepo: (String) -> Unit = {},
     onTestNotification: () -> Unit,
     onCheckNow: () -> Unit,
@@ -225,16 +227,23 @@ fun AppUpdateSheet(
                         )
                     }
                 }
-                if (isPreview) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(EmberAmber.copy(alpha = 0.2f))
-                            .border(1.dp, EmberAmber.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text("PREVIEW", style = MaterialTheme.typography.labelSmall, color = EmberAmber, fontWeight = FontWeight.Bold)
-                    }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background((if (isPreview) EmberAmber else if (usePlayStoreUpdates) SteelCyan else NeonVolt).copy(alpha = 0.18f))
+                        .border(1.dp, (if (isPreview) EmberAmber else if (usePlayStoreUpdates) SteelCyan else NeonVolt).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        when {
+                            isPreview -> "PREVIEW"
+                            usePlayStoreUpdates -> "PLAY STORE"
+                            else -> "GITHUB"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isPreview) EmberAmber else if (usePlayStoreUpdates) SteelCyan else NeonVolt,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
@@ -270,7 +279,7 @@ fun AppUpdateSheet(
                             )
                             Text(
                                 text = when (updateState) {
-                                    is AppUpdateUiState.Checking -> "Contacting Google Play..."
+                                    is AppUpdateUiState.Checking -> if (usePlayStoreUpdates) "Contacting Google Play..." else "Checking GitHub Releases..."
                                     is AppUpdateUiState.Downloading -> {
                                         if (updateState.isPreviewAnimation) "Animated preview synced from 0% to 100%"
                                         else formatBytesProgress(updateState.bytesDownloaded, updateState.totalBytes)
@@ -280,6 +289,7 @@ fun AppUpdateSheet(
                                         else "Download complete • Ready for one-tap install"
                                     }
                                     is AppUpdateUiState.Installing -> "Applying update and restarting..."
+                                    is AppUpdateUiState.GitHubUpdateAvailable -> "New GitHub release ${updateState.tagName} ready!"
                                     is AppUpdateUiState.UpdateAvailable -> "New Google Play build ready to download"
                                     else -> "Gym animation syncs live with 0% → 100% download"
                                 },
@@ -397,7 +407,11 @@ fun AppUpdateSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = NeonVolt)
-                    Text("Checking Google Play & GitHub Releases...", style = MaterialTheme.typography.bodySmall, color = Color.White)
+                    Text(
+                        if (usePlayStoreUpdates) "Checking Google Play & GitHub Releases..." else "Checking GitHub Releases...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White
+                    )
                 }
                 else -> Unit
             }
@@ -494,16 +508,22 @@ fun AppUpdateSheet(
                     Text("Preview 0→100%", maxLines = 1)
                 }
                 OutlinedButton(
-                    onClick = { JimkuAppUpdateController.openPlayStoreListing(context) },
+                    onClick = {
+                        if (usePlayStoreUpdates) {
+                            JimkuAppUpdateController.openPlayStoreListing(context)
+                        } else {
+                            JimkuAppUpdateController.openReleasesHome(context, githubRepo)
+                        }
+                    },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
-                        .testTag("update_open_play_btn")
+                        .testTag("update_open_channel_btn")
                 ) {
                     Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Google Play", maxLines = 1)
+                    Text(if (usePlayStoreUpdates) "Google Play" else "GitHub", maxLines = 1)
                 }
             }
 
@@ -522,7 +542,12 @@ fun AppUpdateSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Auto-check on app launch", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                            Text("Checks Google Play silently when you open Jimku Polam", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (usePlayStoreUpdates) "Checks Google Play silently when you open Jimku Polam"
+                                else "Checks GitHub Releases silently when you open Jimku Polam",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(
                             checked = autoCheckEnabled,
@@ -538,7 +563,12 @@ fun AppUpdateSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Silent background download", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                            Text("Downloads Play Flexible updates while you work out", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                if (usePlayStoreUpdates) "Downloads Play Flexible updates while you work out"
+                                else "Applies once switched to Google Play after publishing",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(
                             checked = silentDownloadEnabled,
@@ -577,6 +607,22 @@ fun AppUpdateSheet(
                             onCheckedChange = onToggleBackgroundAlerts,
                             colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
                             modifier = Modifier.testTag("update_background_alerts_toggle")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Use Google Play updates", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                            Text("Keep OFF until published on Play Store (uses GitHub Releases now)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = usePlayStoreUpdates,
+                            onCheckedChange = onTogglePlayStoreUpdates,
+                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
+                            modifier = Modifier.testTag("update_use_play_store_toggle")
                         )
                     }
                     OutlinedButton(
@@ -629,7 +675,11 @@ fun AppUpdateSheet(
             }
 
             Text(
-                text = "Powered securely by Google Play In-App Updates. No third-party APK sideloading or extra install permissions are used.",
+                text = if (usePlayStoreUpdates) {
+                    "Powered securely by Google Play In-App Updates. No third-party APK sideloading or extra install permissions are used."
+                } else {
+                    "Pre-publish mode: updates check GitHub Releases directly and open the official release page in your browser. Switch to Google Play Updates above once published."
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

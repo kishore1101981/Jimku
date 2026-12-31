@@ -34,11 +34,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,9 +66,11 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -103,6 +108,7 @@ import com.example.data.UserProfile
 import com.example.data.WatchCatalog
 import com.example.data.WatchPreferences
 import com.example.data.WorkoutLog
+import com.example.ui.components.CacheManager
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.IronCard
@@ -117,6 +123,9 @@ import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 @Composable
@@ -141,6 +150,7 @@ fun CommunityVaultScreen(
     onOpenWatchHub: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onOpenAppUpdates: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -616,8 +626,8 @@ fun CommunityVaultScreen(
                                 is AppUpdateUiState.ReadyToInstall ->
                                     "Update downloaded! Tap to install in one tap."
                                 is AppUpdateUiState.UpToDate -> appUpdateState.note
-                                is AppUpdateUiState.Checking -> "Checking Google Play & GitHub Releases..."
-                                else -> "Silent background download, GitHub Release alerts, one-tap install, and animated 0%→100% update page."
+                                is AppUpdateUiState.Checking -> "Checking GitHub Releases..."
+                                else -> "GitHub Releases alerts, version status, and animated 0%→100% update page."
                             }
                             IronCard(borderColor = badgeTint.copy(alpha = 0.42f)) {
                                 Column(
@@ -688,6 +698,148 @@ fun CommunityVaultScreen(
                                             },
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                         )
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- App Health & Diagnostics ----
+                        item {
+                            IronCard(borderColor = NeonVolt.copy(alpha = 0.42f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenDiagnostics() }
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.HealthAndSafety,
+                                            contentDescription = "App Health & Diagnostics",
+                                            tint = NeonVolt,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("DIAGNOSTICS & HEALTH", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                                            Text("App Health Checker", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                        }
+                                    }
+                                    Text(
+                                        text = "Verify Google Sign-In, Firebase, signing SHA-1, network, GitHub releases, storage, memory, notifications, and Wear OS link.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Button(
+                                        onClick = onOpenDiagnostics,
+                                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("settings_open_diagnostics_btn")
+                                    ) {
+                                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "RUN APP HEALTH CHECK",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- Clear Temporary Cache ----
+                        item {
+                            var cacheBytes by remember { mutableLongStateOf(0L) }
+                            var clearingCache by remember { mutableStateOf(false) }
+                            var cacheNotice by remember { mutableStateOf<String?>(null) }
+                            LaunchedEffect(Unit) {
+                                cacheBytes = withContext(Dispatchers.IO) {
+                                    CacheManager.computeCacheSizeBytes(context)
+                                }
+                            }
+                            IronCard(borderColor = CoralPulse.copy(alpha = 0.35f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.CleaningServices,
+                                                contentDescription = "Clear cache",
+                                                tint = CoralPulse,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Spacer(Modifier.width(10.dp))
+                                            Column {
+                                                Text("STORAGE & CACHE", style = MaterialTheme.typography.labelSmall, color = CoralPulse)
+                                                Text("Clear Temporary Cache", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                            }
+                                        }
+                                        Text(
+                                            text = CacheManager.formatBytes(cacheBytes),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = SteelCyan,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Text(
+                                        text = cacheNotice ?: "Removes cached images and temp files. Your workouts, PRs, meals, vault photos, and sign-in stay safe.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (cacheNotice != null) NeonVolt else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (!clearingCache) {
+                                                clearingCache = true
+                                                scope.launch {
+                                                    val freed = withContext(Dispatchers.IO) { CacheManager.clearAppCache(context) }
+                                                    val remaining = withContext(Dispatchers.IO) { CacheManager.computeCacheSizeBytes(context) }
+                                                    cacheBytes = remaining
+                                                    clearingCache = false
+                                                    cacheNotice = if (freed > 0L) {
+                                                        "Cleared ${CacheManager.formatBytes(freed)} of app cache."
+                                                    } else {
+                                                        "Cache is already clean."
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        enabled = !clearingCache,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("settings_clear_cache_btn")
+                                    ) {
+                                        if (clearingCache) {
+                                            CircularProgressIndicator(
+                                                color = CoralPulse,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("CLEARING...", color = CoralPulse, fontWeight = FontWeight.Bold)
+                                        } else {
+                                            Icon(Icons.Rounded.CleaningServices, contentDescription = null, tint = CoralPulse, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                "CLEAR CACHE (${CacheManager.formatBytes(cacheBytes)})",
+                                                color = CoralPulse,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
                             }

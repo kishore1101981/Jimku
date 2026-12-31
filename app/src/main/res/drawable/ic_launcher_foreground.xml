@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/img_launcher_dumbbell_1798691489394"
+        android:width="82dp"
+        android:height="82dp"
+        android:drawable="@drawable/img_neon_silhouette_1798691489204"
         android:gravity="center" />
 </layer-list>

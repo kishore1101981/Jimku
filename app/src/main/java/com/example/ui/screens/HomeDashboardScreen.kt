@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -118,6 +119,7 @@ fun HomeDashboardScreen(
     onStartQuickRoutine: (FocusArea) -> Unit,
     onOpenWearPreview: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit = {},
+    onTriggerMeaningEasterEgg: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onOpenAppUpdates: () -> Unit = {}
 ) {
@@ -144,6 +146,17 @@ fun HomeDashboardScreen(
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
     var showFullEmblem by remember { mutableStateOf(false) }
     val logoTripleTap = remember { TripleTapDetector() }
+    val appNameTripleTap = remember { TripleTapDetector() }
+    val logoGlowTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "home_logo_glow")
+    val homeGlowAlpha by logoGlowTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(durationMillis = 1200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "home_glow_alpha"
+    )
 
     val heroPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_ironcore_hero_1798691487388) else null
     val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_neon_silhouette_1798691489204) else null
@@ -196,26 +209,43 @@ fun HomeDashboardScreen(
                         Box(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .border(1.5.dp, NeonVolt, CircleShape)
-                                .clickable {
-                                    if (logoTripleTap.onTap()) {
-                                        onOpenSecretOwnerMenu()
-                                    }
-                                }
-                                .testTag("home_gym_logo_secret_trigger")
+                                .size(48.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            AsyncImage(
-                                model = R.drawable.img_neon_silhouette_1798691489204,
-                                contentDescription = "Jimku Polam gym logo",
-                                placeholder = logoPreview,
-                                error = logoPreview,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            androidx.compose.foundation.Canvas(modifier = Modifier.size(48.dp)) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            NeonVolt.copy(alpha = 0.55f * homeGlowAlpha),
+                                            NeonVolt.copy(alpha = 0.14f * homeGlowAlpha),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .border(1.8.dp, NeonVolt.copy(alpha = 0.55f + 0.45f * homeGlowAlpha), CircleShape)
+                                    .clickable {
+                                        if (logoTripleTap.onTap()) {
+                                            onOpenSecretOwnerMenu()
+                                        }
+                                    }
+                                    .testTag("home_gym_logo_secret_trigger")
+                            ) {
+                                AsyncImage(
+                                    model = R.drawable.img_neon_silhouette_1798691489204,
+                                    contentDescription = "Jimku Polam glowing gym logo",
+                                    placeholder = logoPreview,
+                                    error = logoPreview,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Jimku Polam",
                             style = MaterialTheme.typography.headlineMedium.copy(
@@ -224,7 +254,17 @@ fun HomeDashboardScreen(
                             ),
                             color = Color.White,
                             maxLines = 1,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                ) {
+                                    if (appNameTripleTap.onTap()) {
+                                        onTriggerMeaningEasterEgg()
+                                    }
+                                }
+                                .testTag("home_app_name_easter_egg_trigger")
                         )
                         Spacer(Modifier.width(8.dp))
                         Box(

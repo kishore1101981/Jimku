@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -87,13 +88,16 @@ fun AuthScreen(
     onAuthSuccess: () -> Unit,
     onContinueAsGuest: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit = {},
-    onOpenAppUpdates: () -> Unit = {}
+    onOpenAppUpdates: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
+    onTriggerMeaningEasterEgg: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val logoTripleTap = remember { TripleTapDetector() }
+    val appNameTripleTap = remember { TripleTapDetector() }
     val googleSignInReady = remember(context) { isGoogleSignInConfigured(context) }
 
     val pulseTransition = rememberInfiniteTransition(label = "auth_logo_glow")
@@ -145,8 +149,34 @@ fun AuthScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(IronSurfaceContainer.copy(alpha = 0.85f))
+                        .border(1.dp, NeonVolt.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        .clickable { onOpenDiagnostics() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("auth_open_diagnostics_btn"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.HealthAndSafety,
+                        contentDescription = "Open App Health & Diagnostics",
+                        tint = NeonVolt,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Health",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NeonVolt,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
@@ -220,7 +250,20 @@ fun AuthScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                JimkuPolamEmblem(compact = true)
+                Box(
+                    modifier = Modifier
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        ) {
+                            if (appNameTripleTap.onTap()) {
+                                onTriggerMeaningEasterEgg()
+                            }
+                        }
+                        .testTag("auth_app_name_easter_egg_trigger")
+                ) {
+                    JimkuPolamEmblem(compact = true)
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "ANIMATED FORM • AI MACROS • LIVE IRON",

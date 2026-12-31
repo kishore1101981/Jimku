@@ -39,6 +39,7 @@ import java.net.URL
 private val Context.updateDataStore by preferencesDataStore(name = "jimku_update_prefs")
 private const val GITHUB_REPO_PREFS = "jimku_github_update_prefs"
 private const val KEY_GITHUB_REPO = "github_repo_override"
+private const val KEY_PLAY_STORE_UPDATES = "play_store_updates_enabled"
 
 class UpdatePreferences(private val context: Context) {
     private val autoCheckKey = booleanPreferencesKey("auto_check_enabled")
@@ -47,6 +48,7 @@ class UpdatePreferences(private val context: Context) {
     private val backgroundAlertsKey = booleanPreferencesKey("background_alerts_enabled")
     private val lastCheckedKey = longPreferencesKey("last_checked_epoch_ms")
     private val githubRepoKey = stringPreferencesKey("github_repo_override")
+    private val playStoreUpdatesKey = booleanPreferencesKey("play_store_updates_enabled")
 
     val autoCheckEnabled: Flow<Boolean> = context.updateDataStore.data.map { prefs ->
         prefs[autoCheckKey] ?: true
@@ -72,6 +74,11 @@ class UpdatePreferences(private val context: Context) {
         prefs[githubRepoKey] ?: ""
     }
 
+    // Default false: use GitHub Releases until the app is published on Google Play.
+    val playStoreUpdatesEnabled: Flow<Boolean> = context.updateDataStore.data.map { prefs ->
+        prefs[playStoreUpdatesKey] ?: false
+    }
+
     suspend fun setAutoCheckEnabled(enabled: Boolean) {
         context.updateDataStore.edit { it[autoCheckKey] = enabled }
     }
@@ -86,6 +93,14 @@ class UpdatePreferences(private val context: Context) {
 
     suspend fun setBackgroundAlertsEnabled(enabled: Boolean) {
         context.updateDataStore.edit { it[backgroundAlertsKey] = enabled }
+    }
+
+    suspend fun setPlayStoreUpdatesEnabled(enabled: Boolean) {
+        context.updateDataStore.edit { it[playStoreUpdatesKey] = enabled }
+        context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_PLAY_STORE_UPDATES, enabled)
+            .apply()
     }
 
     suspend fun setGithubRepoOverride(repo: String) {
@@ -189,6 +204,10 @@ object GitHubReleaseChecker {
         if (fromPrefs.isNotEmpty()) return fromPrefs
         return normalizeRepo(BuildConfig.GITHUB_REPO)
     }
+
+    fun resolvePlayStoreUpdatesEnabled(context: Context): Boolean =
+        context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PLAY_STORE_UPDATES, false)
 
     suspend fun fetchLatestRelease(
         repo: String,
@@ -377,7 +396,7 @@ class JimkuAppUpdateController(private val context: Context) {
                 note = if (playConnected) {
                     "You're on the latest Google Play release."
                 } else {
-                    "Up to date locally. Add your GitHub repo (e.g. owner/Jimku) below or push via GitHub Actions to enable automatic release checks."
+                    "GitHub update channel active. Add your repo (e.g. owner/Jimku) below or push via GitHub Actions to detect new releases."
                 },
                 playConnected = playConnected,
                 githubChecked = false,
@@ -422,9 +441,15 @@ class JimkuAppUpdateController(private val context: Context) {
     fun checkForUpdate(
         autoStartFlexible: Boolean,
         launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
-        githubRepoOverride: String? = null
+        githubRepoOverride: String? = null,
+        usePlayStore: Boolean = false
     ) {
         _state.value = AppUpdateUiState.Checking
+        // Until the app is published on Google Play, always check GitHub Releases directly.
+        if (!usePlayStore) {
+            checkGitHubFallback(playConnected = false, githubRepoOverride = githubRepoOverride)
+            return
+        }
         val task = try {
             playUpdateManager.appUpdateInfo
         } catch (_: Exception) {
@@ -554,6 +579,16 @@ class JimkuAppUpdateController(private val context: Context) {
             } catch (_: ActivityNotFoundException) {
                 // No browser available
             }
+        }
+
+        fun openReleasesHome(context: Context, repo: String) {
+            val normalized = GitHubReleaseChecker.normalizeRepo(repo)
+            val url = if (normalized.isNotEmpty()) {
+                "https://github.com/$normalized/releases"
+            } else {
+                "https://github.com"
+            }
+            openReleasePage(context, url)
         }
 
         fun openPlayStoreListing(context: Context) {

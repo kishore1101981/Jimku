@@ -1,0 +1,511 @@
+package com.example.ui.components
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil.annotation.ExperimentalCoilApi
+import coil.imageLoader
+import com.example.BuildConfig
+import com.example.data.AppUpdateUiState
+import com.example.ui.theme.CoralPulse
+import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.IronOutline
+import com.example.ui.theme.IronSurfaceHigh
+import com.example.ui.theme.NeonVolt
+import com.example.ui.theme.OnNeonVolt
+import com.example.ui.theme.SteelCyan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+
+object CacheManager {
+    fun computeCacheSizeBytes(context: Context): Long {
+        var total = 0L
+        try {
+            total += dirSize(context.cacheDir)
+            context.externalCacheDir?.let { total += dirSize(it) }
+        } catch (_: Exception) {
+            // Safe fallback on restricted storage
+        }
+        return total
+    }
+
+    private fun dirSize(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        if (dir.isFile) return dir.length()
+        var sum = 0L
+        dir.listFiles()?.forEach { child ->
+            sum += dirSize(child)
+        }
+        return sum
+    }
+
+    @OptIn(ExperimentalCoilApi::class)
+    fun clearAppCache(context: Context): Long {
+        val before = computeCacheSizeBytes(context)
+        try {
+            context.imageLoader.memoryCache?.clear()
+            context.imageLoader.diskCache?.clear()
+        } catch (_: Exception) {
+            // Coil cache clear is best-effort
+        }
+        try {
+            deleteChildren(context.cacheDir)
+            deleteChildren(context.externalCacheDir)
+        } catch (_: Exception) {
+            // Safe fallback if a file is locked by the system
+        }
+        val after = computeCacheSizeBytes(context)
+        return (before - after).coerceAtLeast(0L)
+    }
+
+    private fun deleteChildren(dir: File?) {
+        if (dir == null || !dir.exists()) return
+        dir.listFiles()?.forEach { child ->
+            if (child.isDirectory) {
+                child.deleteRecursively()
+            } else {
+                child.delete()
+            }
+        }
+    }
+
+    fun formatBytes(bytes: Long): String = when {
+        bytes >= 1024L * 1024L -> String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+        else -> "$bytes B"
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppMenuSheet(
+    appUpdateState: AppUpdateUiState,
+    onCheckForUpgrade: () -> Unit,
+    onOpenUpgradePage: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenWatchHub: () -> Unit,
+    onExportCsv: () -> Unit,
+    onCacheCleared: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var cacheBytes by remember { mutableLongStateOf(0L) }
+    var clearingCache by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        cacheBytes = withContext(Dispatchers.IO) { CacheManager.computeCacheSizeBytes(context) }
+    }
+
+    val hasNewUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
+        appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
+        (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
+
+    val upgradeBadgeText = when (appUpdateState) {
+        is AppUpdateUiState.ReadyToInstall -> "INSTALL NOW"
+        is AppUpdateUiState.GitHubUpdateAvailable -> appUpdateState.tagName
+        is AppUpdateUiState.UpdateAvailable -> "BUILD ${appUpdateState.availableVersionCode}"
+        is AppUpdateUiState.Downloading -> "${appUpdateState.progressPercent}%"
+        is AppUpdateUiState.Checking -> "CHECKING"
+        else -> "UP TO DATE"
+    }
+    val upgradeAccent = when {
+        hasNewUpdate -> NeonVolt
+        appUpdateState is AppUpdateUiState.Downloading -> EmberAmber
+        else -> SteelCyan
+    }
+    val upgradeDetail = when (appUpdateState) {
+        is AppUpdateUiState.ReadyToInstall -> "New build downloaded and ready for one-tap install."
+        is AppUpdateUiState.GitHubUpdateAvailable -> "${appUpdateState.releaseName} is available on GitHub Releases."
+        is AppUpdateUiState.UpdateAvailable -> "Google Play Build ${appUpdateState.availableVersionCode} is ready."
+        is AppUpdateUiState.Downloading -> "Downloading update (${appUpdateState.progressPercent}%)."
+        is AppUpdateUiState.UpToDate -> appUpdateState.note
+        is AppUpdateUiState.Checking -> "Checking GitHub Releases..."
+        is AppUpdateUiState.Error -> appUpdateState.message
+        else -> "Check GitHub Releases for the latest Jimku Polam upgrade."
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = IronObsidian
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "APP MENU",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Jimku Polam v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(NeonVolt.copy(alpha = 0.14f))
+                        .border(1.dp, NeonVolt.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NeonVolt,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // ---- Separate App Upgrade & Update Check Section ----
+            IronCard(borderColor = upgradeAccent.copy(alpha = if (hasNewUpdate) 0.75f else 0.4f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = "App Upgrade",
+                                tint = upgradeAccent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "APP UPGRADE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = upgradeAccent,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Check for Upgrade & Updates",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(upgradeAccent.copy(alpha = 0.18f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = upgradeBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = upgradeAccent,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = upgradeDetail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onCheckForUpgrade,
+                            enabled = appUpdateState !is AppUpdateUiState.Checking,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = upgradeAccent,
+                                contentColor = OnNeonVolt
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("menu_check_upgrade_btn")
+                        ) {
+                            if (appUpdateState is AppUpdateUiState.Checking) {
+                                CircularProgressIndicator(
+                                    color = OnNeonVolt,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Text("CHECK NOW", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenUpgradePage()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("menu_open_upgrade_page_btn")
+                        ) {
+                            Text(
+                                if (hasNewUpdate) "UPGRADE" else "UPDATE HUB",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ---- Clear Cache Section ----
+            IronCard(borderColor = IronOutline) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Rounded.CleaningServices,
+                                contentDescription = "Clear cache",
+                                tint = CoralPulse,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "STORAGE & CACHE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CoralPulse,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Clear Temporary Cache",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                        Text(
+                            text = CacheManager.formatBytes(cacheBytes),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SteelCyan,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Text(
+                        text = "Frees cached images and temporary files. Your workouts, PRs, meals, vault photos, and sign-in stay completely safe.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+                            if (!clearingCache) {
+                                clearingCache = true
+                                scope.launch {
+                                    val freed = withContext(Dispatchers.IO) { CacheManager.clearAppCache(context) }
+                                    val remaining = withContext(Dispatchers.IO) { CacheManager.computeCacheSizeBytes(context) }
+                                    cacheBytes = remaining
+                                    clearingCache = false
+                                    val msg = if (freed > 0L) {
+                                        "Cleared ${CacheManager.formatBytes(freed)} of app cache"
+                                    } else {
+                                        "Cache is already clean"
+                                    }
+                                    onCacheCleared(msg)
+                                }
+                            }
+                        },
+                        enabled = !clearingCache,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("menu_clear_cache_btn")
+                    ) {
+                        if (clearingCache) {
+                            CircularProgressIndicator(
+                                color = CoralPulse,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("CLEARING...", color = CoralPulse, fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.CleaningServices,
+                                contentDescription = null,
+                                tint = CoralPulse,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("CLEAR CACHE (${CacheManager.formatBytes(cacheBytes)})", color = CoralPulse, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // ---- Quick App Utilities ----
+            IronCard(borderColor = IronOutline) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable {
+                                onDismiss()
+                                onOpenDiagnostics()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("menu_app_diagnostics_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("App Health & Diagnostics", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                            Text(
+                                "Check Sign-In, Firebase, network, storage & SHA-1",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable {
+                                onDismiss()
+                                onOpenWatchHub()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("menu_watch_hub_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Watch, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Smartwatch & Wear OS Hub", style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable {
+                                onDismiss()
+                                onExportCsv()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("menu_export_csv_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Export Workouts & Macros (CSV)", style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "Jimku Polam v${BuildConfig.VERSION_NAME} • Build ${BuildConfig.VERSION_CODE}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+        }
+    }
+}

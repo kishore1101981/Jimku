@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -110,9 +112,14 @@ import com.example.data.WorkoutRoutine
 import com.example.data.configureAppCheck
 import com.example.data.safeFirebaseAuth
 import com.example.ui.components.AnimatedGymBackdrop
+import com.example.ui.components.AppDiagnosticsSheet
+import com.example.ui.components.AppMenuSheet
 import com.example.ui.components.AppUpdateSheet
 import com.example.ui.components.IronCoreGlowSplash
+import com.example.ui.components.JimkuMeaningCatalog
+import com.example.ui.components.JimkuMeaningEasterEggDialog
 import com.example.ui.components.SecretOwnerSettingsSheet
+import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.WatchCompanionSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -127,6 +134,7 @@ import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronSurface
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
+import com.example.ui.theme.SteelCyan
 import com.example.ui.viewmodel.ActiveWorkoutState
 import com.example.ui.viewmodel.DataUiState
 import com.example.ui.viewmodel.GuestIronCoreViewModel
@@ -205,6 +213,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val backgroundAlertsEnabled by updatePrefs.backgroundAlertsEnabled.collectAsStateWithLifecycle(initialValue = true)
     val lastCheckedEpochMs by updatePrefs.lastCheckedEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
     val githubRepoOverride by updatePrefs.githubRepoOverride.collectAsStateWithLifecycle(initialValue = "")
+    val playStoreUpdatesEnabled by updatePrefs.playStoreUpdatesEnabled.collectAsStateWithLifecycle(initialValue = false)
     val effectiveGithubRepo = remember(context, githubRepoOverride) {
         com.example.data.GitHubReleaseChecker.resolveEffectiveRepo(context, githubRepoOverride)
     }
@@ -212,6 +221,13 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val appUpdateState by updateController.state.collectAsStateWithLifecycle()
 
     var showAppUpdateSheet by remember { mutableStateOf(false) }
+    var showDiagnosticsSheet by remember { mutableStateOf(false) }
+    var showMeaningEasterEgg by remember { mutableStateOf(false) }
+    var easterEggGreeting by remember { mutableStateOf(JimkuMeaningCatalog.randomGreeting()) }
+    val openMeaningEasterEgg: () -> Unit = {
+        easterEggGreeting = JimkuMeaningCatalog.randomGreeting(excludeLanguage = easterEggGreeting.language)
+        showMeaningEasterEgg = true
+    }
     var openNotificationPending by remember { mutableStateOf(true) }
     var openBannerTitle by remember { mutableStateOf<String?>(null) }
     var openBannerBody by remember { mutableStateOf<String?>(null) }
@@ -304,6 +320,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val latestSilentDownload by rememberUpdatedState(silentDownloadEnabled)
     val latestNotifyOnOpen by rememberUpdatedState(notifyOnOpenEnabled)
     val latestGithubRepo by rememberUpdatedState(effectiveGithubRepo)
+    val latestUsePlayStore by rememberUpdatedState(playStoreUpdatesEnabled)
     DisposableEffect(lifecycleOwner, updateController) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && latestAutoCheck) {
@@ -312,7 +329,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 updateController.checkForUpdate(
                     autoStartFlexible = latestSilentDownload,
                     launcher = updateFlowLauncher,
-                    githubRepoOverride = latestGithubRepo
+                    githubRepoOverride = latestGithubRepo,
+                    usePlayStore = latestUsePlayStore
                 )
             }
         }
@@ -373,7 +391,11 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 if (openNotificationPending && notifyOnOpenEnabled) {
                     openNotificationPending = false
                     openBannerTitle = "Update Check Paused"
-                    openBannerBody = "Tap to check again or open Google Play."
+                    openBannerBody = if (playStoreUpdatesEnabled) {
+                        "Tap to check again or open Google Play."
+                    } else {
+                        "Tap to check GitHub Releases again."
+                    }
                 }
             }
             else -> Unit
@@ -406,6 +428,17 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
         // Subtle animated video-style backdrop running smoothly behind the entire app
         AnimatedGymBackdrop(modifier = Modifier.fillMaxSize(), overlayStrength = 0.88f)
 
+        val triggerCheckForUpgrade: () -> Unit = {
+            openNotificationPending = notifyOnOpenEnabled
+            coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
+            updateController.checkForUpdate(
+                autoStartFlexible = silentDownloadEnabled,
+                launcher = updateFlowLauncher,
+                githubRepoOverride = effectiveGithubRepo,
+                usePlayStore = playStoreUpdatesEnabled
+            )
+        }
+
         when {
             currentUser != null -> {
                 val uid = currentUser!!.uid
@@ -414,7 +447,10 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                         uid = uid,
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = { showAppUpdateSheet = true },
+                        onCheckForUpgrade = triggerCheckForUpgrade,
+                        onOpenDiagnostics = { showDiagnosticsSheet = true },
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
+                        onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                         onSignedOut = {
                             currentUser = firebaseAuth?.currentUser
                             guestMode = false
@@ -426,7 +462,10 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 IronCoreGuestShell(
                     appUpdateState = appUpdateState,
                     onOpenAppUpdates = { showAppUpdateSheet = true },
+                    onCheckForUpgrade = triggerCheckForUpgrade,
+                    onOpenDiagnostics = { showDiagnosticsSheet = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
+                    onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                     onExitGuest = { guestMode = false }
                 )
             }
@@ -438,7 +477,9 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     },
                     onContinueAsGuest = { guestMode = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
-                    onOpenAppUpdates = { showAppUpdateSheet = true }
+                    onOpenAppUpdates = { showAppUpdateSheet = true },
+                    onOpenDiagnostics = { showDiagnosticsSheet = true },
+                    onTriggerMeaningEasterEgg = openMeaningEasterEgg
                 )
             }
         }
@@ -540,6 +581,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 backgroundAlertsEnabled = backgroundAlertsEnabled,
                 lastCheckedEpochMs = lastCheckedEpochMs,
                 githubRepo = effectiveGithubRepo,
+                usePlayStoreUpdates = playStoreUpdatesEnabled,
                 onToggleAutoCheck = { enabled ->
                     coroutineScope.launch { updatePrefs.setAutoCheckEnabled(enabled) }
                 },
@@ -552,6 +594,19 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 onToggleBackgroundAlerts = { enabled ->
                     coroutineScope.launch { updatePrefs.setBackgroundAlertsEnabled(enabled) }
                 },
+                onTogglePlayStoreUpdates = { enabled ->
+                    coroutineScope.launch {
+                        updatePrefs.setPlayStoreUpdatesEnabled(enabled)
+                        openNotificationPending = notifyOnOpenEnabled
+                        updatePrefs.recordCheckTimestamp()
+                        updateController.checkForUpdate(
+                            autoStartFlexible = silentDownloadEnabled,
+                            launcher = updateFlowLauncher,
+                            githubRepoOverride = effectiveGithubRepo,
+                            usePlayStore = enabled
+                        )
+                    }
+                },
                 onSaveGithubRepo = { repo ->
                     coroutineScope.launch {
                         updatePrefs.setGithubRepoOverride(repo)
@@ -560,7 +615,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                         updateController.checkForUpdate(
                             autoStartFlexible = silentDownloadEnabled,
                             launcher = updateFlowLauncher,
-                            githubRepoOverride = repo
+                            githubRepoOverride = repo,
+                            usePlayStore = playStoreUpdatesEnabled
                         )
                     }
                 },
@@ -587,7 +643,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     updateController.checkForUpdate(
                         autoStartFlexible = silentDownloadEnabled,
                         launcher = updateFlowLauncher,
-                        githubRepoOverride = effectiveGithubRepo
+                        githubRepoOverride = effectiveGithubRepo,
+                        usePlayStore = playStoreUpdatesEnabled
                     )
                 },
                 onStartDownload = {
@@ -600,6 +657,24 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     updateController.setPreviewProgress(pct)
                 },
                 onDismiss = { showAppUpdateSheet = false }
+            )
+        }
+
+        if (showDiagnosticsSheet) {
+            AppDiagnosticsSheet(
+                githubRepo = effectiveGithubRepo,
+                onOpenAppUpdates = { showAppUpdateSheet = true },
+                onDismiss = { showDiagnosticsSheet = false }
+            )
+        }
+
+        if (showMeaningEasterEgg) {
+            JimkuMeaningEasterEggDialog(
+                greeting = easterEggGreeting,
+                onNextLanguage = {
+                    easterEggGreeting = JimkuMeaningCatalog.randomGreeting(excludeLanguage = easterEggGreeting.language)
+                },
+                onDismiss = { showMeaningEasterEgg = false }
             )
         }
 
@@ -619,7 +694,10 @@ private fun IronCoreAuthenticatedShell(
     uid: String,
     appUpdateState: AppUpdateUiState,
     onOpenAppUpdates: () -> Unit,
+    onCheckForUpgrade: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
+    onTriggerMeaningEasterEgg: () -> Unit,
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -688,8 +766,11 @@ private fun IronCoreAuthenticatedShell(
         onUnlockPro = { vm.updateProfile(proUnlocked = true) },
         onToggleReminder = { vm.updateProfile(reminderEnabled = it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+        onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
         appUpdateState = appUpdateState,
         onOpenAppUpdates = onOpenAppUpdates,
+        onCheckForUpgrade = onCheckForUpgrade,
+        onOpenDiagnostics = onOpenDiagnostics,
         onSignedOut = onSignedOut
     )
 }
@@ -698,7 +779,10 @@ private fun IronCoreAuthenticatedShell(
 private fun IronCoreGuestShell(
     appUpdateState: AppUpdateUiState,
     onOpenAppUpdates: () -> Unit,
+    onCheckForUpgrade: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
+    onTriggerMeaningEasterEgg: () -> Unit,
     onExitGuest: () -> Unit
 ) {
     val vm: GuestIronCoreViewModel = viewModel(
@@ -764,8 +848,11 @@ private fun IronCoreGuestShell(
         onUnlockPro = { vm.unlockPro() },
         onToggleReminder = { vm.toggleReminder(it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+        onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
         appUpdateState = appUpdateState,
         onOpenAppUpdates = onOpenAppUpdates,
+        onCheckForUpgrade = onCheckForUpgrade,
+        onOpenDiagnostics = onOpenDiagnostics,
         onSignedOut = onExitGuest
     )
 }
@@ -774,6 +861,9 @@ private fun IronCoreGuestShell(
 private fun IronCoreDashboardScaffold(
     appUpdateState: AppUpdateUiState,
     onOpenAppUpdates: () -> Unit,
+    onCheckForUpgrade: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onTriggerMeaningEasterEgg: () -> Unit,
     snackbarHostState: SnackbarHostState,
     profile: UserProfile?,
     prs: List<PersonalRecord>,
@@ -948,6 +1038,7 @@ private fun IronCoreDashboardScaffold(
     var selectedTab by remember { mutableIntStateOf(0) }
     var socialInitialTab by remember { mutableIntStateOf(0) }
     var showWatchSheet by remember { mutableStateOf(false) }
+    var showAppMenu by remember { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -1017,7 +1108,68 @@ private fun IronCoreDashboardScaffold(
                     }
                 }
 
-                when (selectedTab) {
+                val topBarTitle = when (selectedTab) {
+                    0 -> "Jimku Polam"
+                    1 -> "Exercise Atlas"
+                    2 -> "Train & Routines"
+                    3 -> "AI Macros"
+                    else -> "Social & Vault"
+                }
+                val topBarTitleTripleTap = remember { TripleTapDetector() }
+                val hasUpdateReady = appUpdateState is AppUpdateUiState.UpdateAvailable ||
+                    appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
+                    (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
+
+                Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(IronSurface.copy(alpha = 0.72f))
+                            .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = topBarTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                ) {
+                                    if (selectedTab == 0 && topBarTitleTripleTap.onTap()) {
+                                        onTriggerMeaningEasterEgg()
+                                    }
+                                }
+                                .testTag("topbar_app_name_easter_egg_trigger")
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onOpenAppUpdates,
+                                modifier = Modifier.testTag("topbar_upgrade_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SystemUpdate,
+                                    contentDescription = "Check for app upgrade",
+                                    tint = if (hasUpdateReady) NeonVolt else SteelCyan
+                                )
+                            }
+                            IconButton(
+                                onClick = { showAppMenu = true },
+                                modifier = Modifier.testTag("topbar_app_menu_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Menu,
+                                    contentDescription = "Open App Menu",
+                                    tint = androidx.compose.ui.graphics.Color.White
+                                )
+                            }
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        when (selectedTab) {
                     0 -> HomeDashboardScreen(
                         profile = profile,
                         healthLogs = healthLogs,
@@ -1042,6 +1194,7 @@ private fun IronCoreDashboardScaffold(
                         },
                         onOpenWearPreview = { showWatchSheet = true },
                         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+                        onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = onOpenAppUpdates
                     )
@@ -1170,13 +1323,41 @@ private fun IronCoreDashboardScaffold(
                         onOpenWatchHub = { showWatchSheet = true },
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = onOpenAppUpdates,
+                        onOpenDiagnostics = onOpenDiagnostics,
                         onSignedOut = onSignedOut
                     )
+                        }
+                    }
                 }
             }
         }
 
 
+
+        if (showAppMenu) {
+            AppMenuSheet(
+                appUpdateState = appUpdateState,
+                onCheckForUpgrade = onCheckForUpgrade,
+                onOpenUpgradePage = onOpenAppUpdates,
+                onOpenDiagnostics = onOpenDiagnostics,
+                onOpenWatchHub = { showWatchSheet = true },
+                onExportCsv = {
+                    ReportExporter.shareCsvAndReport(
+                        context = context,
+                        displayName = profile?.displayName ?: "Athlete",
+                        workouts = workoutLogs,
+                        prs = prs,
+                        healthLogs = healthLogs,
+                        meals = meals,
+                        asTrainerSummary = false
+                    )
+                },
+                onCacheCleared = { msg ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                },
+                onDismiss = { showAppMenu = false }
+            )
+        }
 
         if (showWatchSheet) {
             val latestHealth = healthLogs.firstOrNull()

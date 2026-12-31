@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,13 +48,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.ui.theme.EmberAmber
 import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.IronSurface
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.SteelCyan
 import kotlinx.coroutines.delay
@@ -243,6 +251,8 @@ fun IronCoreGlowSplash(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val greeting = remember { JimkuMeaningCatalog.randomGreeting() }
+
     LaunchedEffect(Unit) {
         delay(3800L)
         onFinished()
@@ -287,7 +297,7 @@ fun IronCoreGlowSplash(
     )
 
     val iconPreview = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_launcher_dumbbell_1798691489394)
+        painterResource(R.drawable.img_neon_silhouette_1798691489204)
     } else null
 
     Box(
@@ -361,43 +371,107 @@ fun IronCoreGlowSplash(
         ) {
             Box(
                 modifier = Modifier
-                    .size(88.dp)
+                    .size(116.dp)
                     .scale(iconScale)
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(CircleShape)
                     .background(IronObsidian)
                     .border(
-                        width = 2.5.dp,
-                        color = NeonVolt.copy(alpha = 0.45f + 0.55f * glowPulse),
-                        shape = RoundedCornerShape(24.dp)
+                        width = 3.dp,
+                        color = NeonVolt.copy(alpha = 0.55f + 0.45f * glowPulse),
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
-                    model = R.drawable.img_launcher_dumbbell_1798691489394,
+                    model = R.drawable.img_neon_silhouette_1798691489204,
                     contentDescription = "Jimku Polam glowing app icon",
                     placeholder = iconPreview,
                     error = iconPreview,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(22.dp))
+                        .size(106.dp)
+                        .clip(CircleShape)
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
             JimkuPolamEmblem(
                 compact = false,
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "FORGING SYMBOLS INTO IRON",
-                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
-                color = NeonVolt.copy(alpha = 0.7f + 0.3f * glowPulse)
-            )
+            Spacer(Modifier.height(10.dp))
 
-            Spacer(Modifier.height(22.dp))
+            // Random language "Jimku Polam means Let's go to the Gym!" card
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 28.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(IronSurface.copy(alpha = 0.88f))
+                    .border(1.dp, NeonVolt.copy(alpha = 0.35f + 0.25f * glowPulse), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .testTag("splash_meaning_card"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "JIMKU POLAM MEANS",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
+                        color = EmberAmber,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(SteelCyan.copy(alpha = 0.16f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Language,
+                            contentDescription = null,
+                            tint = SteelCyan,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = greeting.language,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = SteelCyan,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Text(
+                    text = greeting.nativeText,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = NeonVolt.copy(alpha = 0.82f + 0.18f * glowPulse),
+                    textAlign = TextAlign.Center
+                )
+                if (greeting.transliteration != null) {
+                    Text(
+                        text = "${greeting.transliteration} • ${greeting.englishMeaning}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center
+                    )
+                } else if (greeting.language != "English") {
+                    Text(
+                        text = greeting.englishMeaning,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
 
             // Slim glowing progress bar
             Box(
@@ -418,7 +492,7 @@ fun IronCoreGlowSplash(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = "Tap anywhere to enter",
                 style = MaterialTheme.typography.labelSmall,

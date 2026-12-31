@@ -503,6 +503,10 @@ class ReminderReceiver : BroadcastReceiver() {
                         }
                     }
                 }
+                if (!GitHubReleaseChecker.resolvePlayStoreUpdatesEnabled(appCtx)) {
+                    checkGitHubAndFinish()
+                    return
+                }
                 try {
                     val manager = AppUpdateManagerFactory.create(appCtx)
                     manager.appUpdateInfo
