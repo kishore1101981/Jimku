@@ -146,7 +146,7 @@ fun CommunityVaultScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
-    val currentUid = Firebase.auth.currentUser?.uid
+    val currentUid = com.example.data.safeFirebaseAuth(context)?.currentUser?.uid
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
     var showCreatePost by remember { mutableStateOf(false) }
     var showCreateChallenge by remember { mutableStateOf(false) }

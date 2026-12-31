@@ -166,8 +166,12 @@ class JimkuAppUpdateController(private val context: Context) {
 
     fun startListening() {
         if (!listenerRegistered) {
-            playUpdateManager.registerListener(installStateListener)
-            listenerRegistered = true
+            try {
+                playUpdateManager.registerListener(installStateListener)
+                listenerRegistered = true
+            } catch (_: Exception) {
+                // Play Store unavailable on this device
+            }
         }
     }
 
@@ -175,8 +179,8 @@ class JimkuAppUpdateController(private val context: Context) {
         if (listenerRegistered) {
             try {
                 playUpdateManager.unregisterListener(installStateListener)
-            } catch (_: IllegalArgumentException) {
-                // Already unregistered
+            } catch (_: Exception) {
+                // Already unregistered or Play unavailable
             }
             listenerRegistered = false
         }
@@ -187,7 +191,18 @@ class JimkuAppUpdateController(private val context: Context) {
         launcher: ActivityResultLauncher<IntentSenderRequest>? = null
     ) {
         _state.value = AppUpdateUiState.Checking
-        playUpdateManager.appUpdateInfo
+        val task = try {
+            playUpdateManager.appUpdateInfo
+        } catch (_: Exception) {
+            _state.value = AppUpdateUiState.UpToDate(
+                versionName = BuildConfig.VERSION_NAME,
+                versionCode = BuildConfig.VERSION_CODE,
+                note = "Google Play updates are unavailable on this device. You can preview the 0%→100% gym animation below.",
+                playConnected = false
+            )
+            return
+        }
+        task
             .addOnSuccessListener { info ->
                 pendingUpdateInfo = info
                 when {

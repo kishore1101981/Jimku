@@ -311,43 +311,51 @@ object ReminderScheduler {
     }
 
     fun scheduleInactivityCheck(context: Context, hour: Int = 19, minute: Int = 0) {
-        ensureChannel(context)
-        val alarmManager = context.getSystemService(AlarmManager::class.java)
-        val intent = Intent(context, ReminderReceiver::class.java).apply {
-            action = ACTION_INACTIVITY_CHECK
+        try {
+            ensureChannel(context)
+            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_INACTIVITY_CHECK
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                INACTIVITY_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+                set(Calendar.MINUTE, minute.coerceIn(0, 59))
+                set(Calendar.SECOND, 0)
+                if (before(Calendar.getInstance())) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            alarmManager.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                cal.timeInMillis,
+                AlarmManager.INTERVAL_DAY,
+                pi
+            )
+        } catch (_: Exception) {
+            // Gracefully skip scheduling on restricted OEM devices
         }
-        val pi = PendingIntent.getBroadcast(
-            context,
-            INACTIVITY_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
-            set(Calendar.MINUTE, minute.coerceIn(0, 59))
-            set(Calendar.SECOND, 0)
-            if (before(Calendar.getInstance())) add(Calendar.DAY_OF_YEAR, 1)
-        }
-        alarmManager.setInexactRepeating(
-            AlarmManager.RTC_WAKEUP,
-            cal.timeInMillis,
-            AlarmManager.INTERVAL_DAY,
-            pi
-        )
     }
 
     fun cancelInactivityCheck(context: Context) {
-        val alarmManager = context.getSystemService(AlarmManager::class.java)
-        val intent = Intent(context, ReminderReceiver::class.java).apply {
-            action = ACTION_INACTIVITY_CHECK
+        try {
+            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_INACTIVITY_CHECK
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                INACTIVITY_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.cancel(pi)
+        } catch (_: Exception) {
+            // Gracefully ignore cancel failure
         }
-        val pi = PendingIntent.getBroadcast(
-            context,
-            INACTIVITY_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.cancel(pi)
     }
 
     fun showMotivationalNotification(context: Context, isTest: Boolean = false): Boolean {

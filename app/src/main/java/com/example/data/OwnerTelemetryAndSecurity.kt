@@ -379,24 +379,36 @@ object AppUsageTracker {
  * verified app owner account can view connected athletes, days used, and latest activity.
  */
 class OwnerTelemetryRepository(context: Context) {
-    private val db = IronCoreRepository.createDatabase(context.applicationContext)
-    private val auth = Firebase.auth
+    private val appContext = context.applicationContext
+    private val db by lazy {
+        if (isFirebaseReady(appContext)) {
+            try {
+                IronCoreRepository.createDatabase(appContext)
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+    }
+    private val auth by lazy { safeFirebaseAuth(appContext) }
 
     fun isVerifiedOwnerSignedIn(): Boolean {
-        val user = auth.currentUser ?: return false
+        val user = auth?.currentUser ?: return false
         return user.email.equals(OWNER_ADMIN_EMAIL, ignoreCase = true) && user.isEmailVerified
     }
 
-    fun currentSignedInEmail(): String? = auth.currentUser?.email
+    fun currentSignedInEmail(): String? = auth?.currentUser?.email
 
     suspend fun syncMyUsageToCloud(
         displayName: String,
         watchBrand: String,
         snapshot: LocalUsageSnapshot
     ): Result<Unit> {
-        val user = auth.currentUser ?: return Result.success(Unit)
+        val user = auth?.currentUser ?: return Result.success(Unit)
+        val firestore = db ?: return Result.success(Unit)
         val uid = user.uid
-        val ref = db.collection("appUsage").document(uid)
+        val ref = firestore.collection("appUsage").document(uid)
         return try {
             val safeName = (displayName.ifBlank { user.displayName ?: "Athlete" }).take(60)
             val safeEmail = (user.email ?: "").take(120)
@@ -443,8 +455,11 @@ class OwnerTelemetryRepository(context: Context) {
                 SecurityException("Sign in with the verified owner Google account to view cloud connected users.")
             )
         }
+        val firestore = db ?: return Result.failure(
+            IllegalStateException("Cloud database is not configured in this build.")
+        )
         return try {
-            val snap = db.collection("appUsage")
+            val snap = firestore.collection("appUsage")
                 .orderBy("lastOpenedAtMs", Query.Direction.DESCENDING)
                 .limit(100)
                 .get()

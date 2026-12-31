@@ -99,6 +99,7 @@ import com.example.data.WearOsSyncManager
 import com.example.data.WorkoutLog
 import com.example.data.WorkoutRoutine
 import com.example.data.configureAppCheck
+import com.example.data.safeFirebaseAuth
 import com.example.ui.components.AnimatedGymBackdrop
 import com.example.ui.components.AppUpdateSheet
 import com.example.ui.components.IronCoreGlowSplash
@@ -164,8 +165,9 @@ private val ironCoreTabs = listOf(
 @Composable
 private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
     val context = LocalContext.current
+    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
     var showSplash by remember { mutableStateOf(true) }
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
     var guestMode by remember { mutableStateOf(false) }
     var showSecretOwnerMenu by remember { mutableStateOf(false) }
     val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
@@ -183,13 +185,17 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
         }
     }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-            if (auth.currentUser != null) guestMode = false
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+                if (auth.currentUser != null) guestMode = false
+            }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(IronObsidian)) {
@@ -205,7 +211,7 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
                         initialOpenUpdates = initialOpenUpdates,
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                         onSignedOut = {
-                            currentUser = Firebase.auth.currentUser
+                            currentUser = firebaseAuth?.currentUser
                             guestMode = false
                         }
                     )
@@ -221,7 +227,7 @@ private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
             else -> {
                 AuthScreen(
                     onAuthSuccess = {
-                        currentUser = Firebase.auth.currentUser
+                        currentUser = firebaseAuth?.currentUser
                         guestMode = false
                     },
                     onContinueAsGuest = { guestMode = true },
@@ -462,7 +468,7 @@ private fun IronCoreDashboardScaffold(
         usageSnapshot.totalOpens,
         usageSnapshot.recentActivities.size
     ) {
-        if (Firebase.auth.currentUser != null) {
+        if (safeFirebaseAuth(context)?.currentUser != null) {
             telemetryRepo.syncMyUsageToCloud(
                 displayName = profile?.displayName ?: "Athlete",
                 watchBrand = WatchCatalog.byId(selectedWatchId).brand,
