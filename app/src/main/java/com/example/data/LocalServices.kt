@@ -193,11 +193,13 @@ object LocalPhotoVault {
 object ReminderScheduler {
     const val CHANNEL_ID = "ironcore_daily_reminders"
     const val INACTIVITY_CHANNEL_ID = "jimku_inactivity_motivation"
+    const val UPDATES_CHANNEL_ID = "jimku_app_updates"
     const val ACTION_DAILY_REMINDER = "com.example.ACTION_DAILY_REMINDER"
     const val ACTION_INACTIVITY_CHECK = "com.example.ACTION_INACTIVITY_CHECK"
     private const val REQUEST_CODE = 4401
     private const val INACTIVITY_REQUEST_CODE = 4402
     private const val INACTIVITY_NOTIF_ID = 1002
+    private const val UPDATE_NOTIF_ID = 1003
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -222,6 +224,49 @@ object ReminderScheduler {
                 }
                 mgr.createNotificationChannel(channel)
             }
+            if (mgr.getNotificationChannel(UPDATES_CHANNEL_ID) == null) {
+                val channel = NotificationChannel(
+                    UPDATES_CHANNEL_ID,
+                    "App Update Alerts",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Alerts when a new Jimku Polam version is ready to download or install."
+                }
+                mgr.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    fun showAppUpdateNotification(
+        context: Context,
+        title: String,
+        body: String
+    ): Boolean {
+        ensureChannel(context)
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("open_app_update_sheet", true)
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            20,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, UPDATES_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        return try {
+            NotificationManagerCompat.from(context).notify(UPDATE_NOTIF_ID, notification)
+            true
+        } catch (_: SecurityException) {
+            false
         }
     }
 

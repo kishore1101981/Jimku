@@ -44,8 +44,10 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -95,6 +97,8 @@ import com.example.data.ProgressPhotoMeta
 import com.example.data.ReminderScheduler
 import com.example.data.ReportExporter
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
+import com.example.data.AppUpdateUiState
 import com.example.data.UserProfile
 import com.example.data.WatchCatalog
 import com.example.data.WatchPreferences
@@ -135,6 +139,8 @@ fun CommunityVaultScreen(
     onUnlockProCoffee: () -> Unit,
     onToggleReminder: (Boolean) -> Unit,
     onOpenWatchHub: () -> Unit = {},
+    appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    onOpenAppUpdates: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -578,6 +584,105 @@ fun CommunityVaultScreen(
                                         Icon(Icons.Rounded.Watch, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("OPEN WATCH HUB", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                    }
+                                }
+                            }
+                        }
+
+                        // ---- App Updates & Background Sync (Google Play In-App Updates) ----
+                        item {
+                            val badgeText = when (appUpdateState) {
+                                is AppUpdateUiState.UpdateAvailable -> "NEW UPDATE"
+                                is AppUpdateUiState.Downloading -> "${appUpdateState.progressPercent}%"
+                                is AppUpdateUiState.ReadyToInstall -> "INSTALL NOW"
+                                is AppUpdateUiState.Checking -> "CHECKING"
+                                else -> "AUTO-SYNC"
+                            }
+                            val badgeTint = when (appUpdateState) {
+                                is AppUpdateUiState.UpdateAvailable -> SteelCyan
+                                is AppUpdateUiState.ReadyToInstall -> NeonVolt
+                                is AppUpdateUiState.Downloading -> EmberAmber
+                                else -> NeonVolt
+                            }
+                            val statusSubtitle = when (appUpdateState) {
+                                is AppUpdateUiState.UpdateAvailable ->
+                                    "New Build ${appUpdateState.availableVersionCode} available for silent background download."
+                                is AppUpdateUiState.Downloading ->
+                                    "Downloading update (${appUpdateState.progressPercent}%) • Tap to view animated gym progress."
+                                is AppUpdateUiState.ReadyToInstall ->
+                                    "Update downloaded! Tap to install in one tap."
+                                is AppUpdateUiState.UpToDate -> appUpdateState.note
+                                is AppUpdateUiState.Checking -> "Checking Google Play for the latest release..."
+                                else -> "Silent background download, one-tap install, and animated 0%→100% gym update page."
+                            }
+                            IronCard(borderColor = badgeTint.copy(alpha = 0.42f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenAppUpdates() }
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Rounded.SystemUpdate, contentDescription = "App updates", tint = badgeTint, modifier = Modifier.size(22.dp))
+                                            Spacer(Modifier.width(10.dp))
+                                            Column {
+                                                Text("APP UPDATES & AUTO-SYNC", style = MaterialTheme.typography.labelSmall, color = badgeTint)
+                                                Text(
+                                                    "Jimku Polam v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(badgeTint.copy(alpha = 0.18f))
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(badgeText, style = MaterialTheme.typography.labelSmall, color = badgeTint, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Text(
+                                        text = statusSubtitle,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (appUpdateState is AppUpdateUiState.Downloading) {
+                                        LinearProgressIndicator(
+                                            progress = { (appUpdateState.progressPercent / 100f).coerceIn(0f, 1f) },
+                                            color = NeonVolt,
+                                            trackColor = IronObsidian,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                        )
+                                    }
+                                    Button(
+                                        onClick = onOpenAppUpdates,
+                                        colors = ButtonDefaults.buttonColors(containerColor = badgeTint, contentColor = IronObsidian),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("settings_open_app_updates_btn")
+                                    ) {
+                                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            when (appUpdateState) {
+                                                is AppUpdateUiState.ReadyToInstall -> "RESTART & INSTALL (1-TAP)"
+                                                is AppUpdateUiState.Downloading -> "VIEW LIVE UPDATE (${appUpdateState.progressPercent}%)"
+                                                else -> "OPEN APP UPDATE PAGE"
+                                            },
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                        )
                                     }
                                 }
                             }

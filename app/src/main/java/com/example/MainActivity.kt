@@ -2,27 +2,39 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DirectionsRun
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsRun
@@ -58,6 +70,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import com.example.data.AppUpdateUiState
 import com.example.data.AppUsageTracker
 import com.example.data.Challenge
 import com.example.data.DifficultyLevel
@@ -66,6 +83,7 @@ import com.example.data.FeedPost
 import com.example.data.FocusArea
 import com.example.data.HealthDailyLog
 import com.example.data.IronCoreRepository
+import com.example.data.JimkuAppUpdateController
 import com.example.data.MealLog
 import com.example.data.OwnerTelemetryRepository
 import com.example.data.PersonalRecord
@@ -73,6 +91,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.example.data.ProgressPhotoMeta
 import com.example.data.ReminderScheduler
 import com.example.data.ReportExporter
+import com.example.data.UpdatePreferences
 import com.example.data.UserProfile
 import com.example.data.WatchCatalog
 import com.example.data.WatchPreferences
@@ -81,9 +100,11 @@ import com.example.data.WorkoutLog
 import com.example.data.WorkoutRoutine
 import com.example.data.configureAppCheck
 import com.example.ui.components.AnimatedGymBackdrop
+import com.example.ui.components.AppUpdateSheet
 import com.example.ui.components.IronCoreGlowSplash
 import com.example.ui.components.SecretOwnerSettingsSheet
 import com.example.ui.components.WatchCompanionSheet
+import kotlinx.coroutines.launch
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CommunityVaultScreen
 import com.example.ui.screens.ExercisesScreen
@@ -111,6 +132,7 @@ class MainActivity : ComponentActivity() {
         // Configure Firebase App Check with launch intent BEFORE Compose UI, ViewModels, or Firebase calls.
         configureAppCheck(this, intent)
 
+        val openUpdatesFromNotif = intent?.getBooleanExtra("open_app_update_sheet", false) == true
         enableEdgeToEdge()
         setContent {
             IronCoreTheme {
@@ -118,7 +140,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = IronObsidian
                 ) {
-                    IronCoreAppContent()
+                    IronCoreAppContent(initialOpenUpdates = openUpdatesFromNotif)
                 }
             }
         }
@@ -140,7 +162,7 @@ private val ironCoreTabs = listOf(
 )
 
 @Composable
-private fun IronCoreAppContent() {
+private fun IronCoreAppContent(initialOpenUpdates: Boolean = false) {
     val context = LocalContext.current
     var showSplash by remember { mutableStateOf(true) }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
@@ -180,6 +202,7 @@ private fun IronCoreAppContent() {
                 key(uid) {
                     IronCoreAuthenticatedShell(
                         uid = uid,
+                        initialOpenUpdates = initialOpenUpdates,
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                         onSignedOut = {
                             currentUser = Firebase.auth.currentUser
@@ -190,6 +213,7 @@ private fun IronCoreAppContent() {
             }
             guestMode -> {
                 IronCoreGuestShell(
+                    initialOpenUpdates = initialOpenUpdates,
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                     onExitGuest = { guestMode = false }
                 )
@@ -228,6 +252,7 @@ private fun IronCoreAppContent() {
 @Composable
 private fun IronCoreAuthenticatedShell(
     uid: String,
+    initialOpenUpdates: Boolean = false,
     onOpenSecretOwnerMenu: () -> Unit,
     onSignedOut: () -> Unit
 ) {
@@ -297,12 +322,14 @@ private fun IronCoreAuthenticatedShell(
         onUnlockPro = { vm.updateProfile(proUnlocked = true) },
         onToggleReminder = { vm.updateProfile(reminderEnabled = it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+        initialOpenUpdates = initialOpenUpdates,
         onSignedOut = onSignedOut
     )
 }
 
 @Composable
 private fun IronCoreGuestShell(
+    initialOpenUpdates: Boolean = false,
     onOpenSecretOwnerMenu: () -> Unit,
     onExitGuest: () -> Unit
 ) {
@@ -369,12 +396,14 @@ private fun IronCoreGuestShell(
         onUnlockPro = { vm.unlockPro() },
         onToggleReminder = { vm.toggleReminder(it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+        initialOpenUpdates = initialOpenUpdates,
         onSignedOut = onExitGuest
     )
 }
 
 @Composable
 private fun IronCoreDashboardScaffold(
+    initialOpenUpdates: Boolean = false,
     snackbarHostState: SnackbarHostState,
     profile: UserProfile?,
     prs: List<PersonalRecord>,
@@ -518,6 +547,62 @@ private fun IronCoreDashboardScaffold(
     var selectedTab by remember { mutableIntStateOf(0) }
     var socialInitialTab by remember { mutableIntStateOf(0) }
     var showWatchSheet by remember { mutableStateOf(false) }
+    var showAppUpdateSheet by remember(initialOpenUpdates) { mutableStateOf(initialOpenUpdates) }
+    val coroutineScope = rememberCoroutineScope()
+
+    val updatePrefs = remember(context) { UpdatePreferences(context.applicationContext) }
+    val autoCheckEnabled by updatePrefs.autoCheckEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val silentDownloadEnabled by updatePrefs.silentDownloadEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val lastCheckedEpochMs by updatePrefs.lastCheckedEpochMs.collectAsStateWithLifecycle(initialValue = 0L)
+    val updateController = remember(context) { JimkuAppUpdateController(context.applicationContext) }
+    val appUpdateState by updateController.state.collectAsStateWithLifecycle()
+
+    val updateFlowLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { _ ->
+        // Play InstallStateUpdatedListener receives progress & completion updates automatically.
+    }
+
+    DisposableEffect(updateController) {
+        updateController.startListening()
+        onDispose { updateController.stopListening() }
+    }
+
+    // Automatically check Google Play on launch when Auto-Check is enabled
+    LaunchedEffect(autoCheckEnabled, silentDownloadEnabled) {
+        if (autoCheckEnabled) {
+            updatePrefs.recordCheckTimestamp()
+            updateController.checkForUpdate(
+                autoStartFlexible = silentDownloadEnabled,
+                launcher = updateFlowLauncher
+            )
+        }
+    }
+
+    // Show in-app notification + system notification whenever a real update is available or ready
+    LaunchedEffect(appUpdateState) {
+        when (val s = appUpdateState) {
+            is AppUpdateUiState.UpdateAvailable -> {
+                ReminderScheduler.showAppUpdateNotification(
+                    context = context,
+                    title = "New Jimku Polam Update Available",
+                    body = "Build ${s.availableVersionCode} is ready to download silently in the background."
+                )
+                snackbarHostState.showSnackbar("New app update available (Build ${s.availableVersionCode}). Tap Settings → App Updates.")
+            }
+            is AppUpdateUiState.ReadyToInstall -> {
+                if (!s.isPreviewAnimation) {
+                    ReminderScheduler.showAppUpdateNotification(
+                        context = context,
+                        title = "Update Ready • One-Tap Install",
+                        body = "Tap to restart Jimku Polam and apply the latest update."
+                    )
+                    snackbarHostState.showSnackbar("Update downloaded! Open App Updates to install in one tap.")
+                }
+            }
+            else -> Unit
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -698,10 +783,85 @@ private fun IronCoreDashboardScaffold(
                         onUnlockProCoffee = onUnlockPro,
                         onToggleReminder = onToggleReminder,
                         onOpenWatchHub = { showWatchSheet = true },
+                        appUpdateState = appUpdateState,
+                        onOpenAppUpdates = { showAppUpdateSheet = true },
                         onSignedOut = onSignedOut
                     )
                 }
             }
+        }
+
+        // Floating in-app notification pill when a new update is ready or available
+        val showUpdateAlertBanner = appUpdateState is AppUpdateUiState.UpdateAvailable ||
+            (appUpdateState is AppUpdateUiState.ReadyToInstall && !(appUpdateState as AppUpdateUiState.ReadyToInstall).isPreviewAnimation)
+        if (showUpdateAlertBanner && !showAppUpdateSheet) {
+            val isReady = appUpdateState is AppUpdateUiState.ReadyToInstall
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(IronSurface.copy(alpha = 0.96f))
+                    .border(1.5.dp, NeonVolt, RoundedCornerShape(16.dp))
+                    .clickable {
+                        if (isReady) updateController.completeOneTapInstall()
+                        else showAppUpdateSheet = true
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.SystemUpdate, contentDescription = "App update alert", tint = NeonVolt, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (isReady) "Update Downloaded • Tap to Install" else "New App Update Available!",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = NeonVolt,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isReady) "Restart & install in one tap." else "Tap to download silently with 0%→100% gym animation.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showAppUpdateSheet) {
+            AppUpdateSheet(
+                updateState = appUpdateState,
+                autoCheckEnabled = autoCheckEnabled,
+                silentDownloadEnabled = silentDownloadEnabled,
+                lastCheckedEpochMs = lastCheckedEpochMs,
+                onToggleAutoCheck = { enabled ->
+                    coroutineScope.launch { updatePrefs.setAutoCheckEnabled(enabled) }
+                },
+                onToggleSilentDownload = { enabled ->
+                    coroutineScope.launch { updatePrefs.setSilentDownloadEnabled(enabled) }
+                },
+                onCheckNow = {
+                    coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
+                    updateController.checkForUpdate(
+                        autoStartFlexible = silentDownloadEnabled,
+                        launcher = updateFlowLauncher
+                    )
+                },
+                onStartDownload = {
+                    updateController.startFlexibleDownload(updateFlowLauncher)
+                },
+                onOneTapInstall = {
+                    updateController.completeOneTapInstall()
+                },
+                onPreviewProgressChanged = { pct ->
+                    updateController.setPreviewProgress(pct)
+                },
+                onDismiss = { showAppUpdateSheet = false }
+            )
         }
 
         if (showWatchSheet) {
