@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -154,7 +156,7 @@ fun HomeDashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(174.dp)
+                    .heightIn(min = 176.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .border(1.dp, NeonVolt.copy(alpha = 0.25f), RoundedCornerShape(22.dp))
             ) {
@@ -164,115 +166,147 @@ fun HomeDashboardScreen(
                     placeholder = heroPreview,
                     error = heroPreview,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.matchParentSize()
                 )
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .background(
                             Brush.horizontalGradient(
                                 listOf(IronObsidian.copy(alpha = 0.94f), IronObsidian.copy(alpha = 0.55f))
                             )
                         )
                 )
-                Row(
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.SpaceBetween
+                    // Full-width brand header so "Jimku Polam" never truncates
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .border(1.5.dp, NeonVolt, CircleShape)
-                                    .clickable {
-                                        if (logoTripleTap.onTap()) {
-                                            onOpenSecretOwnerMenu()
-                                        }
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .border(1.5.dp, NeonVolt, CircleShape)
+                                .clickable {
+                                    if (logoTripleTap.onTap()) {
+                                        onOpenSecretOwnerMenu()
                                     }
-                                    .testTag("home_gym_logo_secret_trigger")
-                            ) {
-                                AsyncImage(
-                                    model = R.drawable.img_neon_silhouette_1798691489204,
-                                    contentDescription = "Jimku Polam gym logo",
-                                    placeholder = logoPreview,
-                                    error = logoPreview,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "JIMKU 鉄花 POLAM",
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = Color.White,
-                                maxLines = 1
+                                }
+                                .testTag("home_gym_logo_secret_trigger")
+                        ) {
+                            AsyncImage(
+                                model = R.drawable.img_neon_silhouette_1798691489204,
+                                contentDescription = "Jimku Polam gym logo",
+                                placeholder = logoPreview,
+                                error = logoPreview,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "Hey, ${(profile?.displayName ?: "Athlete").substringBefore(" ")}",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White
+                            text = "Jimku Polam",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.5.sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(EmberAmber.copy(alpha = 0.2f))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = EmberAmber, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "${profile?.streakDays ?: 0}d streak",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = EmberAmber
-                                )
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(selectedWatch.accent.copy(alpha = 0.16f))
-                                    .clickable { onOpenWearPreview() }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    .testTag("home_watch_hub_btn"),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Rounded.Watch, contentDescription = "Open Smartwatch Hub", tint = selectedWatch.accent, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = selectedWatch.brand,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = selectedWatch.accent,
-                                    maxLines = 1
-                                )
-                            }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(EmberAmber.copy(alpha = 0.18f))
+                                .border(1.dp, EmberAmber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "鉄花",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = EmberAmber,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 
-                    Button(
-                        onClick = { onStartQuickRoutine(FocusArea.FULL_BODY) },
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("home_start_workout_btn")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("TRAIN", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Hey, ${(profile?.displayName ?: "Athlete").substringBefore(" ")}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(EmberAmber.copy(alpha = 0.2f))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = EmberAmber, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "${profile?.streakDays ?: 0}d streak",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = EmberAmber
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(selectedWatch.accent.copy(alpha = 0.16f))
+                                        .clickable { onOpenWearPreview() }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .testTag("home_watch_hub_btn"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.Watch, contentDescription = "Open Smartwatch Hub", tint = selectedWatch.accent, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = selectedWatch.brand,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = selectedWatch.accent,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.width(10.dp))
+
+                        Button(
+                            onClick = { onStartQuickRoutine(FocusArea.FULL_BODY) },
+                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("home_start_workout_btn")
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("TRAIN", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        }
                     }
                 }
             }
