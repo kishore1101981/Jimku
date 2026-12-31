@@ -32,6 +32,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Read app version from build.gradle.kts
         id: version
@@ -65,10 +67,17 @@ jobs:
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
-          chmod +x gradlew
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+          fi
 
       - name: Build Android APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          if [ -f gradlew ]; then
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          else
+            gradle :app:assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Rename APK with version
         run: |
