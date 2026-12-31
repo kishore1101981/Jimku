@@ -174,7 +174,7 @@ fun HomeDashboardScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 176.dp)
+                    .heightIn(min = 104.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .border(1.dp, NeonVolt.copy(alpha = 0.25f), RoundedCornerShape(22.dp))
             ) {
@@ -198,105 +198,43 @@ fun HomeDashboardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Full-width brand header so "Jimku Polam" never truncates
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            androidx.compose.foundation.Canvas(modifier = Modifier.size(48.dp)) {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            NeonVolt.copy(alpha = 0.55f * homeGlowAlpha),
-                                            NeonVolt.copy(alpha = 0.14f * homeGlowAlpha),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .border(1.8.dp, NeonVolt.copy(alpha = 0.55f + 0.45f * homeGlowAlpha), CircleShape)
-                                    .clickable {
-                                        if (logoTripleTap.onTap()) {
-                                            onOpenSecretOwnerMenu()
-                                        }
-                                    }
-                                    .testTag("home_gym_logo_secret_trigger")
-                            ) {
-                                AsyncImage(
-                                    model = R.drawable.img_neon_silhouette_1798691489204,
-                                    contentDescription = "Jimku Polam glowing gym logo",
-                                    placeholder = logoPreview,
-                                    error = logoPreview,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Jimku Polam",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.5.sp
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(
-                                    indication = null,
-                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                ) {
-                                    if (appNameTripleTap.onTap()) {
-                                        onTriggerMeaningEasterEgg()
-                                    }
-                                }
-                                .testTag("home_app_name_easter_egg_trigger")
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(EmberAmber.copy(alpha = 0.18f))
-                                .border(1.dp, EmberAmber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "鉄花",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = EmberAmber,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Hey, ${(profile?.displayName ?: "Athlete").substringBefore(" ")}",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Color.White
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Hey, ${(profile?.displayName ?: "Athlete").substringBefore(" ")}",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(EmberAmber.copy(alpha = 0.18f))
+                                        .border(1.dp, EmberAmber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "鉄花",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmberAmber,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -352,56 +290,6 @@ fun HomeDashboardScreen(
                             Spacer(Modifier.width(4.dp))
                             Text("TRAIN", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
-                    }
-
-                    // Prominent Silent Auto-Update bar right on the Home screen
-                    val hasNewUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
-                        appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
-                        (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
-                    val updateTint = if (hasNewUpdate) NeonVolt else SteelCyan
-                    val updateText = when (appUpdateState) {
-                        is AppUpdateUiState.ReadyToInstall -> "Update Ready • Tap to Install (1-Tap)"
-                        is AppUpdateUiState.GitHubUpdateAvailable -> "New GitHub Update: ${appUpdateState.tagName} • Tap to Update"
-                        is AppUpdateUiState.UpdateAvailable -> "New Play Update • Build ${appUpdateState.availableVersionCode}"
-                        is AppUpdateUiState.Downloading -> "Silent Auto-Update • ${appUpdateState.progressPercent}%"
-                        is AppUpdateUiState.Checking -> "Checking for updates..."
-                        else -> "Silent Auto-Update • v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(updateTint.copy(alpha = if (hasNewUpdate) 0.22f else 0.12f))
-                            .border(1.dp, updateTint.copy(alpha = if (hasNewUpdate) 0.85f else 0.38f), RoundedCornerShape(12.dp))
-                            .clickable { onOpenAppUpdates() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag("home_open_app_updates_btn"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = "Open Silent Auto-Update",
-                                tint = updateTint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = updateText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = updateTint,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                        Text(
-                            text = if (hasNewUpdate) "OPEN" else "CHECK",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = updateTint,
-                            fontWeight = FontWeight.ExtraBold
-                        )
                     }
                 }
             }

@@ -74,6 +74,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,8 +108,11 @@ import com.example.data.AppUpdateUiState
 import com.example.data.UserProfile
 import com.example.data.WatchCatalog
 import com.example.data.WatchPreferences
+import com.example.data.WearSyncStatus
 import com.example.data.WorkoutLog
 import com.example.ui.components.CacheManager
+import com.example.ui.components.ConnectedDeviceDetailsCard
+import com.example.ui.components.ConnectedUserInfoCard
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.IronCard
@@ -149,6 +153,7 @@ fun CommunityVaultScreen(
     onToggleReminder: (Boolean) -> Unit,
     onOpenWatchHub: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    wearSyncStatus: WearSyncStatus = WearSyncStatus(),
     onOpenAppUpdates: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
     onSignedOut: () -> Unit
@@ -157,7 +162,7 @@ fun CommunityVaultScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val currentUid = com.example.data.safeFirebaseAuth(context)?.currentUser?.uid
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
     var showCreatePost by remember { mutableStateOf(false) }
     var showCreateChallenge by remember { mutableStateOf(false) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
@@ -378,6 +383,20 @@ fun CommunityVaultScreen(
                         contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 40.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        // ---- Connected User & Device Details ----
+                        item {
+                            val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
+                            val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
+                            val selectedWatch = WatchCatalog.byId(selectedWatchId)
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ConnectedUserInfoCard(profile = profile)
+                                ConnectedDeviceDetailsCard(
+                                    wearSyncStatus = wearSyncStatus,
+                                    selectedWatchBrand = selectedWatch.brand
+                                )
+                            }
+                        }
+
                         // ---- Encrypted Day-1 Progress Photo Vault ----
                         item {
                             IronCard(borderColor = NeonVolt.copy(alpha = 0.35f)) {

@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.R
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
@@ -493,8 +494,8 @@ class ReminderReceiver : BroadcastReceiver() {
                                 if (release != null && release.isNewer) {
                                     ReminderScheduler.showAppUpdateNotification(
                                         context = appCtx,
-                                        title = "New Jimku Polam Update: ${release.tagName}",
-                                        body = "${release.releaseName} is available on GitHub Releases. Tap to view & update."
+                                        title = "New Version Update Available: ${release.tagName}",
+                                        body = "Jimku Polam ${release.latestVersionName?.let { "v$it" } ?: release.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to view & update."
                                     )
                                 }
                             } finally {
@@ -515,7 +516,7 @@ class ReminderReceiver : BroadcastReceiver() {
                                 info.installStatus() == InstallStatus.DOWNLOADED -> {
                                     ReminderScheduler.showAppUpdateNotification(
                                         context = appCtx,
-                                        title = "Update Ready • One-Tap Install",
+                                        title = "New Version Update Ready to Install",
                                         body = "A new Jimku Polam update is downloaded and ready to install."
                                     )
                                     pendingResult.finish()
@@ -524,8 +525,8 @@ class ReminderReceiver : BroadcastReceiver() {
                                     info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
                                     ReminderScheduler.showAppUpdateNotification(
                                         context = appCtx,
-                                        title = "New Jimku Polam Update Available",
-                                        body = "Build ${info.availableVersionCode()} is ready to download."
+                                        title = "New Version Update Available",
+                                        body = "Build ${info.availableVersionCode()} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
                                     )
                                     pendingResult.finish()
                                 }

@@ -55,6 +55,8 @@ import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
 import com.example.BuildConfig
 import com.example.data.AppUpdateUiState
+import com.example.data.UserProfile
+import com.example.data.WearSyncStatus
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
 import com.example.ui.theme.IronObsidian
@@ -132,6 +134,9 @@ object CacheManager {
 @Composable
 fun AppMenuSheet(
     appUpdateState: AppUpdateUiState,
+    profile: UserProfile? = null,
+    wearSyncStatus: WearSyncStatus = WearSyncStatus(),
+    selectedWatchBrand: String = "Wear OS",
     onCheckForUpgrade: () -> Unit,
     onOpenUpgradePage: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -198,7 +203,7 @@ fun AppMenuSheet(
             ) {
                 Column {
                     Text(
-                        text = "APP MENU",
+                        text = "SETTINGS",
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold
@@ -224,6 +229,13 @@ fun AppMenuSheet(
                     )
                 }
             }
+
+            // ---- Connected User & Device Details ----
+            ConnectedUserInfoCard(profile = profile)
+            ConnectedDeviceDetailsCard(
+                wearSyncStatus = wearSyncStatus,
+                selectedWatchBrand = selectedWatchBrand
+            )
 
             // ---- Separate App Upgrade & Update Check Section ----
             IronCard(borderColor = upgradeAccent.copy(alpha = if (hasNewUpdate) 0.75f else 0.4f)) {

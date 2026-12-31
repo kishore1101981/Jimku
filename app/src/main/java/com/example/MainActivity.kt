@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CameraAlt
@@ -44,7 +45,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,15 +71,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -198,10 +203,10 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
-    var showSplash by remember { mutableStateOf(true) }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
     var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
-    var guestMode by remember { mutableStateOf(false) }
-    var showSecretOwnerMenu by remember { mutableStateOf(false) }
+    var guestMode by rememberSaveable { mutableStateOf(false) }
+    var showSecretOwnerMenu by rememberSaveable { mutableStateOf(false) }
     val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
     val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
 
@@ -220,18 +225,18 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
     val updateController = remember(context) { JimkuAppUpdateController(context.applicationContext) }
     val appUpdateState by updateController.state.collectAsStateWithLifecycle()
 
-    var showAppUpdateSheet by remember { mutableStateOf(false) }
-    var showDiagnosticsSheet by remember { mutableStateOf(false) }
-    var showMeaningEasterEgg by remember { mutableStateOf(false) }
+    var showAppUpdateSheet by rememberSaveable { mutableStateOf(false) }
+    var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
+    var showMeaningEasterEgg by rememberSaveable { mutableStateOf(false) }
     var easterEggGreeting by remember { mutableStateOf(JimkuMeaningCatalog.randomGreeting()) }
     val openMeaningEasterEgg: () -> Unit = {
         easterEggGreeting = JimkuMeaningCatalog.randomGreeting(excludeLanguage = easterEggGreeting.language)
         showMeaningEasterEgg = true
     }
-    var openNotificationPending by remember { mutableStateOf(true) }
+    var openNotificationPending by rememberSaveable { mutableStateOf(true) }
     var openBannerTitle by remember { mutableStateOf<String?>(null) }
     var openBannerBody by remember { mutableStateOf<String?>(null) }
-    var requestedNotifPermissionThisSession by remember { mutableStateOf(false) }
+    var requestedNotifPermissionThisSession by rememberSaveable { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -240,25 +245,20 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
             when (val s = appUpdateState) {
                 is AppUpdateUiState.UpdateAvailable -> ReminderScheduler.showAppUpdateNotification(
                     context,
-                    "New Jimku Polam Update Available",
-                    "Build ${s.availableVersionCode} is ready to download silently."
+                    "New Version Update Available",
+                    "Build ${s.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
                 )
                 is AppUpdateUiState.ReadyToInstall -> if (!s.isPreviewAnimation) {
                     ReminderScheduler.showAppUpdateNotification(
                         context,
-                        "Update Ready • One-Tap Install",
-                        "Tap to restart Jimku Polam and apply the latest update."
+                        "New Version Update Ready to Install",
+                        "Tap to restart Jimku Polam and apply your new update."
                     )
                 }
                 is AppUpdateUiState.GitHubUpdateAvailable -> ReminderScheduler.showAppUpdateNotification(
                     context,
-                    "New Jimku Polam Update: ${s.tagName}",
-                    "${s.releaseName} is available on GitHub Releases. Tap to update."
-                )
-                is AppUpdateUiState.UpToDate -> ReminderScheduler.showAppUpdateNotification(
-                    context,
-                    "Jimku Polam v${s.versionName} • Auto-Update Active",
-                    "Up to date (Build ${s.versionCode}). Tap to check for new builds."
+                    "New Version Update Available: ${s.tagName}",
+                    "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update now."
                 )
                 else -> Unit
             }
@@ -347,8 +347,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 openBannerBody = null
                 ReminderScheduler.showAppUpdateNotification(
                     context = context,
-                    title = "New Jimku Polam Update Available",
-                    body = "Build ${s.availableVersionCode} is ready to download silently in the background."
+                    title = "New Version Update Available",
+                    body = "Build ${s.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
                 )
             }
             is AppUpdateUiState.GitHubUpdateAvailable -> {
@@ -357,8 +357,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 openBannerBody = null
                 ReminderScheduler.showAppUpdateNotification(
                     context = context,
-                    title = "New Jimku Polam Update: ${s.tagName}",
-                    body = "${s.releaseName} is available on GitHub Releases. Tap to open & install."
+                    title = "New Version Update Available: ${s.tagName}",
+                    body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update now."
                 )
             }
             is AppUpdateUiState.ReadyToInstall -> {
@@ -368,23 +368,22 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     openBannerBody = null
                     ReminderScheduler.showAppUpdateNotification(
                         context = context,
-                        title = "Update Ready • One-Tap Install",
-                        body = "Tap to restart Jimku Polam and apply the latest update."
+                        title = "New Version Update Ready to Install",
+                        body = "Tap to restart Jimku Polam and apply your new update."
                     )
                 }
             }
             is AppUpdateUiState.UpToDate -> {
+                // Only send a system notification when a newer version is actually available;
+                // keep the up-to-date confirmation as a brief in-app banner only.
                 if (openNotificationPending && notifyOnOpenEnabled) {
                     openNotificationPending = false
-                    val title = "Jimku Polam v${s.versionName} • Auto-Update Active"
-                    val body = when {
+                    openBannerTitle = "Jimku Polam v${s.versionName} • Up to Date"
+                    openBannerBody = when {
                         s.githubChecked -> "Checked GitHub (${s.githubRepo}): latest build (${s.versionCode}) installed."
-                        s.playConnected -> "Checked on open: you're on the latest Play build (${s.versionCode})."
-                        else -> "Checked on open: Build ${s.versionCode} active. Tap for Update Hub."
+                        s.playConnected -> "Checked on open: latest Play build (${s.versionCode}) installed."
+                        else -> "Build ${s.versionCode} active. Tap to open Update Hub."
                     }
-                    ReminderScheduler.showAppUpdateNotification(context, title, body)
-                    openBannerTitle = title
-                    openBannerBody = body
                 }
             }
             is AppUpdateUiState.Error -> {
@@ -499,15 +498,15 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
             val bannerTitle = when {
-                isRealUpdateReady -> "Update Downloaded • Tap to Install"
-                gitHubUpdate != null -> "New GitHub Update: ${gitHubUpdate.tagName}"
-                isRealUpdateAvailable -> "New App Update Available!"
+                isRealUpdateReady -> "New Version Update Ready • Tap to Install"
+                gitHubUpdate != null -> "New Version Update Available: ${gitHubUpdate.tagName}"
+                isRealUpdateAvailable -> "New Version Update Available"
                 else -> openBannerTitle.orEmpty()
             }
             val bannerBody = when {
-                isRealUpdateReady -> "Restart & install in one tap."
-                gitHubUpdate != null -> "Tap to view ${gitHubUpdate.releaseName} & install new APK."
-                isRealUpdateAvailable -> "Tap to download silently with 0%→100% gym animation."
+                isRealUpdateReady -> "Restart & install your new version in one tap."
+                gitHubUpdate != null -> "You have v${BuildConfig.VERSION_NAME} → Tap to update to ${gitHubUpdate.releaseName}."
+                isRealUpdateAvailable -> "Tap to download and install the latest build."
                 else -> openBannerBody.orEmpty()
             }
             Row(
@@ -628,11 +627,11 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     } else {
                         val sent = ReminderScheduler.showAppUpdateNotification(
                             context = context,
-                            title = "Jimku Polam • Auto-Update Alert Test",
-                            body = "Auto update notifications are working! You'll be alerted when opening the app and every 6h in the background."
+                            title = "New Version Update Available (Test)",
+                            body = "Sample alert: you'll be notified like this whenever a newer version is published on GitHub Releases."
                         )
                         if (sent) {
-                            openBannerTitle = "Update Notification Sent!"
+                            openBannerTitle = "New Version Alert Test Sent!"
                             openBannerBody = "Check your phone notification shade."
                         }
                     }
@@ -1035,10 +1034,10 @@ private fun IronCoreDashboardScaffold(
         }
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var socialInitialTab by remember { mutableIntStateOf(0) }
-    var showWatchSheet by remember { mutableStateOf(false) }
-    var showAppMenu by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var socialInitialTab by rememberSaveable { mutableIntStateOf(0) }
+    var showWatchSheet by rememberSaveable { mutableStateOf(false) }
+    var showAppMenu by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
@@ -1116,6 +1115,7 @@ private fun IronCoreDashboardScaffold(
                     else -> "Social & Vault"
                 }
                 val topBarTitleTripleTap = remember { TripleTapDetector() }
+                val topBarLogoTripleTap = remember { TripleTapDetector() }
                 val hasUpdateReady = appUpdateState is AppUpdateUiState.UpdateAvailable ||
                     appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
                     (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
@@ -1124,45 +1124,102 @@ private fun IronCoreDashboardScaffold(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(IronSurface.copy(alpha = 0.72f))
-                            .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                            .background(IronSurface.copy(alpha = 0.82f))
+                            .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = topBarTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = androidx.compose.ui.graphics.Color.White,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clickable(
-                                    indication = null,
-                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                ) {
-                                    if (selectedTab == 0 && topBarTitleTripleTap.onTap()) {
-                                        onTriggerMeaningEasterEgg()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    ) {
+                                        if (topBarLogoTripleTap.onTap()) {
+                                            onOpenSecretOwnerMenu()
+                                        }
                                     }
+                                    .testTag("topbar_glowing_logo_trigger"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.foundation.Canvas(modifier = Modifier.size(40.dp)) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                NeonVolt.copy(alpha = 0.45f),
+                                                androidx.compose.ui.graphics.Color.Transparent
+                                            )
+                                        )
+                                    )
                                 }
-                                .testTag("topbar_app_name_easter_egg_trigger")
-                        )
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .border(1.5.dp, NeonVolt, CircleShape)
+                                ) {
+                                    AsyncImage(
+                                        model = R.drawable.img_neon_silhouette_1798691489204,
+                                        contentDescription = "Jimku Polam glowing icon",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = topBarTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = androidx.compose.ui.graphics.Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    ) {
+                                        if (selectedTab == 0 && topBarTitleTripleTap.onTap()) {
+                                            onTriggerMeaningEasterEgg()
+                                        }
+                                    }
+                                    .testTag("topbar_app_name_easter_egg_trigger")
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = onOpenAppUpdates,
                                 modifier = Modifier.testTag("topbar_upgrade_btn")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SystemUpdate,
-                                    contentDescription = "Check for app upgrade",
-                                    tint = if (hasUpdateReady) NeonVolt else SteelCyan
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SystemUpdate,
+                                        contentDescription = if (hasUpdateReady) "New version update available" else "App updater",
+                                        tint = if (hasUpdateReady) NeonVolt else SteelCyan
+                                    )
+                                    if (hasUpdateReady) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(NeonVolt)
+                                                .border(1.dp, IronObsidian, CircleShape)
+                                        )
+                                    }
+                                }
                             }
                             IconButton(
                                 onClick = { showAppMenu = true },
-                                modifier = Modifier.testTag("topbar_app_menu_btn")
+                                modifier = Modifier.testTag("topbar_settings_btn")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Menu,
-                                    contentDescription = "Open App Menu",
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = "Open Settings",
                                     tint = androidx.compose.ui.graphics.Color.White
                                 )
                             }
@@ -1322,6 +1379,7 @@ private fun IronCoreDashboardScaffold(
                         onToggleReminder = onToggleReminder,
                         onOpenWatchHub = { showWatchSheet = true },
                         appUpdateState = appUpdateState,
+                        wearSyncStatus = wearSyncStatus,
                         onOpenAppUpdates = onOpenAppUpdates,
                         onOpenDiagnostics = onOpenDiagnostics,
                         onSignedOut = onSignedOut
@@ -1337,6 +1395,9 @@ private fun IronCoreDashboardScaffold(
         if (showAppMenu) {
             AppMenuSheet(
                 appUpdateState = appUpdateState,
+                profile = profile,
+                wearSyncStatus = wearSyncStatus,
+                selectedWatchBrand = WatchCatalog.byId(selectedWatchId).brand,
                 onCheckForUpgrade = onCheckForUpgrade,
                 onOpenUpgradePage = onOpenAppUpdates,
                 onOpenDiagnostics = onOpenDiagnostics,
