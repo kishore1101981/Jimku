@@ -14,8 +14,31 @@
 
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable
+-keepattributes Signature,*Annotation*,EnclosingMethod,InnerClasses
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Firestore-serialized app data models (zero-arg constructors & fields)
+-keep class com.example.data.UserProfile { *; }
+-keep class com.example.data.PersonalRecord { *; }
+-keep class com.example.data.WorkoutRoutine { *; }
+-keep class com.example.data.WorkoutLog { *; }
+-keep class com.example.data.HealthDailyLog { *; }
+-keep class com.example.data.MealLog { *; }
+-keep class com.example.data.ProgressPhotoMeta { *; }
+-keep class com.example.data.FeedPost { *; }
+-keep class com.example.data.Challenge { *; }
+-keep class com.example.data.OwnerUsageRecord { *; }
+
+# Keep Firebase / Credential Manager / Play Core / Wear OS consumer rules active
+# (all four AARs ship their own minimal R8 rules; broad -keep rules bloat APK size).
+
+# Suppress harmless optional transitive warnings
+-dontwarn com.google.firebase.appcheck.**
+-dontwarn io.grpc.**
+-dontwarn com.google.protobuf.**
+-dontwarn javax.annotation.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.slf4j.**
