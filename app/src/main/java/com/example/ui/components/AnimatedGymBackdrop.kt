@@ -77,6 +77,7 @@ import com.example.ui.theme.FrostedSurface
 import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronSurface
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
@@ -95,10 +96,11 @@ fun AnimatedGymBackdrop(
     playing: Boolean = true
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
     val customBackdropPath = if (introSettings.useCustomForBackdrop) introSettings.activeCustomPath else null
 
-    Box(modifier = modifier.background(IronObsidian)) {
+    Box(modifier = modifier.background(gymTheme.background)) {
         if (introSettings.backgroundVideoLoopEnabled) {
             RealisticVideoPlayer(
                 videoResId = ExerciseVideoAssets.openingMontageVideoResId,
@@ -110,24 +112,24 @@ fun AnimatedGymBackdrop(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Soft edge vignette on opening pages (center clear for background video) or smoked veil inside workspace
+            // Soft edge vignette on opening pages (center clear for background video) or themed smoked veil inside workspace
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         if (overlayStrength <= 0.4f) {
                             Brush.verticalGradient(
-                                0.0f to IronObsidian.copy(alpha = 0.62f),
+                                0.0f to gymTheme.background.copy(alpha = 0.62f),
                                 0.24f to Color.Transparent,
                                 0.74f to Color.Transparent,
-                                1.0f to IronObsidian.copy(alpha = 0.78f)
+                                1.0f to gymTheme.background.copy(alpha = 0.78f)
                             )
                         } else {
                             Brush.verticalGradient(
-                                0.0f to Color(0xFF1F2730).copy(alpha = (overlayStrength * 0.92f).coerceIn(0.60f, 0.92f)),
-                                0.42f to Color(0xFF28313A).copy(alpha = (overlayStrength * 0.85f).coerceIn(0.56f, 0.88f)),
-                                0.82f to Color(0xFF151C22).copy(alpha = (overlayStrength * 0.95f).coerceIn(0.72f, 0.94f)),
-                                1.0f to IronObsidian.copy(alpha = 0.96f)
+                                0.0f to gymTheme.backdropTopTint.copy(alpha = (overlayStrength * 0.90f).coerceIn(0.60f, 0.92f)),
+                                0.42f to gymTheme.backdropMidTint.copy(alpha = (overlayStrength * 0.84f).coerceIn(0.56f, 0.88f)),
+                                0.82f to gymTheme.surface.copy(alpha = (overlayStrength * 0.95f).coerceIn(0.72f, 0.94f)),
+                                1.0f to gymTheme.background.copy(alpha = 0.96f)
                             )
                         }
                     )
@@ -139,17 +141,18 @@ fun AnimatedGymBackdrop(
 }
 
 /**
- * Atmospheric smoked-slate frosted bokeh backdrop inspired by the Liquid Glass card look.
+ * Atmospheric smoked frosted bokeh backdrop dynamically tinted by the active Gym Theme.
  */
 @Composable
 private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
+    val gymTheme = LocalGymTheme.current
     Box(
         modifier = modifier.background(
             Brush.verticalGradient(
-                0.0f to Color(0xFF2A323A),
-                0.35f to Color(0xFF39434C),
-                0.68f to Color(0xFF222A32),
-                1.0f to Color(0xFF12171D)
+                0.0f to gymTheme.backdropTopTint,
+                0.35f to gymTheme.backdropMidTint,
+                0.68f to gymTheme.surface,
+                1.0f to gymTheme.background
             )
         )
     ) {
@@ -157,12 +160,12 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
             val w = size.width
             val h = size.height
 
-            // Soft cool mist bloom near top-right
+            // Soft primary mist bloom near top-right
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFB4C6D8).copy(alpha = 0.24f),
-                        Color(0xFF6B7F92).copy(alpha = 0.08f),
+                        gymTheme.primary.copy(alpha = 0.22f),
+                        gymTheme.backdropGlow.copy(alpha = 0.08f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.82f, h * 0.14f),
@@ -172,12 +175,12 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
                 center = Offset(w * 0.82f, h * 0.14f)
             )
 
-            // Subtle warm amber-copper ambient refraction (matches blurred movie poster warmth)
+            // Subtle warm tertiary ambient refraction
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFB57249).copy(alpha = 0.22f),
-                        Color(0xFF7D533C).copy(alpha = 0.06f),
+                        gymTheme.tertiary.copy(alpha = 0.20f),
+                        gymTheme.tertiary.copy(alpha = 0.05f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.16f, h * 0.26f),
@@ -187,11 +190,11 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
                 center = Offset(w * 0.16f, h * 0.26f)
             )
 
-            // Soft cobalt-slate center refraction
+            // Soft primary-glow center refraction
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF4A82F5).copy(alpha = 0.14f),
+                        gymTheme.backdropGlow.copy(alpha = 0.16f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.65f, h * 0.56f),
@@ -201,11 +204,11 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
                 center = Offset(w * 0.65f, h * 0.56f)
             )
 
-            // Muted sage-emerald lower depth bloom
+            // Muted secondary lower depth bloom
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF3A6C64).copy(alpha = 0.18f),
+                        gymTheme.secondary.copy(alpha = 0.18f),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.20f, h * 0.84f),
@@ -223,9 +226,9 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
                 .background(
                     Brush.verticalGradient(
                         0.0f to Color.White.copy(alpha = 0.08f),
-                        0.32f to Color(0xFF28323C).copy(alpha = 0.30f),
-                        0.72f to Color(0xFF151C23).copy(alpha = 0.62f),
-                        1.0f to IronObsidian.copy(alpha = 0.84f)
+                        0.32f to gymTheme.backdropMidTint.copy(alpha = 0.30f),
+                        0.72f to gymTheme.surface.copy(alpha = 0.62f),
+                        1.0f to gymTheme.background.copy(alpha = 0.84f)
                     )
                 )
         )

@@ -66,6 +66,7 @@ import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurfaceContainer
 import com.example.ui.theme.IronSurfaceHigh
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
@@ -325,6 +326,7 @@ fun GoogleSignInButton(
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var isLoading by remember { mutableStateOf(false) }
 
+    val gymTheme = LocalGymTheme.current
     Button(
         onClick = {
             isLoading = true
@@ -345,8 +347,8 @@ fun GoogleSignInButton(
         },
         enabled = !isLoading,
         colors = ButtonDefaults.buttonColors(
-            containerColor = NeonVolt,
-            contentColor = OnNeonVolt
+            containerColor = gymTheme.primary,
+            contentColor = gymTheme.onPrimary
         ),
         shape = RoundedCornerShape(14.dp),
         modifier = modifier
@@ -356,7 +358,7 @@ fun GoogleSignInButton(
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(22.dp),
-                color = OnNeonVolt,
+                color = gymTheme.onPrimary,
                 strokeWidth = 2.5.dp
             )
         } else {
@@ -374,14 +376,17 @@ fun GoogleSignInButton(
 fun IronCard(
     modifier: Modifier = Modifier,
     borderColor: Color = FrostedBorder,
-    containerColor: Color = Color(0x3025303A),
+    containerColor: Color = Color.Unspecified,
     content: @Composable () -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
+    val resolvedContainer = if (containerColor == Color.Unspecified) gymTheme.cardTint else containerColor
+    val resolvedBorder = if (borderColor == FrostedBorder) gymTheme.cardBorderTint else borderColor
     val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .clip(shape)
-            .background(containerColor)
+            .background(resolvedContainer)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
@@ -394,8 +399,8 @@ fun IronCard(
                 width = 1.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        borderColor.copy(alpha = (borderColor.alpha * 1.15f).coerceIn(0.28f, 0.72f)),
-                        borderColor.copy(alpha = (borderColor.alpha * 0.45f).coerceIn(0.08f, 0.35f))
+                        resolvedBorder.copy(alpha = (resolvedBorder.alpha * 1.15f).coerceIn(0.28f, 0.72f)),
+                        resolvedBorder.copy(alpha = (resolvedBorder.alpha * 0.45f).coerceIn(0.08f, 0.35f))
                     )
                 ),
                 shape = shape

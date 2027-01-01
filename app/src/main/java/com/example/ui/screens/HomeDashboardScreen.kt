@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -92,6 +93,7 @@ import com.example.ui.components.GlassPillTag
 import com.example.ui.components.IronCard
 import com.example.ui.components.MacroRings
 import com.example.ui.components.SparklineChart
+import com.example.ui.components.WeeklyVolumeProgressCard
 import com.example.ui.components.sampleExerciseForFocus
 import com.example.ui.theme.FrostedBorder
 import com.example.ui.theme.GlassAmber
@@ -100,6 +102,7 @@ import com.example.ui.theme.GlassEmerald
 import com.example.ui.theme.GlassPearl
 import com.example.ui.theme.GlassRose
 import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.OnGlassPearl
 import java.util.Calendar
 
@@ -119,11 +122,13 @@ fun HomeDashboardScreen(
     onOpenWearPreview: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit = {},
     onTriggerMeaningEasterEgg: () -> Unit = {},
+    onOpenGymThemes: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onOpenAppUpdates: () -> Unit = {},
     watchMetricsSynced: Boolean = false
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isPreview = LocalInspectionMode.current
     val todayKey = remember { IronCoreRepository.todayDateKey() }
@@ -211,9 +216,9 @@ fun HomeDashboardScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // ---- Frosted Glass Hero Card (matches reference card layout: framed thumbnail left + crisp title + semantic pills right) ----
+        // ---- Frosted Glass Hero Card ----
         item {
-            IronCard(containerColor = Color(0x4027323C)) {
+            IronCard(containerColor = gymTheme.cardTint, borderColor = gymTheme.primary.copy(alpha = 0.35f)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -227,7 +232,7 @@ fun HomeDashboardScreen(
                             .width(96.dp)
                             .height(124.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+                            .border(1.dp, gymTheme.primary.copy(alpha = 0.40f), RoundedCornerShape(18.dp))
                     ) {
                         AsyncImage(
                             model = R.drawable.img_ironcore_hero_1798691487388,
@@ -272,8 +277,8 @@ fun HomeDashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            GlassPillTag("Strength", GlassBlue, Color.White)
-                            GlassPillTag("${profile?.streakDays ?: 0}d Streak", GlassEmerald, Color.White)
+                            GlassPillTag("Strength", gymTheme.primary, gymTheme.onPrimary)
+                            GlassPillTag("${profile?.streakDays ?: 0}d Streak", gymTheme.secondary, Color.White)
                         }
 
                         Row(
@@ -284,8 +289,8 @@ fun HomeDashboardScreen(
                             Button(
                                 onClick = { onStartQuickRoutine(FocusArea.FULL_BODY) },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = GlassBlue,
-                                    contentColor = Color.White
+                                    containerColor = gymTheme.primary,
+                                    contentColor = gymTheme.onPrimary
                                 ),
                                 shape = RoundedCornerShape(50),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
@@ -300,6 +305,52 @@ fun HomeDashboardScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // ---- Weekly Workout Volume & Progress Graphical Chart + Gym Theme Quick Pill ----
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Weekly Progress",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = Color.White
+                    )
+                    OutlinedButton(
+                        onClick = onOpenGymThemes,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, gymTheme.primary.copy(alpha = 0.50f)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("home_gym_theme_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = "Change Gym Theme",
+                            tint = gymTheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = gymTheme.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                WeeklyVolumeProgressCard(
+                    workoutLogs = workoutLogs,
+                    prs = prs,
+                    onStartWorkout = { onStartQuickRoutine(FocusArea.FULL_BODY) }
+                )
             }
         }
 
@@ -548,7 +599,7 @@ fun HomeDashboardScreen(
                                 Text("Weight Trend", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 SparklineChart(
                                     values = weightSeries,
-                                    color = GlassBlue,
+                                    color = gymTheme.primary,
                                     modifier = Modifier
                                         .width(136.dp)
                                         .height(36.dp)
@@ -635,7 +686,7 @@ fun HomeDashboardScreen(
                         }
                         Button(
                             onClick = onOpenScanner,
-                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .height(48.dp)

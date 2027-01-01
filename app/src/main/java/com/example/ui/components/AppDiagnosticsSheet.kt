@@ -61,16 +61,27 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.7",
+        buildLabel = "Build 29",
+        dateLabel = "Latest",
+        title = "Weekly Workout Volume Chart, Gym Themes & Full Owner Controls",
+        highlights = listOf(
+            "Added an interactive 7-day Weekly Workout Volume & Progress graphical chart on the Health Dashboard with Volume (kg) and Sets & Focus toggles, week-over-week comparison, and daily tap inspection.",
+            "Introduced 6 selectable Gym Themes (Cobalt Glass, Iron Volt, Crimson Barbell, Emerald Pulse, Amber Foundry, Ultraviolet Night) accessible from the Health Dashboard, Top Bar palette button, and Settings.",
+            "Upgraded the App Owner Console with full group management — inspect all created groups, delete any created group, bulk-purge unused groups, moderate feed posts, and clean up stale telemetry."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.6",
         buildLabel = "Build 28",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Direct Foreground Installer & Unobstructed Opening Video",
         highlights = listOf(
             "Software updates now launch Android's system Package Installer directly from the active screen with zero file-chooser or browser download detours.",
             "Removed browser release fallback buttons so updates always prepare into private cache and finish with a single 1-Tap Install button.",
             "Anchored the Jimku Polam app icon and motto cleanly at the top of the opening splash and sign-in pages so the center background workout video plays undisturbed."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.5",

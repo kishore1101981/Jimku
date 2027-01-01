@@ -158,6 +158,7 @@ fun CommunityVaultScreen(
     onDeletePost: (String) -> Unit,
     onCreateChallenge: (String, String, String, FocusArea, Int, List<String>) -> Unit,
     onJoinChallenge: (challengeId: String, groupName: String, tasksLeft: Long) -> Unit,
+    onDeleteChallenge: (String) -> Unit = {},
     selectedChallengeId: String? = null,
     challengeParticipants: List<ChallengeParticipant> = emptyList(),
     challengeTasks: List<ChallengeTask> = emptyList(),
@@ -181,10 +182,14 @@ fun CommunityVaultScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val currentUid = com.example.data.safeFirebaseAuth(context)?.currentUser?.uid
+    val isVerifiedOwner = remember(currentUid) {
+        com.example.data.OwnerTelemetryRepository(context).isVerifiedOwnerSignedIn()
+    }
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
     var showCreatePost by remember { mutableStateOf(false) }
     var showCreateChallenge by remember { mutableStateOf(false) }
     var shareChallengeDraft by remember { mutableStateOf<ShareChallengeInfo?>(null) }
+    var challengeToDelete by remember { mutableStateOf<Challenge?>(null) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -283,7 +288,7 @@ fun CommunityVaultScreen(
                                                 maxLines = 1
                                             )
                                         }
-                                        if (post.userId == currentUid) {
+                                        if (post.userId == currentUid || isVerifiedOwner) {
                                             IconButton(onClick = { onDeletePost(post.id) }) {
                                                 Icon(Icons.Rounded.Delete, contentDescription = "Delete post", tint = CoralPulse)
                                             }
@@ -382,6 +387,18 @@ fun CommunityVaultScreen(
                                                 color = SteelCyan
                                             )
                                             Text(ch.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        }
+                                        if (ch.userId == currentUid || (currentUid == null && ch.userId == "guest") || isVerifiedOwner) {
+                                            IconButton(
+                                                onClick = { challengeToDelete = ch },
+                                                modifier = Modifier.testTag("challenge_delete_btn_${ch.id}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Delete,
+                                                    contentDescription = "Delete group ${ch.title}",
+                                                    tint = CoralPulse
+                                                )
+                                            }
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
@@ -971,6 +988,37 @@ fun CommunityVaultScreen(
             },
             onSendTestReminder = { onSendTestGroupReminder(activeChallenge) },
             onDismiss = { onSelectChallenge(null) }
+        )
+    }
+
+    challengeToDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { challengeToDelete = null },
+            containerColor = Color(0xFF1E2630),
+            title = { Text("Delete Group?", color = Color.White) },
+            text = {
+                Text(
+                    text = "Delete \"${target.title}\" and all its group activities permanently?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val id = target.id
+                        challengeToDelete = null
+                        onDeleteChallenge(id)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralPulse, contentColor = Color.White),
+                    modifier = Modifier.testTag("confirm_delete_challenge_btn")
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { challengeToDelete = null }) { Text("Cancel") }
+            }
         )
     }
 

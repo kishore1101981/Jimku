@@ -583,6 +583,21 @@ class IronCoreViewModel(
         }
     }
 
+    fun deleteChallenge(challengeId: String) {
+        viewModelScope.launch {
+            repository.deleteChallengeCascade(challengeId)
+                .onSuccess {
+                    if (_selectedChallengeId.value == challengeId) {
+                        _selectedChallengeId.value = null
+                    }
+                    _events.tryEmit("Group deleted")
+                }
+                .onFailure { err ->
+                    _events.tryEmit("Delete group failed: ${err.localizedMessage ?: "error"}")
+                }
+        }
+    }
+
     fun syncCompletedExerciseToGroups(
         exerciseId: String,
         exerciseName: String,

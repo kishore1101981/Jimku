@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Restore
@@ -82,7 +85,10 @@ import coil.imageLoader
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppUpdateUiState
+import com.example.data.GymThemeCatalog
+import com.example.data.GymThemeManager
 import com.example.data.IntroVideoManager
+import com.example.data.OwnerTelemetryRepository
 import com.example.data.UserProfile
 import com.example.data.WearSyncStatus
 import com.example.ui.theme.CoralPulse
@@ -93,6 +99,7 @@ import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurfaceHigh
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
@@ -176,6 +183,8 @@ fun AppMenuSheet(
     onCacheCleared: (String) -> Unit,
     onGoHome: () -> Unit = {},
     onPreviewOpeningVideo: () -> Unit = {},
+    onOpenGymThemes: () -> Unit = {},
+    onOpenSecretOwnerMenu: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     onDismiss: () -> Unit
@@ -184,6 +193,11 @@ fun AppMenuSheet(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val gymTheme = LocalGymTheme.current
+    val activeThemeId by GymThemeManager.observe(context).collectAsStateWithLifecycle()
+    val isVerifiedOwner = remember(profile?.userId) {
+        OwnerTelemetryRepository(context).isVerifiedOwnerSignedIn()
+    }
     var switchingAccount by remember { mutableStateOf(false) }
     var accountNotice by remember { mutableStateOf<String?>(null) }
     val activeGoogleUser = remember(profile?.userId, switchingAccount) {
@@ -258,12 +272,13 @@ fun AppMenuSheet(
     }
 
     val defaultSectionOrder = remember {
-        listOf("home", "updates", "account", "video", "device", "cache", "utilities")
+        listOf("home", "updates", "themes", "account", "video", "device", "cache", "utilities")
     }
     val sectionLabels = remember {
         mapOf(
             "home" to "Quick Home Access",
             "updates" to "Software Update",
+            "themes" to "Gym Themes",
             "account" to "Google Account",
             "video" to "Opening Video & Backdrop",
             "device" to "Profile & Device Info",
@@ -276,16 +291,19 @@ fun AppMenuSheet(
     }
     var sectionOrder by remember {
         val migrated = orderPrefs.getBoolean("updates_second_default_v1", false)
+        val themesMigrated = orderPrefs.getBoolean("themes_third_default_v1", false)
         val raw = orderPrefs.getString("section_order", null)
         val parsed = raw?.split(",")?.filter { it in defaultSectionOrder }.orEmpty()
-        val initial = if (!migrated) {
+        val initial = if (!migrated || !themesMigrated) {
             val base = if (parsed.isEmpty()) defaultSectionOrder else (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
-            val reordered = base.filterNot { it == "updates" }.toMutableList().apply {
+            val reordered = base.filterNot { it == "updates" || it == "themes" }.toMutableList().apply {
                 add(1.coerceAtMost(size), "updates")
+                add(2.coerceAtMost(size), "themes")
             }
             orderPrefs.edit()
                 .putString("section_order", reordered.joinToString(","))
                 .putBoolean("updates_second_default_v1", true)
+                .putBoolean("themes_third_default_v1", true)
                 .apply()
             reordered
         } else {
@@ -1062,6 +1080,117 @@ fun AppMenuSheet(
                 }
             }
                         }
+                        "themes" -> {
+            // ---- Gym Themes Section ----
+            IronCard(borderColor = gymTheme.primary.copy(alpha = 0.45f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = "Gym Themes",
+                                tint = gymTheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "GYM THEMES",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = gymTheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = gymTheme.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                        GlassPillTag(
+                            text = "Active",
+                            containerColor = gymTheme.primary,
+                            contentColor = gymTheme.onPrimary
+                        )
+                    }
+
+                    Text(
+                        text = gymTheme.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GymThemeCatalog.themes.forEach { spec ->
+                            val isSelected = spec.id == activeThemeId
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isSelected) spec.primary.copy(alpha = 0.18f) else Color.Transparent)
+                                    .clickable {
+                                        GymThemeManager.setTheme(context, spec.id)
+                                        onCacheCleared("Theme changed to ${spec.name}")
+                                    }
+                                    .testTag("settings_theme_swatch_${spec.id.wireName}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(spec.primary)
+                                        .border(
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) Color.White else FrostedBorder,
+                                            shape = androidx.compose.foundation.shape.CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "${spec.name} selected",
+                                            tint = spec.onPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenGymThemes()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_open_all_themes_btn")
+                    ) {
+                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("EXPLORE ALL 6 GYM THEMES", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+                        }
                         "cache" -> {
             // ---- Clear Cache Section ----
             IronCard(borderColor = IronOutline) {
@@ -1163,6 +1292,32 @@ fun AppMenuSheet(
             // ---- Quick App Utilities ----
             IronCard(borderColor = IronOutline) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    if (isVerifiedOwner) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clickable {
+                                    onDismiss()
+                                    onOpenSecretOwnerMenu()
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag("menu_owner_admin_console_row"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Owner Admin Console", style = MaterialTheme.typography.bodyLarge, color = gymTheme.primary, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Delete created or unused groups, moderate posts & users",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

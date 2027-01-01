@@ -1023,6 +1023,33 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    suspend fun deleteChallengeCascade(challengeId: String): Result<Unit> {
+        var path = "challenges/$challengeId"
+        return try {
+            requireUserId()
+            require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+            val chRef = db.collection("challenges").document(challengeId)
+            val subcollections = listOf("participants", "tasks", "completions", "activityEvents")
+            for (sub in subcollections) {
+                val snap = chRef.collection(sub).limit(400).get().await()
+                if (!snap.isEmpty) {
+                    snap.documents.chunked(400).forEach { chunk ->
+                        val batch = db.batch()
+                        chunk.forEach { doc -> batch.delete(doc.reference) }
+                        batch.commit().await()
+                    }
+                }
+            }
+            chRef.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun toggleChallengeTaskCompletion(
         challengeId: String,
         groupName: String,

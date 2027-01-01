@@ -290,7 +290,8 @@ class GuestIronCoreViewModel(
                 setsCompleted = completed.size.toLong(),
                 totalVolumeKg = vol,
                 caloriesBurned = cal,
-                notes = notes
+                notes = notes,
+                createdAt = com.google.firebase.Timestamp.now()
             )
         ) + workoutLogs.value
         profile.value = profile.value.copy(
@@ -515,6 +516,17 @@ class GuestIronCoreViewModel(
         }
         selectedChallengeId.value = challengeId
         _events.tryEmit("Joined \"$groupName\" locally! Sign in with Google to notify other members live.")
+    }
+
+    fun deleteChallenge(challengeId: String) {
+        challenges.value = challenges.value.filterNot { it.id == challengeId }
+        challengeTasks.value = challengeTasks.value.filterNot { it.challengeId == challengeId }
+        challengeCompletions.value = challengeCompletions.value.filterNot { it.challengeId == challengeId }
+        challengeEvents.value = challengeEvents.value.filterNot { it.challengeId == challengeId }
+        if (selectedChallengeId.value == challengeId) {
+            selectedChallengeId.value = null
+        }
+        _events.tryEmit("Group deleted")
     }
 
     fun syncCompletedExerciseToGroups(exerciseId: String, exerciseName: String) {

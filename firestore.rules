@@ -44,6 +44,12 @@ service cloud.firestore {
       );
     }
 
+    function isChallengeCreator(challengeId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/challenges/$(challengeId)) &&
+        get(/databases/$(database)/documents/challenges/$(challengeId)).data.userId == request.auth.uid;
+    }
+
     function isValidLevel(level) {
       return level in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
     }
@@ -383,11 +389,11 @@ service cloud.firestore {
                             !existsAfter(/databases/$(database)/documents/feedPosts/$(postId)/likes/$(request.auth.uid)))))
                        );
 
-      allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().userId == request.auth.uid || isOwnerAdmin());
 
       match /likes/{likerUid} {
-        allow get: if isSignedIn() && isValidId(postId) && isValidId(likerUid) && request.auth.uid == likerUid;
-        allow list: if isSignedIn() && isValidId(postId) && request.auth.uid == likerUid;
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(likerUid) && (request.auth.uid == likerUid || isOwnerAdmin());
+        allow list: if isSignedIn() && isValidId(postId) && (request.auth.uid == likerUid || isOwnerAdmin());
 
         allow create: if isSignedIn() && isValidId(postId) && isValidId(likerUid) &&
                          request.auth.uid == likerUid &&
@@ -398,7 +404,7 @@ service cloud.firestore {
                          exists(/databases/$(database)/documents/feedPosts/$(postId));
 
         allow delete: if isSignedIn() && isValidId(postId) && isValidId(likerUid) &&
-                         request.auth.uid == likerUid;
+                         (request.auth.uid == likerUid || isOwnerAdmin());
       }
     }
 
@@ -429,7 +435,8 @@ service cloud.firestore {
                           existsAfter(/databases/$(database)/documents/challenges/$(challengeId)/participants/$(request.auth.uid)))
                        );
 
-      allow delete: if isSignedIn() && isValidId(challengeId) && existing().userId == request.auth.uid;
+      allow delete: if isSignedIn() && isValidId(challengeId) &&
+                       (existing().userId == request.auth.uid || isOwnerAdmin());
 
       match /participants/{participantUid} {
         allow get: if isSignedIn() && isValidId(challengeId) && isValidId(participantUid);
@@ -453,7 +460,7 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'progressValue', 'updatedAt']);
 
         allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(participantUid) &&
-                         request.auth.uid == participantUid;
+                         (request.auth.uid == participantUid || isChallengeCreator(challengeId) || isOwnerAdmin());
       }
 
       match /tasks/{taskId} {
@@ -479,7 +486,7 @@ service cloud.firestore {
                          isValidChallengeTask(incoming());
 
         allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(taskId) &&
-                         existing().createdByUid == request.auth.uid;
+                         (existing().createdByUid == request.auth.uid || isChallengeCreator(challengeId) || isOwnerAdmin());
       }
 
       match /completions/{completionId} {
@@ -497,7 +504,7 @@ service cloud.firestore {
         allow update: if false;
 
         allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(completionId) &&
-                         existing().userId == request.auth.uid;
+                         (existing().userId == request.auth.uid || isChallengeCreator(challengeId) || isOwnerAdmin());
       }
 
       match /activityEvents/{eventId} {
@@ -512,7 +519,8 @@ service cloud.firestore {
                          isValidChallengeActivityEvent(incoming());
 
         allow update: if false;
-        allow delete: if false;
+        allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(eventId) &&
+                         (isChallengeCreator(challengeId) || isOwnerAdmin());
       }
     }
 

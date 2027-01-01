@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
@@ -109,6 +110,8 @@ import com.example.data.ExerciseCatalog
 import com.example.data.FeedPost
 import com.example.data.FocusArea
 import com.example.data.GroupChallengeAlertCache
+import com.example.data.GymThemeCatalog
+import com.example.data.GymThemeManager
 import com.example.data.HealthDailyLog
 import com.example.data.IronCoreRepository
 import com.example.data.JimkuAppUpdateController
@@ -133,6 +136,7 @@ import com.example.ui.components.AnimatedGymBackdrop
 import com.example.ui.components.AppDiagnosticsSheet
 import com.example.ui.components.AppMenuSheet
 import com.example.ui.components.AppUpdateSheet
+import com.example.ui.components.GymThemeSheet
 import com.example.ui.components.IronCoreGlowSplash
 import com.example.ui.components.JimkuMeaningCatalog
 import com.example.ui.components.JimkuMeaningEasterEggDialog
@@ -152,6 +156,7 @@ import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronCoreTheme
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronSurface
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
@@ -186,10 +191,12 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         setContent {
-            IronCoreTheme {
+            val activeThemeId by GymThemeManager.observe(applicationContext).collectAsStateWithLifecycle()
+            val activeGymTheme = GymThemeCatalog.findById(activeThemeId)
+            IronCoreTheme(gymTheme = activeGymTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = IronObsidian
+                    color = activeGymTheme.background
                 ) {
                     IronCoreAppContent(
                         openUpdatesSignal = openUpdatesSignal,
@@ -263,8 +270,11 @@ private fun IronCoreAppContent(
     val appUpdateState by updateController.state.collectAsStateWithLifecycle()
 
     val controllerInstallNotice by updateController.installNotice.collectAsStateWithLifecycle()
+    val activeThemeId by GymThemeManager.observe(context).collectAsStateWithLifecycle()
     var showAppUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
+    var showGymThemeSheet by rememberSaveable { mutableStateOf(false) }
+    var ownerOpenChallengesSignal by remember { mutableIntStateOf(0) }
     var showMeaningEasterEgg by rememberSaveable { mutableStateOf(false) }
     var easterEggGreeting by remember { mutableStateOf(JimkuMeaningCatalog.randomGreeting()) }
     val openMeaningEasterEgg: () -> Unit = {
@@ -634,12 +644,13 @@ private fun IronCoreAppContent(
                 key(uid) {
                     IronCoreAuthenticatedShell(
                         uid = uid,
-                        openChallengesSignal = openChallengesSignal,
+                        openChallengesSignal = openChallengesSignal + ownerOpenChallengesSignal,
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = { showAppUpdateSheet = true },
                         onCheckForUpgrade = triggerCheckForUpgrade,
                         onOpenDiagnostics = { showDiagnosticsSheet = true },
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
+                        onOpenGymThemes = { showGymThemeSheet = true },
                         onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                         onPreviewOpeningVideo = { showSplash = true },
                         onAccountSwitched = {
@@ -655,12 +666,13 @@ private fun IronCoreAppContent(
             }
             guestMode -> {
                 IronCoreGuestShell(
-                    openChallengesSignal = openChallengesSignal,
+                    openChallengesSignal = openChallengesSignal + ownerOpenChallengesSignal,
                     appUpdateState = appUpdateState,
                     onOpenAppUpdates = { showAppUpdateSheet = true },
                     onCheckForUpgrade = triggerCheckForUpgrade,
                     onOpenDiagnostics = { showDiagnosticsSheet = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
+                    onOpenGymThemes = { showGymThemeSheet = true },
                     onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                     onPreviewOpeningVideo = { showSplash = true },
                     onAccountSwitched = {
@@ -920,10 +932,23 @@ private fun IronCoreAppContent(
             )
         }
 
+        if (showGymThemeSheet) {
+            GymThemeSheet(
+                selectedThemeId = activeThemeId,
+                onSelectTheme = { id ->
+                    GymThemeManager.setTheme(context, id)
+                },
+                onDismiss = { showGymThemeSheet = false }
+            )
+        }
+
         if (showSecretOwnerMenu) {
             SecretOwnerSettingsSheet(
                 currentUserName = currentUser?.displayName ?: "Athlete",
                 currentWatchBrand = "Phone",
+                onOpenAppUpdates = { showAppUpdateSheet = true },
+                onOpenGymThemes = { showGymThemeSheet = true },
+                onOpenChallenges = { ownerOpenChallengesSignal++ },
                 onDismiss = { showSecretOwnerMenu = false }
             )
         }
@@ -939,6 +964,7 @@ private fun IronCoreAuthenticatedShell(
     onCheckForUpgrade: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
+    onOpenGymThemes: () -> Unit = {},
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
@@ -1176,10 +1202,12 @@ private fun IronCoreAuthenticatedShell(
             val allIds = GroupChallengeAlertCache.loadJoinedChallenges(context).map { it.id } + chId
             vm.syncWatchedGroupChallenges(allIds.toSet())
         },
+        onDeleteChallenge = { vm.deleteChallenge(it) },
         onAddProgressPhoto = { file, lbl, w, day -> vm.addProgressPhotoMeta(file, lbl, w, day) },
         onUnlockPro = { vm.updateProfile(proUnlocked = true) },
         onToggleReminder = { vm.updateProfile(reminderEnabled = it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+        onOpenGymThemes = onOpenGymThemes,
         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
         appUpdateState = appUpdateState,
         onOpenAppUpdates = onOpenAppUpdates,
@@ -1199,6 +1227,7 @@ private fun IronCoreGuestShell(
     onCheckForUpgrade: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
+    onOpenGymThemes: () -> Unit = {},
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
@@ -1286,10 +1315,12 @@ private fun IronCoreGuestShell(
         onDeletePost = { vm.deletePost(it) },
         onCreateChallenge = { t, d, g, a, days, exIds -> vm.createChallenge(t, d, g, a, days, exIds) },
         onJoinChallenge = { chId, gName, _ -> vm.joinChallenge(chId, gName) },
+        onDeleteChallenge = { vm.deleteChallenge(it) },
         onAddProgressPhoto = { file, lbl, w, day -> vm.addProgressPhoto(file, lbl, w, day) },
         onUnlockPro = { vm.unlockPro() },
         onToggleReminder = { vm.toggleReminder(it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
+        onOpenGymThemes = onOpenGymThemes,
         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
         appUpdateState = appUpdateState,
         onOpenAppUpdates = onOpenAppUpdates,
@@ -1355,14 +1386,17 @@ private fun IronCoreDashboardScaffold(
     onDeletePost: (String) -> Unit,
     onCreateChallenge: (String, String, String, FocusArea, Int, List<String>) -> Unit,
     onJoinChallenge: (String, String, Long) -> Unit,
+    onDeleteChallenge: (String) -> Unit = {},
     onAddProgressPhoto: (String, String, Double, Int) -> Unit,
     onUnlockPro: () -> Unit,
     onToggleReminder: (Boolean) -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
+    onOpenGymThemes: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     val usageSnapshot by AppUsageTracker.snapshot.collectAsStateWithLifecycle()
     val telemetryRepo = remember(context) { OwnerTelemetryRepository(context.applicationContext) }
 
@@ -1417,7 +1451,7 @@ private fun IronCoreDashboardScaffold(
             bottomBar = {
                 if (!useRail) {
                     NavigationBar(
-                        containerColor = androidx.compose.ui.graphics.Color(0xC8182028),
+                        containerColor = gymTheme.surface.copy(alpha = 0.86f),
                         windowInsets = WindowInsets.navigationBars
                     ) {
                         ironCoreTabs.forEachIndexed { idx, tab ->
@@ -1433,9 +1467,9 @@ private fun IronCoreDashboardScaffold(
                                 },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = androidx.compose.ui.graphics.Color.White,
+                                    selectedIconColor = gymTheme.onPrimary,
                                     selectedTextColor = androidx.compose.ui.graphics.Color.White,
-                                    indicatorColor = com.example.ui.theme.GlassBlue,
+                                    indicatorColor = gymTheme.primary,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1451,7 +1485,7 @@ private fun IronCoreDashboardScaffold(
                     .padding(innerPadding)
             ) {
                 if (useRail) {
-                    NavigationRail(containerColor = androidx.compose.ui.graphics.Color(0xC8182028)) {
+                    NavigationRail(containerColor = gymTheme.surface.copy(alpha = 0.86f)) {
                         ironCoreTabs.forEachIndexed { idx, tab ->
                             val selected = selectedTab == idx
                             NavigationRailItem(
@@ -1465,9 +1499,9 @@ private fun IronCoreDashboardScaffold(
                                 },
                                 label = { Text(tab.label) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = androidx.compose.ui.graphics.Color.White,
+                                    selectedIconColor = gymTheme.onPrimary,
                                     selectedTextColor = androidx.compose.ui.graphics.Color.White,
-                                    indicatorColor = com.example.ui.theme.GlassBlue
+                                    indicatorColor = gymTheme.primary
                                 )
                             )
                         }
@@ -1533,6 +1567,16 @@ private fun IronCoreDashboardScaffold(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
+                                onClick = onOpenGymThemes,
+                                modifier = Modifier.testTag("topbar_gym_themes_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Palette,
+                                    contentDescription = "Choose Gym Theme",
+                                    tint = gymTheme.primary
+                                )
+                            }
+                            IconButton(
                                 onClick = { showAppMenu = true },
                                 modifier = Modifier.testTag("topbar_settings_btn")
                             ) {
@@ -1548,7 +1592,7 @@ private fun IronCoreDashboardScaffold(
                                                 .align(Alignment.TopEnd)
                                                 .size(8.dp)
                                                 .clip(CircleShape)
-                                                .background(com.example.ui.theme.GlassBlue)
+                                                .background(gymTheme.primary)
                                                 .border(1.dp, IronObsidian, CircleShape)
                                         )
                                     }
@@ -1579,6 +1623,7 @@ private fun IronCoreDashboardScaffold(
                         onOpenWearPreview = {},
                         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
                         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
+                        onOpenGymThemes = onOpenGymThemes,
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = onOpenAppUpdates
                     )
@@ -1661,6 +1706,7 @@ private fun IronCoreDashboardScaffold(
                         onDeletePost = onDeletePost,
                         onCreateChallenge = onCreateChallenge,
                         onJoinChallenge = onJoinChallenge,
+                        onDeleteChallenge = onDeleteChallenge,
                         selectedChallengeId = selectedChallengeId,
                         challengeParticipants = challengeParticipants,
                         challengeTasks = challengeTasks,
@@ -1730,6 +1776,8 @@ private fun IronCoreDashboardScaffold(
                     showAppMenu = false
                 },
                 onPreviewOpeningVideo = onPreviewOpeningVideo,
+                onOpenGymThemes = onOpenGymThemes,
+                onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
                 onAccountSwitched = onAccountSwitched,
                 onSignedOut = onSignedOut,
                 onDismiss = { showAppMenu = false }

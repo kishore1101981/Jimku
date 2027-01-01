@@ -5,36 +5,42 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import com.example.data.GymThemeCatalog
+import com.example.data.GymThemeSpec
 
-private val IronCoreDarkColorScheme = darkColorScheme(
-    primary = GlassBlue,
-    onPrimary = OnNeonVolt,
-    primaryContainer = GlassBlueContainer,
+val LocalGymTheme = staticCompositionLocalOf { GymThemeCatalog.default }
+
+private fun buildColorScheme(spec: GymThemeSpec) = darkColorScheme(
+    primary = spec.primary,
+    onPrimary = spec.onPrimary,
+    primaryContainer = spec.primaryContainer,
     onPrimaryContainer = TextPrimary,
-    secondary = SteelCyan,
-    onSecondary = OnSteelCyan,
-    secondaryContainer = SteelCyanContainer,
+    secondary = spec.secondary,
+    onSecondary = spec.onSecondary,
+    secondaryContainer = spec.secondaryContainer,
     onSecondaryContainer = TextPrimary,
-    tertiary = GlassEmerald,
-    onTertiary = OnGlassEmerald,
+    tertiary = spec.tertiary,
+    onTertiary = spec.onTertiary,
     tertiaryContainer = EmberAmberContainer,
-    onTertiaryContainer = GlassAmber,
+    onTertiaryContainer = spec.tertiary,
     error = GlassRose,
     onError = OnGlassRose,
     errorContainer = CoralPulseContainer,
     onErrorContainer = TextPrimary,
-    background = IronObsidian,
+    background = spec.background,
     onBackground = TextPrimary,
-    surface = IronSurface,
+    surface = spec.surface,
     onSurface = TextPrimary,
-    surfaceVariant = IronSurfaceContainer,
+    surfaceVariant = spec.surfaceContainer,
     onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = IronObsidian,
-    surfaceContainerLow = IronSurface,
-    surfaceContainer = IronSurfaceContainer,
-    surfaceContainerHigh = IronSurfaceHigh,
-    surfaceContainerHighest = IronSurfaceHighest,
+    surfaceContainerLowest = spec.background,
+    surfaceContainerLow = spec.surface,
+    surfaceContainer = spec.surfaceContainer,
+    surfaceContainerHigh = spec.surfaceHigh,
+    surfaceContainerHighest = spec.surfaceHighest,
     outline = IronOutline,
     outlineVariant = IronOutlineVariant,
 )
@@ -48,12 +54,15 @@ private val IronCoreShapes = Shapes(
 
 @Composable
 fun IronCoreTheme(
+    gymTheme: GymThemeSpec = GymThemeCatalog.default,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = IronCoreDarkColorScheme,
-        typography = IronCoreTypography,
-        shapes = IronCoreShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalGymTheme provides gymTheme) {
+        MaterialTheme(
+            colorScheme = buildColorScheme(gymTheme),
+            typography = IronCoreTypography,
+            shapes = IronCoreShapes,
+            content = content
+        )
+    }
 }

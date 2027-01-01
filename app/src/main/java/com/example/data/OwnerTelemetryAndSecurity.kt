@@ -56,6 +56,23 @@ data class AppUsageTelemetryDoc(
     val activitiesCount: Int
 )
 
+data class OwnerGroupSummary(
+    val id: String,
+    val title: String,
+    val creatorUid: String,
+    val creatorName: String,
+    val focusArea: String,
+    val targetLabel: String,
+    val participantsCount: Long,
+    val tasksCount: Int,
+    val completionsCount: Int,
+    val createdAtMs: Long,
+    val updatedAtMs: Long
+) {
+    val isUnused: Boolean
+        get() = participantsCount <= 1L && completionsCount == 0
+}
+
 sealed interface PinVerifyResult {
     data object Success : PinVerifyResult
     data class Wrong(val attemptsRemaining: Int) : PinVerifyResult
@@ -469,6 +486,165 @@ class OwnerTelemetryRepository(context: Context) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.LIST, "appUsage")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchAllGroupsForOwner(): Result<List<OwnerGroupSummary>> {
+        if (!isVerifiedOwnerSignedIn()) {
+            return Result.failure(
+                SecurityException("Sign in with the verified owner Google account to manage cloud groups.")
+            )
+        }
+        val firestore = db ?: return Result.failure(
+            IllegalStateException("Cloud database is not configured in this build.")
+        )
+        return try {
+            val snap = firestore.collection("challenges")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(100)
+                .get()
+                .await()
+            val list = snap.documents.mapNotNull { doc ->
+                val id = doc.id
+                if (id.isBlank()) return@mapNotNull null
+                val chRef = firestore.collection("challenges").document(id)
+                val tasksCount = try {
+                    chRef.collection("tasks").limit(100).get().await().size()
+                } catch (_: Exception) { 0 }
+                val completionsCount = try {
+                    chRef.collection("completions").limit(100).get().await().size()
+                } catch (_: Exception) { 0 }
+                OwnerGroupSummary(
+                    id = id,
+                    title = doc.getString("title") ?: "Untitled Group",
+                    creatorUid = doc.getString("userId") ?: "",
+                    creatorName = doc.getString("creatorName") ?: "Athlete",
+                    focusArea = doc.getString("focusArea") ?: "FULL_BODY",
+                    targetLabel = doc.getString("targetLabel") ?: "",
+                    participantsCount = doc.getLong("participantsCount") ?: 0L,
+                    tasksCount = tasksCount,
+                    completionsCount = completionsCount,
+                    createdAtMs = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+                    updatedAtMs = doc.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                )
+            }
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, "challenges")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteGroupAsOwner(challengeId: String): Result<Unit> {
+        if (!isVerifiedOwnerSignedIn()) {
+            return Result.failure(
+                SecurityException("Sign in with the verified owner Google account ($OWNER_ADMIN_EMAIL) to delete any group.")
+            )
+        }
+        val firestore = db ?: return Result.failure(
+            IllegalStateException("Cloud database is not configured in this build.")
+        )
+        return try {
+            val chRef = firestore.collection("challenges").document(challengeId)
+            val subcollections = listOf("participants", "tasks", "completions", "activityEvents")
+            for (sub in subcollections) {
+                val snap = chRef.collection(sub).limit(400).get().await()
+                if (!snap.isEmpty) {
+                    snap.documents.chunked(400).forEach { chunk ->
+                        val batch = firestore.batch()
+                        chunk.forEach { d -> batch.delete(d.reference) }
+                        batch.commit().await()
+                    }
+                }
+            }
+            chRef.delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "challenges/$challengeId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteUnusedGroupsAsOwner(groups: List<OwnerGroupSummary>): Result<Int> {
+        if (!isVerifiedOwnerSignedIn()) {
+            return Result.failure(
+                SecurityException("Sign in with the verified owner Google account ($OWNER_ADMIN_EMAIL) to purge unused groups.")
+            )
+        }
+        val unused = groups.filter { it.isUnused }
+        var deleted = 0
+        for (group in unused) {
+            deleteGroupAsOwner(group.id).onSuccess { deleted++ }
+        }
+        return Result.success(deleted)
+    }
+
+    suspend fun fetchAllFeedPostsForOwner(): Result<List<FeedPost>> {
+        if (!isVerifiedOwnerSignedIn()) {
+            return Result.failure(
+                SecurityException("Sign in with the verified owner Google account to moderate community posts.")
+            )
+        }
+        val firestore = db ?: return Result.failure(
+            IllegalStateException("Cloud database is not configured in this build.")
+        )
+        return try {
+            val snap = firestore.collection("feedPosts")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(60)
+                .get()
+                .await()
+            val posts = snap.toObjects(FeedPost::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            Result.success(posts)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, "feedPosts")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteFeedPostAsOwner(postId: String): Result<Unit> {
+        if (!isVerifiedOwnerSignedIn()) {
+            return Result.failure(
+                SecurityException("Sign in with the verified owner Google account ($OWNER_ADMIN_EMAIL) to delete posts.")
+            )
+        }
+        val firestore = db ?: return Result.failure(
+            IllegalStateException("Cloud database is not configured in this build.")
+        )
+        return try {
+            firestore.collection("feedPosts").document(postId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "feedPosts/$postId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteUserTelemetryAsOwner(userId: String): Result<Unit> {
+        if (!isVerifiedOwnerSignedIn()) {
+            return Result.failure(
+                SecurityException("Sign in with the verified owner Google account to remove telemetry entries.")
+            )
+        }
+        val firestore = db ?: return Result.failure(
+            IllegalStateException("Cloud database is not configured in this build.")
+        )
+        return try {
+            firestore.collection("appUsage").document(userId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "appUsage/$userId")
             Result.failure(e)
         }
     }
