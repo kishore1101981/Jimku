@@ -368,22 +368,64 @@ fun GoogleSignInButton(
     }
 }
 
-// ---- Reusable IronCore UI Primitives ----
+// ---- Reusable Liquid Glass UI Primitives ----
 
 @Composable
 fun IronCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = IronOutline.copy(alpha = 0.65f),
-    containerColor: Color = IronSurfaceContainer,
+    borderColor: Color = FrostedBorder,
+    containerColor: Color = Color(0x3025303A),
     content: @Composable () -> Unit
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        content = content
-    )
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(containerColor)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.13f),
+                        Color.White.copy(alpha = 0.04f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        borderColor.copy(alpha = (borderColor.alpha * 1.15f).coerceIn(0.28f, 0.72f)),
+                        borderColor.copy(alpha = (borderColor.alpha * 0.45f).coerceIn(0.08f, 0.35f))
+                    )
+                ),
+                shape = shape
+            )
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun GlassPillTag(
+    text: String,
+    containerColor: Color,
+    contentColor: Color = Color.White,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(containerColor)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = contentColor,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable
@@ -397,35 +439,35 @@ fun MetricPill(
     IronCard(
         modifier = modifier,
         borderColor = FrostedBorder,
-        containerColor = FrostedSurface
+        containerColor = Color(0x34242E38)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
-                        .background(FrostedWhite.copy(alpha = 0.08f))
-                        .border(1.dp, FrostedBorder, CircleShape),
+                        .background(accent.copy(alpha = 0.18f))
+                        .border(1.dp, accent.copy(alpha = 0.38f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
-                        tint = FrostedWhite,
+                        tint = accent,
                         modifier = Modifier.size(16.dp)
                     )
                 }
                 Text(
-                    text = label.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineMedium,
@@ -440,8 +482,8 @@ fun BmiGaugeBar(bmi: Double, modifier: Modifier = Modifier) {
     val clamped = bmi.coerceIn(14.0, 38.0)
     val progress = ((clamped - 14.0) / 24.0).toFloat()
     val (zoneLabel, zoneColor) = when {
-        bmi < 18.5 -> "Underweight" to SteelCyan
-        bmi < 25.0 -> "Optimal" to NeonVolt
+        bmi < 18.5 -> "Underweight" to com.example.ui.theme.GlassBlue
+        bmi < 25.0 -> "Optimal" to com.example.ui.theme.GlassEmerald
         bmi < 30.0 -> "Overweight" to EmberAmber
         else -> "High" to CoralPulse
     }
@@ -457,34 +499,34 @@ fun BmiGaugeBar(bmi: Double, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = zoneLabel.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = zoneColor
+            GlassPillTag(
+                text = zoneLabel,
+                containerColor = zoneColor,
+                contentColor = Color.White
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
         ) {
             drawRect(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(SteelCyan, NeonVolt, EmberAmber, CoralPulse)
+                    colors = listOf(com.example.ui.theme.GlassBlue, com.example.ui.theme.GlassEmerald, EmberAmber, CoralPulse)
                 ),
                 size = size
             )
             val markerX = (size.width * progress).coerceIn(6f, size.width - 6f)
             drawCircle(
                 color = IronObsidian,
-                radius = 7.dp.toPx(),
+                radius = 6.5.dp.toPx(),
                 center = Offset(markerX, size.height / 2f)
             )
             drawCircle(
                 color = Color.White,
-                radius = 4.dp.toPx(),
+                radius = 3.8.dp.toPx(),
                 center = Offset(markerX, size.height / 2f)
             )
         }
@@ -505,9 +547,9 @@ fun MacroRings(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        SingleRing("PROTEIN", "${proteinG.toInt()}g", (proteinG / targetProtein).toFloat().coerceIn(0f, 1f), NeonVolt)
-        SingleRing("CARBS", "${carbsG.toInt()}g", (carbsG / targetCarbs).toFloat().coerceIn(0f, 1f), SteelCyan)
-        SingleRing("FAT", "${fatG.toInt()}g", (fatG / targetFat).toFloat().coerceIn(0f, 1f), EmberAmber)
+        SingleRing("Protein", "${proteinG.toInt()}g", (proteinG / targetProtein).toFloat().coerceIn(0f, 1f), com.example.ui.theme.GlassBlue)
+        SingleRing("Carbs", "${carbsG.toInt()}g", (carbsG / targetCarbs).toFloat().coerceIn(0f, 1f), com.example.ui.theme.GlassEmerald)
+        SingleRing("Fat", "${fatG.toInt()}g", (fatG / targetFat).toFloat().coerceIn(0f, 1f), EmberAmber)
     }
 }
 
@@ -516,9 +558,9 @@ private fun SingleRing(label: String, value: String, progress: Float, color: Col
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val stroke = 7.dp.toPx()
+                val stroke = 6.5.dp.toPx()
                 drawArc(
-                    color = color.copy(alpha = 0.16f),
+                    color = Color.White.copy(alpha = 0.14f),
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -536,7 +578,7 @@ private fun SingleRing(label: String, value: String, progress: Float, color: Col
                     size = Size(size.width - stroke, size.height - stroke)
                 )
             }
-            Text(text = value, style = MaterialTheme.typography.labelMedium, color = color)
+            Text(text = value, style = MaterialTheme.typography.titleMedium, color = Color.White)
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -550,7 +592,7 @@ private fun SingleRing(label: String, value: String, progress: Float, color: Col
 @Composable
 fun SparklineChart(
     values: List<Float>,
-    color: Color = NeonVolt,
+    color: Color = com.example.ui.theme.GlassBlue,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
@@ -578,7 +620,7 @@ fun SparklineChart(
         val lastX = (values.size - 1) * stepX
         val lastY = size.height - ((values.last() - min) / range) * size.height * 0.8f - size.height * 0.1f
         drawCircle(color.copy(alpha = 0.25f), radius = 7.dp.toPx(), center = Offset(lastX, lastY))
-        drawCircle(color, radius = 3.5.dp.toPx(), center = Offset(lastX, lastY))
+        drawCircle(Color.White, radius = 3.5.dp.toPx(), center = Offset(lastX, lastY))
     }
 }
 
@@ -613,12 +655,12 @@ fun WearOsPreviewDial(
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("IRONCORE", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+            Text("Jimku Polam", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
             Text(timerText, style = MaterialTheme.typography.headlineMedium, color = Color.White)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("$heartRate bpm", style = MaterialTheme.typography.labelSmall, color = CoralPulse)
                 Spacer(Modifier.width(6.dp))
-                Text("${setsCompleted} sets", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                Text("$setsCompleted sets", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
             }
         }
     }

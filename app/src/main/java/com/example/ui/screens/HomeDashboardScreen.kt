@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.animateFloat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,15 +26,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -46,7 +45,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,19 +58,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppUpdateUiState
 import com.example.data.Exercise
@@ -78,31 +79,26 @@ import com.example.data.HealthDailyLog
 import com.example.data.IronCoreRepository
 import com.example.data.MealLog
 import com.example.data.PersonalRecord
+import com.example.data.PhoneSensorTracker
+import com.example.data.SensorAvailability
 import com.example.data.UserProfile
 import com.example.data.WorkoutLog
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.BmiGaugeBar
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
+import com.example.ui.components.GlassPillTag
 import com.example.ui.components.IronCard
 import com.example.ui.components.MacroRings
-import com.example.ui.components.MetricPill
 import com.example.ui.components.SparklineChart
-import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.sampleExerciseForFocus
-import com.example.ui.theme.CoralPulse
-import com.example.ui.theme.EmberAmber
 import com.example.ui.theme.FrostedBorder
-import com.example.ui.theme.FrostedSurface
-import com.example.ui.theme.FrostedWhite
+import com.example.ui.theme.GlassAmber
+import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.GlassEmerald
+import com.example.ui.theme.GlassPearl
+import com.example.ui.theme.GlassRose
 import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronOutline
-import com.example.ui.theme.IronSurfaceHigh
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
-import com.example.ui.theme.SteelCyan
-import com.example.ui.theme.VioletSleep
+import com.example.ui.theme.OnGlassPearl
 import java.util.Calendar
 
 @Composable
@@ -114,6 +110,8 @@ fun HomeDashboardScreen(
     prs: List<PersonalRecord>,
     onQuickWater: (Long) -> Unit,
     onSaveHealth: (Double, Long, Long, Long, Double, Long) -> Unit,
+    onAutoSyncHealth: (Double, Long, Long, Long, Double, Long) -> Unit = onSaveHealth,
+    onUpdateHeight: (Double) -> Unit = {},
     onOpenScanner: () -> Unit,
     onStartQuickRoutine: (FocusArea) -> Unit,
     onOpenWearPreview: () -> Unit,
@@ -124,6 +122,8 @@ fun HomeDashboardScreen(
     watchMetricsSynced: Boolean = false
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isPreview = LocalInspectionMode.current
     val todayKey = remember { IronCoreRepository.todayDateKey() }
     val todayLog = healthLogs.firstOrNull { it.dateKey == todayKey } ?: healthLogs.firstOrNull()
     val todayMeals = meals.filter { it.dateKey == todayKey }
@@ -141,22 +141,64 @@ fun HomeDashboardScreen(
     val dailyQuote = remember(dayIndex) { ExerciseCatalog.quotes[dayIndex % ExerciseCatalog.quotes.size] }
     var showEditHealthDialog by remember { mutableStateOf(false) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
-    val logoTripleTap = remember { TripleTapDetector() }
-    val appNameTripleTap = remember { TripleTapDetector() }
-    val logoGlowTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "home_logo_glow")
-    val homeGlowAlpha by logoGlowTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(durationMillis = 1200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-        ),
-        label = "home_glow_alpha"
-    )
 
-    val heroPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_ironcore_hero_1798691487388) else null
-    val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_anime_arnold_icon) else null
-    val badgePreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_badge_trophy_1798691494448) else null
+    // Real phone motion & heart rate sensor tracking (strictly hardware-backed; never typed manually)
+    val sensorTracker = remember(context) { PhoneSensorTracker(context.applicationContext) }
+    val sensorState by sensorTracker.state.collectAsStateWithLifecycle()
+    var permissionDeniedOnce by remember { mutableStateOf(false) }
+    var lastSyncedSteps by remember { mutableLongStateOf(-1L) }
+
+    val sensorPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val anyGranted = grants.values.any { it }
+        permissionDeniedOnce = !anyGranted
+        sensorTracker.start()
+    }
+
+    DisposableEffect(lifecycleOwner, sensorTracker, isPreview) {
+        if (!isPreview) {
+            sensorTracker.start()
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> sensorTracker.start()
+                    Lifecycle.Event.ON_PAUSE -> sensorTracker.stop()
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                sensorTracker.stop()
+            }
+        } else {
+            onDispose { }
+        }
+    }
+
+    // Persist live motion-captured steps & real hardware HR automatically without manual entry
+    val liveSteps = sensorState.stepsToday
+    val liveHr = sensorState.heartRateBpm
+    LaunchedEffect(liveSteps, liveHr) {
+        if (sensorState.lastUpdatedEpochMs > 0L && (liveSteps != lastSyncedSteps)) {
+            if (lastSyncedSteps == -1L || liveSteps - lastSyncedSteps >= 10L || (liveHr > 0L && liveHr != todayLog?.heartRateBpm)) {
+                lastSyncedSteps = liveSteps
+                onAutoSyncHealth(
+                    weightKg,
+                    liveSteps,
+                    todayLog?.waterMl ?: 0L,
+                    if (liveHr > 0L) liveHr else (todayLog?.heartRateBpm ?: 0L),
+                    todayLog?.sleepHours ?: 0.0,
+                    todayLog?.caloriesBurned ?: 0L
+                )
+            }
+        }
+    }
+
+    val heroPreview = if (isPreview) painterResource(R.drawable.img_ironcore_hero_1798691487388) else null
+    val badgePreview = if (isPreview) painterResource(R.drawable.img_badge_trophy_1798691494448) else null
+    val needsPermission = sensorState.stepStatus == SensorAvailability.PERMISSION_REQUIRED ||
+        sensorState.hrStatus == SensorAvailability.PERMISSION_REQUIRED
 
     LazyColumn(
         modifier = Modifier
@@ -165,161 +207,91 @@ fun HomeDashboardScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // ---- Header Hero Card with Logo & Streak ----
+        // ---- Frosted Glass Hero Card (matches reference card layout: framed thumbnail left + crisp title + semantic pills right) ----
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 104.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .border(1.dp, NeonVolt.copy(alpha = 0.25f), RoundedCornerShape(22.dp))
-            ) {
-                AsyncImage(
-                    model = R.drawable.img_ironcore_hero_1798691487388,
-                    contentDescription = "Gym hero banner",
-                    placeholder = heroPreview,
-                    error = heroPreview,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(IronObsidian.copy(alpha = 0.94f), IronObsidian.copy(alpha = 0.55f))
-                            )
-                        )
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Hey, ${(profile?.displayName ?: "Athlete").substringBefore(" ")}",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = Color.White,
-                                    maxLines = 1
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(EmberAmber.copy(alpha = 0.18f))
-                                        .border(1.dp, EmberAmber.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "鉄花",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = EmberAmber,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(EmberAmber.copy(alpha = 0.2f))
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Rounded.LocalFireDepartment, contentDescription = "Streak", tint = EmberAmber, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "${profile?.streakDays ?: 0}d streak",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = EmberAmber
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.width(10.dp))
-
-                        Button(
-                            onClick = { onStartQuickRoutine(FocusArea.FULL_BODY) },
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("home_start_workout_btn")
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("TRAIN", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                        }
-                    }
-                }
-            }
-        }
-
-        // ---- Daily Legendary Bodybuilder Quote ----
-        item {
-            IronCard(borderColor = NeonVolt.copy(alpha = 0.22f)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "DAILY IRON WISDOM",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NeonVolt
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "\"${dailyQuote.quote}\"",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
-                        color = Color.White
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "— ${dailyQuote.author} (${dailyQuote.era})",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // ---- Quick Form Samples Strip (Every Focus Area) ----
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("QUICK HOW-TO SAMPLES", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+            IronCard(containerColor = Color(0x4027323C)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    FocusArea.entries.forEach { area ->
-                        val ex = remember(area) { sampleExerciseForFocus(area) }
-                        IronCard(
-                            borderColor = NeonVolt.copy(alpha = 0.22f),
-                            modifier = Modifier.clickable { sampleExercise = ex }
+                    // Left rounded portrait thumbnail with clean glass bezel
+                    Box(
+                        modifier = Modifier
+                            .width(96.dp)
+                            .height(124.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+                    ) {
+                        AsyncImage(
+                            model = R.drawable.img_ironcore_hero_1798691487388,
+                            contentDescription = "Training overview banner",
+                            placeholder = heroPreview,
+                            error = heroPreview,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color.Transparent,
+                                        1.0f to IronObsidian.copy(alpha = 0.45f)
+                                    )
+                                )
+                        )
+                    }
+
+                    // Right editorial metadata + semantic pill tags
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = (profile?.displayName ?: "Athlete").substringBefore(" "),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "${maxOf(profile?.totalWorkouts ?: 0L, workoutLogs.size.toLong())} sessions logged",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                            GlassPillTag("Strength", GlassBlue, Color.White)
+                            GlassPillTag("${profile?.streakDays ?: 0}d Streak", GlassEmerald, Color.White)
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GlassPillTag("${prs.size} PRs", GlassPearl, OnGlassPearl)
+                            Button(
+                                onClick = { onStartQuickRoutine(FocusArea.FULL_BODY) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GlassBlue,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("home_start_workout_btn")
                             ) {
-                                ExerciseMiniSample(exercise = ex, size = 56.dp, showLabel = false)
-                                Spacer(Modifier.height(4.dp))
-                                Text(area.label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Train", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -327,26 +299,207 @@ fun HomeDashboardScreen(
             }
         }
 
-        // ---- Unified Health Dashboard Header ----
+        // ---- Live Phone Sensors Section (Steps & Heart Rate captured strictly from phone hardware) ----
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("UNIFIED HEALTH METRICS", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-                IconButton(
-                    onClick = { showEditHealthDialog = true },
-                    modifier = Modifier.testTag("edit_health_btn")
+                Text("Live Activity Sensors", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                GlassPillTag(
+                    text = if (needsPermission) "Permission needed" else "Auto-tracking",
+                    containerColor = if (needsPermission) GlassBlue else GlassEmerald,
+                    contentColor = Color.White
+                )
+            }
+        }
+
+        if (needsPermission) {
+            item {
+                IronCard(
+                    borderColor = GlassBlue.copy(alpha = 0.45f),
+                    containerColor = GlassBlue.copy(alpha = 0.14f)
                 ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Log health metrics", tint = NeonVolt)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(GlassBlue.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Sensors, contentDescription = "Phone sensors", tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Enable Phone Motion Sensors", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                            Text(
+                                text = if (permissionDeniedOnce) {
+                                    "Permission denied. Enable Physical Activity & Body Sensors in Settings to capture steps and HR."
+                                } else {
+                                    "Steps and heart rate are read automatically from your phone sensors — manual entry is disabled."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White.copy(alpha = 0.80f)
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                sensorPermissionLauncher.launch(PhoneSensorTracker.requiredPermissions())
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("grant_sensor_permission_btn")
+                        ) {
+                            Text("Allow", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
             }
         }
 
-        // ---- BMI + Weight Trend Card ----
         item {
-            IronCard {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Live Steps Sensor Card
+                IronCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("live_steps_sensor_card"),
+                    containerColor = Color(0x3825303A)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(GlassBlue.copy(alpha = 0.22f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.DirectionsWalk, contentDescription = "Live steps", tint = GlassBlue, modifier = Modifier.size(18.dp))
+                            }
+                            GlassPillTag(
+                                text = when (sensorState.stepStatus) {
+                                    SensorAvailability.ACTIVE -> "Live"
+                                    SensorAvailability.PERMISSION_REQUIRED -> "Allow"
+                                    SensorAvailability.NO_HARDWARE_SENSOR -> "N/A"
+                                },
+                                containerColor = when (sensorState.stepStatus) {
+                                    SensorAvailability.ACTIVE -> GlassEmerald
+                                    SensorAvailability.PERMISSION_REQUIRED -> GlassBlue
+                                    SensorAvailability.NO_HARDWARE_SENSOR -> GlassPearl
+                                },
+                                contentColor = if (sensorState.stepStatus == SensorAvailability.NO_HARDWARE_SENSOR) OnGlassPearl else Color.White
+                            )
+                        }
+                        Text(
+                            text = if (sensorState.stepStatus == SensorAvailability.ACTIVE) "$liveSteps" else "—",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Steps • ${sensorState.stepSourceLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Live Heart Rate Sensor Card (strictly hardware-backed — never simulated)
+                IronCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("live_hr_sensor_card"),
+                    containerColor = Color(0x3825303A)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(GlassRose.copy(alpha = 0.22f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Favorite, contentDescription = "Live heart rate", tint = GlassRose, modifier = Modifier.size(18.dp))
+                            }
+                            GlassPillTag(
+                                text = when {
+                                    sensorState.hrStatus == SensorAvailability.ACTIVE && liveHr > 0L -> "Live"
+                                    sensorState.hrStatus == SensorAvailability.ACTIVE -> "Waiting"
+                                    sensorState.hrStatus == SensorAvailability.PERMISSION_REQUIRED -> "Allow"
+                                    else -> "No sensor"
+                                },
+                                containerColor = when {
+                                    sensorState.hrStatus == SensorAvailability.ACTIVE && liveHr > 0L -> GlassEmerald
+                                    sensorState.hrStatus == SensorAvailability.ACTIVE -> GlassAmber
+                                    sensorState.hrStatus == SensorAvailability.PERMISSION_REQUIRED -> GlassBlue
+                                    else -> GlassPearl
+                                },
+                                contentColor = if (sensorState.hrStatus == SensorAvailability.NO_HARDWARE_SENSOR) OnGlassPearl else Color.White
+                            )
+                        }
+                        Text(
+                            text = if (liveHr > 0L) "$liveHr bpm" else "—",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White
+                        )
+                        Text(
+                            text = sensorState.hrSourceLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // ---- Body Metrics Header (Only Height & Water Intake are manually editable) ----
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Body Metrics", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                IconButton(
+                    onClick = { showEditHealthDialog = true },
+                    modifier = Modifier.testTag("edit_health_btn")
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = "Update height and water intake", tint = Color.White)
+                }
+            }
+        }
+
+        // ---- BMI & Height Glass Card ----
+        item {
+            val weightSeries = healthLogs.take(10).reversed().map { it.weightKg.toFloat() }
+            val hasWeightTrend = weightSeries.distinct().size >= 2
+            IronCard(containerColor = Color(0x3625303A)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     BmiGaugeBar(bmi = bmi)
                     Spacer(Modifier.height(14.dp))
@@ -355,35 +508,37 @@ fun HomeDashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("WEIGHT TREND", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Body Weight", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${"%.1f".format(weightKg)} kg", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                         }
-                        SparklineChart(
-                            values = healthLogs.take(10).reversed().map { it.weightKg.toFloat() }.ifEmpty { listOf(weightKg.toFloat()) },
-                            color = NeonVolt,
-                            modifier = Modifier
-                                .width(150.dp)
-                                .height(42.dp)
-                        )
+                        if (hasWeightTrend) {
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Weight Trend", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                SparklineChart(
+                                    values = weightSeries,
+                                    color = GlassBlue,
+                                    modifier = Modifier
+                                        .width(136.dp)
+                                        .height(36.dp)
+                                )
+                            }
+                        } else {
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Height", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${"%.0f".format(heightCm)} cm", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // ---- Daily Steps Metric ----
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricPill("Steps", "${todayLog?.steps ?: 0}", NeonVolt, Icons.Rounded.DirectionsWalk, Modifier.weight(1f))
-                MetricPill("Weight", "${"%.1f".format(weightKg)} kg", SteelCyan, Icons.Rounded.MonitorWeight, Modifier.weight(1f))
-            }
-        }
-
-        // ---- Water Intake Quick Card ----
+        // ---- Water Intake Glass Card ----
         item {
             val water = todayLog?.waterMl ?: 0L
             val target = 3000L
-            IronCard(borderColor = SteelCyan.copy(alpha = 0.35f)) {
+            IronCard(containerColor = Color(0x3625303A)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -395,67 +550,69 @@ fun HomeDashboardScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clip(CircleShape)
-                                .background(SteelCyan.copy(alpha = 0.16f)),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(GlassBlue.copy(alpha = 0.22f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.WaterDrop, contentDescription = "Water", tint = SteelCyan)
+                            Icon(Icons.Rounded.WaterDrop, contentDescription = "Hydration", tint = Color.White)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("WATER INTAKE", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                            Text("Hydration", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("$water / $target ml", style = MaterialTheme.typography.titleLarge, color = Color.White)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             onClick = { onQuickWater(250L) },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, FrostedBorder),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("water_add_250_btn")
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("250", style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Text("250", style = MaterialTheme.typography.labelMedium, color = Color.White)
                         }
                         OutlinedButton(
                             onClick = { onQuickWater(500L) },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, FrostedBorder),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("+500", style = MaterialTheme.typography.labelMedium)
+                            Text("+500", style = MaterialTheme.typography.labelMedium, color = Color.White)
                         }
                     }
                 }
             }
         }
 
-        // ---- Nutrition & AI Meal Macro Scanner Card ----
+        // ---- Nutrition & Macros Glass Card ----
         item {
-            IronCard(borderColor = NeonVolt.copy(alpha = 0.25f)) {
+            IronCard(containerColor = Color(0x3625303A)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("TODAY'S MACROS", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
-                            Text("$calIn kcal consumed", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Today's Nutrition", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$calIn kcal", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                         }
                         Button(
                             onClick = onOpenScanner,
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("home_scan_meal_btn")
                         ) {
                             Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("SCAN MEAL", style = MaterialTheme.typography.labelLarge)
+                            Text("Log Meal", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
@@ -464,57 +621,107 @@ fun HomeDashboardScreen(
             }
         }
 
-        // ---- Consistency Badges ----
+        // ---- Quick Form Reference Strip ----
         item {
-            Text("CONSISTENCY BADGES", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ExerciseCatalog.badges.forEach { badge ->
-                    val unlocked = when (badge.type) {
-                        "streak" -> (profile?.streakDays ?: 0L) >= badge.threshold
-                        "workouts" -> maxOf(profile?.totalWorkouts ?: 0L, workoutLogs.size.toLong()) >= badge.threshold
-                        "prs" -> prs.size >= badge.threshold
-                        "meals" -> meals.size >= badge.threshold
-                        else -> false
-                    }
-                    IronCard(
-                        borderColor = if (unlocked) NeonVolt.copy(alpha = 0.65f) else IronOutline,
-                        containerColor = if (unlocked) NeonVolt.copy(alpha = 0.08f) else IronSurfaceHigh.copy(alpha = 0.45f),
-                        modifier = Modifier.width(126.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Quick Form Reference", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FocusArea.entries.forEach { area ->
+                        val ex = remember(area) { sampleExerciseForFocus(area) }
+                        IronCard(
+                            containerColor = Color(0x3225303A),
+                            modifier = Modifier.clickable { sampleExercise = ex }
                         ) {
-                            AsyncImage(
-                                model = R.drawable.img_badge_trophy_1798691494448,
-                                contentDescription = badge.title,
-                                placeholder = badgePreview,
-                                error = badgePreview,
-                                alpha = if (unlocked) 1f else 0.25f,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(CircleShape)
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = badge.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (unlocked) NeonVolt else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = badge.requirement,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                ExerciseMiniSample(exercise = ex, size = 56.dp, showLabel = false)
+                                Spacer(Modifier.height(6.dp))
+                                Text(area.label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- Daily Note (restrained, editorial) ----
+        item {
+            IronCard(containerColor = Color(0x2F25303A)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassPillTag("Daily Note", GlassPearl, OnGlassPearl)
+                    Text(
+                        text = "\"${dailyQuote.quote}\"",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "${dailyQuote.author} • ${dailyQuote.era}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // ---- Milestones ----
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Milestones", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExerciseCatalog.badges.forEach { badge ->
+                        val unlocked = when (badge.type) {
+                            "streak" -> (profile?.streakDays ?: 0L) >= badge.threshold
+                            "workouts" -> maxOf(profile?.totalWorkouts ?: 0L, workoutLogs.size.toLong()) >= badge.threshold
+                            "prs" -> prs.size >= badge.threshold
+                            "meals" -> meals.size >= badge.threshold
+                            else -> false
+                        }
+                        IronCard(
+                            borderColor = if (unlocked) GlassEmerald.copy(alpha = 0.55f) else FrostedBorder,
+                            containerColor = if (unlocked) GlassEmerald.copy(alpha = 0.14f) else Color(0x2825303A),
+                            modifier = Modifier.width(128.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AsyncImage(
+                                    model = R.drawable.img_badge_trophy_1798691494448,
+                                    contentDescription = badge.title,
+                                    placeholder = badgePreview,
+                                    error = badgePreview,
+                                    alpha = if (unlocked) 1f else 0.25f,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                )
+                                Text(
+                                    text = badge.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (unlocked) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = badge.requirement,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -525,8 +732,12 @@ fun HomeDashboardScreen(
     if (showEditHealthDialog) {
         EditHealthMetricsDialog(
             initial = todayLog,
+            initialHeightCm = heightCm,
+            sensorSteps = sensorState.stepsToday,
+            sensorHr = sensorState.heartRateBpm,
             onDismiss = { showEditHealthDialog = false },
-            onSave = { w, s, wa, hr, sl, burn ->
+            onSave = { newHeightCm, w, s, wa, hr, sl, burn ->
+                onUpdateHeight(newHeightCm)
                 onSaveHealth(w, s, wa, hr, sl, burn)
                 showEditHealthDialog = false
             }
@@ -544,40 +755,64 @@ fun HomeDashboardScreen(
 @Composable
 private fun EditHealthMetricsDialog(
     initial: HealthDailyLog?,
+    initialHeightCm: Double,
+    sensorSteps: Long,
+    sensorHr: Long,
     onDismiss: () -> Unit,
-    onSave: (Double, Long, Long, Long, Double, Long) -> Unit
+    onSave: (Double, Double, Long, Long, Long, Double, Long) -> Unit
 ) {
-    var weight by remember { mutableStateOf((initial?.weightKg ?: 75.0).toString()) }
-    var steps by remember { mutableStateOf((initial?.steps ?: 8000L).toString()) }
+    var height by remember { mutableStateOf("%.0f".format(initialHeightCm)) }
     var water by remember { mutableStateOf((initial?.waterMl ?: 2000L).toString()) }
 
-    val syncedHr = initial?.heartRateBpm ?: 0L
-    val syncedSleep = initial?.sleepHours ?: 0.0
-    val syncedCalories = initial?.caloriesBurned ?: 0L
+    val keptWeight = initial?.weightKg ?: 75.0
+    val keptSteps = maxOf(sensorSteps, initial?.steps ?: 0L)
+    val keptHr = if (sensorHr > 0L) sensorHr else (initial?.heartRateBpm ?: 0L)
+    val keptSleep = initial?.sleepHours ?: 0.0
+    val keptCalories = initial?.caloriesBurned ?: 0L
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Update Today's Health") },
+        title = { Text("Update Height & Water") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(steps, { steps = it }, label = { Text("Steps") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(water, { water = it }, label = { Text("Water (ml)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = height,
+                    onValueChange = { height = it },
+                    label = { Text("Height (cm)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.testTag("manual_height_input")
+                )
+                OutlinedTextField(
+                    value = water,
+                    onValueChange = { water = it },
+                    label = { Text("Water intake (ml)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.testTag("manual_water_input")
+                )
+                Text(
+                    text = "Only height and water intake are entered manually. Steps and heart rate are captured automatically from your phone sensors.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     onSave(
-                        weight.toDoubleOrNull() ?: 75.0,
-                        steps.toLongOrNull() ?: 0L,
-                        water.toLongOrNull() ?: 0L,
-                        syncedHr,
-                        syncedSleep,
-                        syncedCalories
+                        (height.toDoubleOrNull() ?: initialHeightCm).coerceIn(80.0, 260.0),
+                        keptWeight,
+                        keptSteps,
+                        (water.toLongOrNull() ?: 0L).coerceIn(0L, 20000L),
+                        keptHr,
+                        keptSleep,
+                        keptCalories
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                modifier = Modifier.testTag("save_height_water_btn")
             ) {
                 Text("Save")
             }

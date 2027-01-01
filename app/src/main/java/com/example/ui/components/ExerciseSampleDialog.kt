@@ -86,14 +86,13 @@ fun ExerciseMiniSample(
             .padding(vertical = if (showLabel) 2.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        RealisticExerciseThumbnail(
+        BiomechanicsMotionGuide(
             anim = exercise.anim,
+            animated = false,
+            showPhaseBadge = false,
+            compact = true,
             accentColor = accent,
-            showPlayBadge = size >= 44.dp,
-            contentDescription = "${exercise.name} form video preview",
-            modifier = Modifier
-                .size(size)
-                .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            modifier = Modifier.size(size)
         )
         if (showLabel) {
             Spacer(Modifier.height(4.dp))
@@ -116,6 +115,7 @@ fun ExerciseSampleDialog(
 ) {
     var playing by remember { mutableStateOf(true) }
     var speed by remember { mutableFloatStateOf(1f) }
+    var showVideoClip by remember { mutableStateOf(false) }
     val accent = if (exercise.category == ExerciseCategory.CARDIO) SteelCyan else NeonVolt
 
     Dialog(
@@ -123,12 +123,12 @@ fun ExerciseSampleDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = IronObsidian,
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF192028),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp))
                 .testTag("exercise_sample_dialog")
         ) {
             Column(
@@ -138,7 +138,7 @@ fun ExerciseSampleDialog(
                     .padding(18.dp)
             ) {
                 Text(
-                    text = "HOW TO DO IT • ${exercise.focusArea.label.uppercase()} • ${exercise.level.label.uppercase()}",
+                    text = "${exercise.focusArea.label} • ${exercise.level.label}",
                     style = MaterialTheme.typography.labelSmall,
                     color = accent
                 )
@@ -149,16 +149,52 @@ fun ExerciseSampleDialog(
                 )
                 Spacer(Modifier.height(10.dp))
 
-                RealisticExerciseVideoGuide(
-                    anim = exercise.anim,
-                    playing = playing,
-                    speedMultiplier = speed,
-                    accentColor = accent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp)
-                        .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !showVideoClip,
+                        onClick = { showVideoClip = false },
+                        label = { Text("Form Diagram") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accent,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                    FilterChip(
+                        selected = showVideoClip,
+                        onClick = { showVideoClip = true },
+                        label = { Text("Video Clip") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = accent,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+
+                if (showVideoClip) {
+                    RealisticExerciseVideoGuide(
+                        anim = exercise.anim,
+                        playing = playing,
+                        speedMultiplier = speed,
+                        accentColor = accent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                    )
+                } else {
+                    BiomechanicsMotionGuide(
+                        anim = exercise.anim,
+                        animated = true,
+                        playing = playing,
+                        speedMultiplier = speed,
+                        showPhaseBadge = true,
+                        accentColor = accent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                    )
+                }
 
                 Spacer(Modifier.height(10.dp))
 

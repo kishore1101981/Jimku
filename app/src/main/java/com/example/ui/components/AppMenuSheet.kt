@@ -269,10 +269,10 @@ fun AppMenuSheet(
             ) {
                 Column {
                     Text(
-                        text = "SETTINGS",
+                        text = "Settings",
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color.White,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Jimku Polam v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
@@ -280,20 +280,11 @@ fun AppMenuSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(NeonVolt.copy(alpha = 0.14f))
-                        .border(1.dp, NeonVolt.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NeonVolt,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                GlassPillTag(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    containerColor = com.example.ui.theme.GlassPearl,
+                    contentColor = com.example.ui.theme.OnGlassPearl
+                )
             }
 
             // ---- Quick Home Page Access ----
@@ -824,13 +815,13 @@ fun AppMenuSheet(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "APP UPGRADE",
+                                    text = "Software Update",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = upgradeAccent,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Check for Upgrade & Updates",
+                                    text = "Check & Install Updates",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = Color.White
                                 )

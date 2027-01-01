@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,27 +57,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.DifficultyLevel
 import com.example.data.Exercise
 import com.example.data.ExerciseCatalog
+import com.example.data.ExerciseCategory
 import com.example.data.FocusArea
 import com.example.ui.components.CelebrationData
 import com.example.ui.components.CelebrationMessages
+import com.example.ui.components.GlassPillTag
 import com.example.ui.components.IronCard
 import com.example.ui.components.RealisticExerciseThumbnail
 import com.example.ui.components.RealisticExerciseVideoGuide
 import com.example.ui.components.StickManCelebrationDialog
-import com.example.ui.theme.CoralPulse
-import com.example.ui.theme.EmberAmber
-import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronOutline
-import com.example.ui.theme.IronSurfaceHigh
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
-import com.example.ui.theme.SteelCyan
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.GlassAmber
+import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.GlassEmerald
+import com.example.ui.theme.GlassPearl
+import com.example.ui.theme.GlassRose
+import com.example.ui.theme.IronSurface
+import com.example.ui.theme.OnGlassPearl
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,9 +108,9 @@ fun ExercisesScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        Text("REALISTIC VIDEO ATLAS", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+        Text("Exercise Atlas", style = MaterialTheme.typography.headlineLarge, color = Color.White)
         Text(
-            text = "${filtered.size} weightlifting & cardio guides with realistic HD video",
+            text = "${filtered.size} movements with HD form guidance",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -117,7 +119,7 @@ fun ExercisesScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = NeonVolt) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Color.White) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = "" }) {
@@ -125,9 +127,9 @@ fun ExercisesScreen(
                     }
                 }
             },
-            placeholder = { Text("Search exercise, muscle, equipment...") },
+            placeholder = { Text("Search exercise, muscle, equipment") },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("exercise_search_input")
@@ -147,8 +149,8 @@ fun ExercisesScreen(
                 onClick = { selectedFocus = null },
                 label = { Text("All Areas") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = NeonVolt,
-                    selectedLabelColor = OnNeonVolt
+                    selectedContainerColor = GlassBlue,
+                    selectedLabelColor = Color.White
                 )
             )
             FocusArea.entries.forEach { area ->
@@ -157,8 +159,8 @@ fun ExercisesScreen(
                     onClick = { selectedFocus = if (selectedFocus == area) null else area },
                     label = { Text(area.label) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = NeonVolt,
-                        selectedLabelColor = OnNeonVolt
+                        selectedContainerColor = GlassBlue,
+                        selectedLabelColor = Color.White
                     )
                 )
             }
@@ -176,8 +178,8 @@ fun ExercisesScreen(
                 onClick = { selectedLevel = null },
                 label = { Text("All Levels") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = SteelCyan,
-                    selectedLabelColor = IronObsidian
+                    selectedContainerColor = GlassPearl,
+                    selectedLabelColor = OnGlassPearl
                 )
             )
             DifficultyLevel.entries.forEach { level ->
@@ -186,8 +188,8 @@ fun ExercisesScreen(
                     onClick = { selectedLevel = if (selectedLevel == level) null else level },
                     label = { Text(level.label) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SteelCyan,
-                        selectedLabelColor = IronObsidian
+                        selectedContainerColor = GlassPearl,
+                        selectedLabelColor = OnGlassPearl
                     )
                 )
             }
@@ -195,13 +197,20 @@ fun ExercisesScreen(
 
         Spacer(Modifier.height(8.dp))
 
+        // Glass Cards mirroring the exact reference poster-left + semantic pills-right layout
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(filtered, key = { it.id }) { ex ->
+                val levelColor = when (ex.level) {
+                    DifficultyLevel.BEGINNER -> GlassEmerald
+                    DifficultyLevel.INTERMEDIATE -> GlassAmber
+                    DifficultyLevel.ADVANCED -> GlassRose
+                }
                 IronCard(
+                    containerColor = Color(0x3D26313B),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { detailExercise = ex }
@@ -213,41 +222,44 @@ fun ExercisesScreen(
                     ) {
                         RealisticExerciseThumbnail(
                             anim = ex.anim,
-                            accentColor = when (ex.category) {
-                                com.example.data.ExerciseCategory.CARDIO -> SteelCyan
-                                else -> NeonVolt
-                            },
-                            contentDescription = "${ex.name} realistic form video thumbnail",
+                            accentColor = if (ex.category == ExerciseCategory.CARDIO) GlassEmerald else GlassBlue,
+                            contentDescription = "${ex.name} form video thumbnail",
                             modifier = Modifier
-                                .size(84.dp)
-                                .border(1.dp, IronOutline, RoundedCornerShape(14.dp))
+                                .width(88.dp)
+                                .height(112.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${ex.focusArea.label.uppercase()} • ${ex.level.label.uppercase()}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = when (ex.level) {
-                                    DifficultyLevel.BEGINNER -> NeonVolt
-                                    DifficultyLevel.INTERMEDIATE -> SteelCyan
-                                    DifficultyLevel.ADVANCED -> EmberAmber
-                                }
-                            )
+                        Spacer(Modifier.width(14.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Text(
                                 text = ex.name,
                                 style = MaterialTheme.typography.titleLarge,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1
                             )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                GlassPillTag(ex.focusArea.label, GlassBlue, Color.White)
+                                GlassPillTag(ex.level.label, levelColor, Color.White)
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                GlassPillTag("${ex.defaultSets}×${ex.defaultReps}", GlassPearl, OnGlassPearl)
+                                GlassPillTag(ex.equipment, Color(0x30FFFFFF), Color.White)
+                            }
                             Text(
                                 text = ex.primaryMuscles,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "${ex.defaultSets} × ${ex.defaultReps}  •  ${ex.equipment}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
                     }
@@ -265,36 +277,34 @@ fun ExercisesScreen(
         ModalBottomSheet(
             onDismissRequest = { detailExercise = null },
             sheetState = sheetState,
-            containerColor = IronObsidian
+            containerColor = IronSurface
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "${ex.focusArea.label.uppercase()} • ${ex.category.label.uppercase()} • ${ex.level.label.uppercase()}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = NeonVolt
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassPillTag(ex.focusArea.label, GlassBlue, Color.White)
+                    GlassPillTag(ex.category.label, GlassPearl, OnGlassPearl)
+                    GlassPillTag(ex.level.label, GlassEmerald, Color.White)
+                }
                 Text(text = ex.name, style = MaterialTheme.typography.displayMedium, color = Color.White)
-                Spacer(Modifier.height(10.dp))
 
                 RealisticExerciseVideoGuide(
                     anim = ex.anim,
                     playing = playing,
                     speedMultiplier = speed,
-                    accentColor = if (ex.category == com.example.data.ExerciseCategory.CARDIO) SteelCyan else NeonVolt,
+                    accentColor = GlassBlue,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(320.dp)
-                        .border(1.dp, NeonVolt.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                        .height(300.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .border(1.dp, FrostedBorder, RoundedCornerShape(20.dp))
                 )
 
-                Spacer(Modifier.height(10.dp))
-
-                // Playback controls
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -302,11 +312,13 @@ fun ExercisesScreen(
                 ) {
                     OutlinedButton(
                         onClick = { playing = !playing },
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, FrostedBorder),
                         modifier = Modifier.height(48.dp)
                     ) {
-                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null)
+                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White)
                         Spacer(Modifier.width(6.dp))
-                        Text(if (playing) "Pause" else "Play")
+                        Text(if (playing) "Pause" else "Play", color = Color.White)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0.5f to "0.5x", 1f to "1x", 1.5f to "1.5x").forEach { (valSpd, lbl) ->
@@ -315,72 +327,71 @@ fun ExercisesScreen(
                                 onClick = { speed = valSpd },
                                 label = { Text(lbl) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = NeonVolt,
-                                    selectedLabelColor = OnNeonVolt
+                                    selectedContainerColor = GlassBlue,
+                                    selectedLabelColor = Color.White
                                 )
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    InfoMiniChip("PRESCRIPTION", "${ex.defaultSets} × ${ex.defaultReps}", Modifier.weight(1f))
-                    InfoMiniChip("TEMPO", ex.tempo, Modifier.weight(1f))
-                    InfoMiniChip("REST", "${ex.restSeconds}s", Modifier.weight(1f))
+                    InfoMiniChip("Volume", "${ex.defaultSets} × ${ex.defaultReps}", Modifier.weight(1f))
+                    InfoMiniChip("Tempo", ex.tempo, Modifier.weight(1f))
+                    InfoMiniChip("Rest", "${ex.restSeconds}s", Modifier.weight(1f))
                 }
 
-                Spacer(Modifier.height(14.dp))
-                Text("TARGET MUSCLES", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
-                Text("${ex.primaryMuscles} (${ex.secondaryMuscles})", style = MaterialTheme.typography.bodyLarge, color = Color.White)
-
-                Spacer(Modifier.height(14.dp))
-                Text("FORM CUES", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
-                Spacer(Modifier.height(6.dp))
-                ex.formCues.forEach { cue ->
-                    Row(modifier = Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(cue, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                IronCard(containerColor = Color(0x302A343F)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Target Muscles", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${ex.primaryMuscles} (${ex.secondaryMuscles})", style = MaterialTheme.typography.bodyLarge, color = Color.White)
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-                Text("AVOID THESE MISTAKES", style = MaterialTheme.typography.labelSmall, color = CoralPulse)
-                Spacer(Modifier.height(6.dp))
-                ex.mistakes.forEach { mistake ->
-                    Row(modifier = Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = CoralPulse, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(mistake, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Form Cues", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    ex.formCues.forEach { cue ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = GlassEmerald, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(cue, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.9f))
+                        }
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Common Mistakes", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    ex.mistakes.forEach { mistake ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Rounded.Warning, contentDescription = null, tint = GlassRose, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(mistake, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
                 Button(
-                        onClick = {
-                            val currentIndex = filtered.indexOfFirst { it.id == ex.id }
-                            nextExerciseTarget = if (currentIndex in filtered.indices && currentIndex + 1 < filtered.size) {
-                                filtered[currentIndex + 1]
-                            } else {
-                                null
-                            }
-                            onExerciseCompleted(ex)
-                            detailExercise = null
-                            celebrationData = CelebrationData(
-                                badgeLabel = "EXERCISE COMPLETED",
-                                title = ex.name,
-                                greeting = CelebrationMessages.forExercise(currentIndex.coerceAtLeast(0)),
-                                nextLevelCta = if (nextExerciseTarget != null) "MOVE TO NEXT EXERCISE" else "MOVE TO NEXT LEVEL",
-                                statsText = "${ex.defaultSets} × ${ex.defaultReps} • ${ex.level.label}"
-                            )
-                        },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                    shape = RoundedCornerShape(14.dp),
+                    onClick = {
+                        val currentIndex = filtered.indexOfFirst { it.id == ex.id }
+                        nextExerciseTarget = if (currentIndex in filtered.indices && currentIndex + 1 < filtered.size) {
+                            filtered[currentIndex + 1]
+                        } else null
+                        onExerciseCompleted(ex)
+                        detailExercise = null
+                        celebrationData = CelebrationData(
+                            badgeLabel = "Completed",
+                            title = ex.name,
+                            greeting = CelebrationMessages.forExercise(currentIndex.coerceAtLeast(0)),
+                            nextLevelCta = if (nextExerciseTarget != null) "Next Exercise" else "Continue",
+                            statsText = "${ex.defaultSets} × ${ex.defaultReps} • ${ex.level.label}"
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -388,21 +399,21 @@ fun ExercisesScreen(
                 ) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("MARK EXERCISE COMPLETED", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                    Text("Mark Completed", style = MaterialTheme.typography.labelLarge)
                 }
-                Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { showPrDialog = true },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, FrostedBorder),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = EmberAmber)
+                    Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = GlassAmber)
                     Spacer(Modifier.width(8.dp))
-                    Text("LOG PERSONAL RECORD", color = EmberAmber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                    Text("Log Personal Record", color = Color.White, style = MaterialTheme.typography.labelLarge)
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(20.dp))
             }
         }
 
@@ -416,10 +427,10 @@ fun ExercisesScreen(
                     nextExerciseTarget = null
                     detailExercise = null
                     celebrationData = CelebrationData(
-                        badgeLabel = "NEW PR LOGGED!",
+                        badgeLabel = "PR Logged",
                         title = ex.name,
                         greeting = CelebrationMessages.forExercise(reps),
-                        nextLevelCta = "MOVE TO NEXT LEVEL",
+                        nextLevelCta = "Continue",
                         statsText = "$value $unit × $reps reps"
                     )
                 }
@@ -434,9 +445,7 @@ fun ExercisesScreen(
                 val target = nextExerciseTarget
                 celebrationData = null
                 nextExerciseTarget = null
-                if (target != null) {
-                    detailExercise = target
-                }
+                if (target != null) detailExercise = target
             },
             onDismiss = {
                 celebrationData = null
@@ -448,15 +457,16 @@ fun ExercisesScreen(
 
 @Composable
 private fun InfoMiniChip(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(IronSurfaceHigh)
-            .padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = Color.White)
+    IronCard(modifier = modifier, containerColor = Color(0x302B3540)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, color = Color.White)
+        }
     }
 }
 
@@ -489,7 +499,7 @@ fun LogPrDialog(
                     val r = reps.toIntOrNull() ?: 1
                     if (v > 0) onSave(v, unit.ifBlank { "kg" }, r.coerceAtLeast(1), notes)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White)
             ) { Text("Save PR") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

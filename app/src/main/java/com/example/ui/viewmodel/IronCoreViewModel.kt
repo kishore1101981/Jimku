@@ -341,7 +341,15 @@ class IronCoreViewModel(
         }
     }
 
-    fun saveTodayHealth(weightKg: Double, steps: Long, waterMl: Long, heartRateBpm: Long, sleepHours: Double, caloriesBurned: Long) {
+    fun saveTodayHealth(
+        weightKg: Double,
+        steps: Long,
+        waterMl: Long,
+        heartRateBpm: Long,
+        sleepHours: Double,
+        caloriesBurned: Long,
+        silent: Boolean = false
+    ) {
         viewModelScope.launch {
             repository.upsertTodayHealthLog(
                 weightKg = weightKg,
@@ -350,8 +358,11 @@ class IronCoreViewModel(
                 heartRateBpm = heartRateBpm,
                 sleepHours = sleepHours,
                 caloriesBurned = caloriesBurned
-            ).onSuccess { _events.tryEmit("Health metrics synced") }
-                .onFailure { err -> _events.tryEmit("Health sync failed: ${err.localizedMessage ?: "error"}") }
+            ).onSuccess {
+                if (!silent) _events.tryEmit("Hydration and body metrics updated")
+            }.onFailure { err ->
+                if (!silent) _events.tryEmit("Update failed: ${err.localizedMessage ?: "error"}")
+            }
         }
     }
 

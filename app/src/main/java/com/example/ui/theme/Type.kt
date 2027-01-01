@@ -26,40 +26,43 @@ val JetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold),
 )
 
+// Clean, mature, editorial glass typography — uses SpaceGrotesk across headings
+// for an executive athletic feel instead of aggressive condensed poster type.
 val IronCoreTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = BarlowCondensed,
+        fontFamily = SpaceGrotesk,
         fontWeight = FontWeight.Bold,
-        fontSize = 44.sp,
-        lineHeight = 46.sp,
-        letterSpacing = 0.5.sp
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.5).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = BarlowCondensed,
-        fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.4.sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = BarlowCondensed,
+        fontFamily = SpaceGrotesk,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.4.sp
+        lineHeight = 34.sp,
+        letterSpacing = (-0.3).sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = SpaceGrotesk,
+        fontWeight = FontWeight.Bold,
+        fontSize = 23.sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.2).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = SpaceGrotesk,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.15).sp
     ),
     titleLarge = TextStyle(
         fontFamily = SpaceGrotesk,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        letterSpacing = (-0.1).sp
     ),
     titleMedium = TextStyle(
         fontFamily = SpaceGrotesk,
@@ -76,27 +79,27 @@ val IronCoreTypography = Typography(
     bodyMedium = TextStyle(
         fontFamily = SpaceGrotesk,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp
     ),
     labelLarge = TextStyle(
         fontFamily = SpaceGrotesk,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.4.sp
+        letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = JetBrainsMono,
+        fontFamily = SpaceGrotesk,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = JetBrainsMono,
-        fontWeight = FontWeight.Normal,
-        fontSize = 10.sp,
+        fontFamily = SpaceGrotesk,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.2.sp
     ),
 )

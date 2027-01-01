@@ -39,6 +39,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.GlassEmerald
+import com.example.ui.theme.GlassPearl
+import com.example.ui.theme.OnGlassPearl
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.NeonVolt
@@ -56,17 +61,42 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.0",
+        buildLabel = "Build 22",
+        dateLabel = "Latest",
+        title = "Grouped Workout Sets, Unique Form Diagrams & Back Navigation",
+        highlights = listOf(
+            "Active workouts now group all sets for each exercise into one frosted card with compact set rows inside.",
+            "Added 26 distinct biomechanical exercise form diagrams with a Form Diagram / Video Clip toggle in previews.",
+            "Added 4 new starter routine mixes: Push Hypertrophy Mix, Pull & Posterior Chain, Upper Body Strength, and Athletic Conditioning.",
+            "Pressing the system Back button now returns you to the Home tab instead of exiting the app."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
+        versionTag = "v3.9",
+        buildLabel = "Build 21",
+        dateLabel = "Previous",
+        title = "Liquid Glass Redesign & Live Sensor Tracking",
+        highlights = listOf(
+            "Complete frosted Liquid Glass visual overhaul designed for adult strength athletes — removed neon cartoon effects, confetti, and lightning arcs.",
+            "Steps are captured automatically via phone motion sensors (ACTIVITY_RECOGNITION); heart rate reads only from built-in optical HR hardware (BODY_SENSORS).",
+            "Only height and water intake are entered manually — weight trends appear cleanly once multiple entries exist.",
+            "App icon glow now stays calm at rest and illuminates only when touched or tapped.",
+            "Software updates moved cleanly inside Settings to keep the main workspace uncluttered."
+        )
+    ),
+    ReleaseNoteEntry(
         versionTag = "v3.8",
         buildLabel = "Build 20",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "In-App Updates, Challenge Sharing & What's New",
         highlights = listOf(
             "App updates now download directly inside the app with live progress — no more jumping to GitHub pages.",
             "Group challenges now create a shareable invite link you can copy or send through any installed app.",
             "Streamlined dashboard by removing smartwatch sync options and watch-only health fields.",
             "Replaced technical diagnostics with this clean What's New and Previous Updates timeline."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v3.7",
@@ -238,8 +268,11 @@ fun AppDiagnosticsSheet(
 
 @Composable
 private fun ReleaseHistoryCard(entry: ReleaseNoteEntry) {
-    val accent = if (entry.isCurrent) NeonVolt else SteelCyan
-    IronCard(borderColor = if (entry.isCurrent) NeonVolt.copy(alpha = 0.55f) else IronOutline) {
+    val accent = if (entry.isCurrent) GlassEmerald else SteelCyan
+    IronCard(
+        borderColor = if (entry.isCurrent) GlassEmerald.copy(alpha = 0.45f) else FrostedBorder,
+        containerColor = Color(0x3625303A)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -260,7 +293,7 @@ private fun ReleaseHistoryCard(entry: ReleaseNoteEntry) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = "Latest update",
-                            tint = NeonVolt,
+                            tint = GlassEmerald,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -268,23 +301,14 @@ private fun ReleaseHistoryCard(entry: ReleaseNoteEntry) {
                         text = "${entry.versionTag} • ${entry.buildLabel}",
                         style = MaterialTheme.typography.labelLarge,
                         color = accent,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accent.copy(alpha = 0.16f))
-                        .border(1.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = entry.dateLabel.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent,
                         fontWeight = FontWeight.Bold
                     )
                 }
+                GlassPillTag(
+                    text = entry.dateLabel,
+                    containerColor = if (entry.isCurrent) GlassEmerald else GlassPearl,
+                    contentColor = if (entry.isCurrent) Color.White else OnGlassPearl
+                )
             }
 
             Text(

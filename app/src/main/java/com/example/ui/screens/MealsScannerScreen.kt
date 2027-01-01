@@ -63,14 +63,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.IronCoreRepository
 import com.example.data.MealLog
+import com.example.ui.components.GlassPillTag
 import com.example.ui.components.IronCard
 import com.example.ui.components.MacroRings
 import com.example.ui.theme.CoralPulse
-import com.example.ui.theme.EmberAmber
-import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.GlassEmerald
+import com.example.ui.theme.GlassPearl
+import com.example.ui.theme.OnGlassPearl
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
-import com.example.ui.theme.SteelCyan
 import com.example.ui.viewmodel.MealScanUiState
 
 @Composable
@@ -138,23 +141,23 @@ fun MealsScannerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("AI MACRO SCANNER", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-                    Text("Snap or pick a meal photo to log macros automatically", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Nutrition & Macros", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                    Text("Photograph a meal or enter macros manually", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(
                     onClick = { showManualDialog = true },
                     modifier = Modifier.testTag("add_manual_meal_btn")
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Manual meal entry", tint = NeonVolt)
+                    Icon(Icons.Rounded.Add, contentDescription = "Manual meal entry", tint = Color.White)
                 }
             }
         }
 
         // ---- Daily Macro Summary ----
         item {
-            IronCard(borderColor = NeonVolt.copy(alpha = 0.3f)) {
+            IronCard(containerColor = Color(0x3625303A)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("TODAY'S NUTRITION", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                    Text("Today's Intake", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("$totalCals kcal", style = MaterialTheme.typography.displayMedium, color = Color.White)
                     Spacer(Modifier.height(12.dp))
                     MacroRings(proteinG = totalP, carbsG = totalC, fatG = totalF)
@@ -164,7 +167,7 @@ fun MealsScannerScreen(
 
         // ---- Scanner Action Card ----
         item {
-            IronCard(borderColor = SteelCyan.copy(alpha = 0.35f)) {
+            IronCard(containerColor = Color(0x3625303A)) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -183,30 +186,31 @@ fun MealsScannerScreen(
                     ) {
                         Button(
                             onClick = { cameraPreviewLauncher.launch(null) },
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .height(48.dp)
                                 .testTag("camera_scan_meal_btn")
                         ) {
                             Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("SNAP PHOTO", style = MaterialTheme.typography.labelLarge)
+                            Text("Snap Photo", style = MaterialTheme.typography.labelLarge)
                         }
                         OutlinedButton(
                             onClick = {
                                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(50),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, FrostedBorder),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .height(48.dp)
                                 .testTag("pick_meal_photo_btn")
                         ) {
-                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("GALLERY", style = MaterialTheme.typography.labelLarge)
+                            Text("Gallery", style = MaterialTheme.typography.labelLarge, color = Color.White)
                         }
                     }
 
@@ -290,10 +294,11 @@ fun MealsScannerScreen(
                                             )
                                             previewBitmap = null
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                        colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                                        shape = RoundedCornerShape(50),
                                         modifier = Modifier.height(48.dp)
                                     ) {
-                                        Text("SAVE TO LOG", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        Text("Save to Log", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                                     }
                                     TextButton(onClick = {
                                         onClearScan()
@@ -309,18 +314,18 @@ fun MealsScannerScreen(
 
         // ---- Logged Meals ----
         item {
-            Text("LOGGED MEALS (${meals.size})", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+            Text("Logged Meals (${meals.size})", style = MaterialTheme.typography.headlineLarge, color = Color.White)
         }
         if (meals.isEmpty()) {
             item {
-                IronCard {
+                IronCard(containerColor = Color(0x3225303A)) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(Icons.Rounded.Restaurant, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(36.dp))
+                        Icon(Icons.Rounded.Restaurant, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(36.dp))
                         Spacer(Modifier.height(8.dp))
                         Text("No meals logged yet", style = MaterialTheme.typography.titleMedium, color = Color.White)
                         Text("Snap a meal photo above or tap + for manual entry.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -329,7 +334,7 @@ fun MealsScannerScreen(
             }
         } else {
             items(meals, key = { it.id }) { meal ->
-                IronCard {
+                IronCard(containerColor = Color(0x3625303A)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -337,18 +342,19 @@ fun MealsScannerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(meal.dateKey, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (meal.aiAnalyzed) {
-                                    Text("AI", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                                    GlassPillTag("AI", GlassEmerald, Color.White)
                                 }
+                                GlassPillTag("${meal.calories} kcal", GlassPearl, OnGlassPearl)
+                                GlassPillTag("P ${meal.proteinG.toInt()}g", GlassBlue, Color.White)
                             }
                             Text(meal.mealName, style = MaterialTheme.typography.titleLarge, color = Color.White)
                             Text(
-                                "${meal.calories} kcal • P ${meal.proteinG.toInt()}g • C ${meal.carbsG.toInt()}g • F ${meal.fatG.toInt()}g",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = EmberAmber
+                                "${meal.dateKey} • C ${meal.carbsG.toInt()}g • F ${meal.fatG.toInt()}g",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(onClick = { onDeleteMeal(meal.id) }) {

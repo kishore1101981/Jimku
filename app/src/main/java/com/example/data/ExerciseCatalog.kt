@@ -1568,6 +1568,46 @@ object ExerciseCatalog {
             restSeconds = 60,
             estimatedMinutes = 35,
             subtitle = "Conditioning circuit combining treadmill, row, bike & stairs."
+        ),
+        StarterRoutine(
+            id = "starter_push_hypertrophy",
+            name = "Push Hypertrophy Mix",
+            focusArea = FocusArea.CHEST,
+            level = DifficultyLevel.INTERMEDIATE,
+            exerciseIds = listOf("decline_bench_press", "dumbbell_flyes", "machine_shoulder_press", "lateral_raise_cable", "cable_tricep_pushdown", "close_grip_bench"),
+            restSeconds = 75,
+            estimatedMinutes = 48,
+            subtitle = "Balanced chest, lateral delts, and triceps with distinct pressing angles."
+        ),
+        StarterRoutine(
+            id = "starter_pull_posterior",
+            name = "Pull & Posterior Chain",
+            focusArea = FocusArea.BACK,
+            level = DifficultyLevel.ADVANCED,
+            exerciseIds = listOf("pull_up", "barbell_bent_row", "dumbbell_single_row", "romanian_deadlift", "leg_curl", "cable_bicep_curl"),
+            restSeconds = 90,
+            estimatedMinutes = 52,
+            subtitle = "Back thickness, hamstrings, and strict biceps in one cohesive session."
+        ),
+        StarterRoutine(
+            id = "starter_upper_power",
+            name = "Upper Body Strength",
+            focusArea = FocusArea.FULL_BODY,
+            level = DifficultyLevel.ADVANCED,
+            exerciseIds = listOf("smith_machine_press", "chin_up", "overhead_barbell_press", "tricep_kickback", "dumbbell_bicep_curl", "ab_wheel_plank_roll"),
+            restSeconds = 90,
+            estimatedMinutes = 50,
+            subtitle = "Compound upper pressing, vertical pulling, arms, and core stability."
+        ),
+        StarterRoutine(
+            id = "starter_athletic_conditioning",
+            name = "Athletic Conditioning",
+            focusArea = FocusArea.CARDIO,
+            level = DifficultyLevel.INTERMEDIATE,
+            exerciseIds = listOf("clean_thruster", "kettlebell_swing", "walking_lunge", "jump_rope", "jumping_jacks", "sprint_intervals"),
+            restSeconds = 45,
+            estimatedMinutes = 32,
+            subtitle = "Explosive power, agility, unilateral legs, and interval conditioning."
         )
     )
 

@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.example.data.StickFigureAnim
-import com.example.ui.theme.NeonVolt
+import com.example.ui.theme.GlassBlue
 
 /**
- * Replaces the legacy stick-figure animator with full-resolution looping
- * realistic workout videos matched to each exercise category.
+ * Renders a unique, coaching-grade articulated biomechanics diagram matched
+ * to each exercise movement pattern (26 distinct animations).
  */
 @Composable
 fun StickFigureGuide(
@@ -17,11 +17,12 @@ fun StickFigureGuide(
     playing: Boolean = true,
     speedMultiplier: Float = 1f,
     showPhaseBadge: Boolean = true,
-    accentColor: Color = NeonVolt
+    accentColor: Color = GlassBlue
 ) {
-    RealisticExerciseVideoGuide(
+    BiomechanicsMotionGuide(
         anim = anim,
         modifier = modifier,
+        animated = true,
         playing = playing,
         speedMultiplier = speedMultiplier,
         showPhaseBadge = showPhaseBadge,

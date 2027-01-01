@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -584,9 +585,8 @@ private fun IronCoreAppContent(
         val isRealUpdateReady = appUpdateState is AppUpdateUiState.ReadyToInstall &&
             !(appUpdateState as AppUpdateUiState.ReadyToInstall).isPreviewAnimation
         val isRealUpdateAvailable = appUpdateState is AppUpdateUiState.UpdateAvailable
-        val gitHubUpdate = appUpdateState as? AppUpdateUiState.GitHubUpdateAvailable
-        val showBanner = !showSplash && !showAppUpdateSheet &&
-            (isRealUpdateAvailable || isRealUpdateReady || gitHubUpdate != null || openBannerTitle != null)
+        // Software update controls live inside Settings (AppMenuSheet) instead of floating on main screens
+        val showBanner = false
 
         AnimatedVisibility(
             visible = showBanner,
@@ -596,13 +596,11 @@ private fun IronCoreAppContent(
         ) {
             val bannerTitle = when {
                 isRealUpdateReady -> "New Version Update Ready • Tap to Install"
-                gitHubUpdate != null -> "New Version Update Available: ${gitHubUpdate.tagName}"
                 isRealUpdateAvailable -> "New Version Update Available"
                 else -> openBannerTitle.orEmpty()
             }
             val bannerBody = when {
                 isRealUpdateReady -> "Restart & install your new version in one tap."
-                gitHubUpdate != null -> "You have v${BuildConfig.VERSION_NAME} → Tap to update to ${gitHubUpdate.releaseName}."
                 isRealUpdateAvailable -> "Tap to download and install the latest build."
                 else -> openBannerBody.orEmpty()
             }
@@ -646,7 +644,7 @@ private fun IronCoreAppContent(
                         )
                     }
                 }
-                if (isRealUpdateReady || isRealUpdateAvailable || gitHubUpdate != null) {
+                if (isRealUpdateReady || isRealUpdateAvailable) {
                     Button(
                         onClick = {
                             openBannerTitle = null
@@ -886,7 +884,9 @@ private fun IronCoreAuthenticatedShell(
         mealScanState = mealScanState,
         activeWorkout = activeWorkout,
         onQuickWater = { vm.addWaterQuick(it) },
-        onSaveHealth = { w, s, wa, hr, sl, burn -> vm.saveTodayHealth(w, s, wa, hr, sl, burn) },
+        onSaveHealth = { w, s, wa, hr, sl, burn -> vm.saveTodayHealth(w, s, wa, hr, sl, burn, silent = false) },
+        onAutoSyncHealth = { w, s, wa, hr, sl, burn -> vm.saveTodayHealth(w, s, wa, hr, sl, burn, silent = true) },
+        onUpdateHeight = { h -> vm.updateProfile(heightCm = h) },
         onLogPr = { exId, exName, a, v, u, r, n -> vm.addPr(exId, exName, a, v, u, r, n) },
         onDeletePr = { vm.deletePr(it) },
         onStartWorkout = { name, area, ids, rest -> vm.startWorkout(name, area, ids, rest) },
@@ -972,7 +972,9 @@ private fun IronCoreGuestShell(
         mealScanState = mealScanState,
         activeWorkout = activeWorkout,
         onQuickWater = { vm.addWaterQuick(it) },
-        onSaveHealth = { w, s, wa, hr, sl, burn -> vm.saveTodayHealth(w, s, wa, hr, sl, burn) },
+        onSaveHealth = { w, s, wa, hr, sl, burn -> vm.saveTodayHealth(w, s, wa, hr, sl, burn, silent = false) },
+        onAutoSyncHealth = { w, s, wa, hr, sl, burn -> vm.saveTodayHealth(w, s, wa, hr, sl, burn, silent = true) },
+        onUpdateHeight = { h -> vm.updateHeightCm(h) },
         onLogPr = { exId, exName, a, v, u, r, n -> vm.addPr(exId, exName, a, v, u, r, n) },
         onDeletePr = { vm.deletePr(it) },
         onStartWorkout = { name, area, ids, rest -> vm.startWorkout(name, area, ids, rest) },
@@ -1030,6 +1032,8 @@ private fun IronCoreDashboardScaffold(
     activeWorkout: ActiveWorkoutState?,
     onQuickWater: (Long) -> Unit,
     onSaveHealth: (Double, Long, Long, Long, Double, Long) -> Unit,
+    onAutoSyncHealth: (Double, Long, Long, Long, Double, Long) -> Unit = onSaveHealth,
+    onUpdateHeight: (Double) -> Unit = {},
     onLogPr: (String, String, FocusArea, Double, String, Int, String) -> Unit,
     onDeletePr: (String) -> Unit,
     onStartWorkout: (String, FocusArea, List<String>, Int) -> Unit,
@@ -1083,6 +1087,17 @@ private fun IronCoreDashboardScaffold(
     var socialInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var showAppMenu by rememberSaveable { mutableStateOf(false) }
 
+    // Pressing Back never exits the app: close Settings if open, otherwise navigate to Home
+    BackHandler(enabled = true) {
+        when {
+            showAppMenu -> showAppMenu = false
+            selectedTab != 0 -> selectedTab = 0
+            else -> {
+                // Stay on Home page instead of exiting the app
+            }
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
@@ -1094,7 +1109,7 @@ private fun IronCoreDashboardScaffold(
             bottomBar = {
                 if (!useRail) {
                     NavigationBar(
-                        containerColor = IronSurface.copy(alpha = 0.94f),
+                        containerColor = androidx.compose.ui.graphics.Color(0xC8182028),
                         windowInsets = WindowInsets.navigationBars
                     ) {
                         ironCoreTabs.forEachIndexed { idx, tab ->
@@ -1110,9 +1125,9 @@ private fun IronCoreDashboardScaffold(
                                 },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = OnNeonVolt,
-                                    selectedTextColor = NeonVolt,
-                                    indicatorColor = NeonVolt,
+                                    selectedIconColor = androidx.compose.ui.graphics.Color.White,
+                                    selectedTextColor = androidx.compose.ui.graphics.Color.White,
+                                    indicatorColor = com.example.ui.theme.GlassBlue,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1128,7 +1143,7 @@ private fun IronCoreDashboardScaffold(
                     .padding(innerPadding)
             ) {
                 if (useRail) {
-                    NavigationRail(containerColor = IronSurface.copy(alpha = 0.94f)) {
+                    NavigationRail(containerColor = androidx.compose.ui.graphics.Color(0xC8182028)) {
                         ironCoreTabs.forEachIndexed { idx, tab ->
                             val selected = selectedTab == idx
                             NavigationRailItem(
@@ -1142,9 +1157,9 @@ private fun IronCoreDashboardScaffold(
                                 },
                                 label = { Text(tab.label) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = OnNeonVolt,
-                                    selectedTextColor = NeonVolt,
-                                    indicatorColor = NeonVolt
+                                    selectedIconColor = androidx.compose.ui.graphics.Color.White,
+                                    selectedTextColor = androidx.compose.ui.graphics.Color.White,
+                                    indicatorColor = com.example.ui.theme.GlassBlue
                                 )
                             )
                         }
@@ -1154,9 +1169,9 @@ private fun IronCoreDashboardScaffold(
                 val topBarTitle = when (selectedTab) {
                     0 -> "Jimku Polam"
                     1 -> "Exercise Atlas"
-                    2 -> "Train & Routines"
-                    3 -> "AI Macros"
-                    else -> "Social & Vault"
+                    2 -> "Training & Records"
+                    3 -> "Nutrition & Macros"
+                    else -> "Community & Vault"
                 }
                 val topBarTitleTripleTap = remember { TripleTapDetector() }
                 val topBarLogoTripleTap = remember { TripleTapDetector() }
@@ -1168,8 +1183,8 @@ private fun IronCoreDashboardScaffold(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(IronSurface.copy(alpha = 0.82f))
-                            .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                            .background(androidx.compose.ui.graphics.Color(0x66182028))
+                            .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1209,36 +1224,26 @@ private fun IronCoreDashboardScaffold(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
-                                onClick = onOpenAppUpdates,
-                                modifier = Modifier.testTag("topbar_upgrade_btn")
+                                onClick = { showAppMenu = true },
+                                modifier = Modifier.testTag("topbar_settings_btn")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Rounded.SystemUpdate,
-                                        contentDescription = if (hasUpdateReady) "New version update available" else "App updater",
-                                        tint = if (hasUpdateReady) NeonVolt else SteelCyan
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = if (hasUpdateReady) "Open Settings — update available" else "Open Settings",
+                                        tint = androidx.compose.ui.graphics.Color.White
                                     )
                                     if (hasUpdateReady) {
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .size(9.dp)
+                                                .size(8.dp)
                                                 .clip(CircleShape)
-                                                .background(NeonVolt)
+                                                .background(com.example.ui.theme.GlassBlue)
                                                 .border(1.dp, IronObsidian, CircleShape)
                                         )
                                     }
                                 }
-                            }
-                            IconButton(
-                                onClick = { showAppMenu = true },
-                                modifier = Modifier.testTag("topbar_settings_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = "Open Settings",
-                                    tint = androidx.compose.ui.graphics.Color.White
-                                )
                             }
                         }
                     }
@@ -1252,6 +1257,8 @@ private fun IronCoreDashboardScaffold(
                         prs = prs,
                         onQuickWater = onQuickWater,
                         onSaveHealth = onSaveHealth,
+                        onAutoSyncHealth = onAutoSyncHealth,
+                        onUpdateHeight = onUpdateHeight,
                         watchMetricsSynced = false,
                         onOpenScanner = { selectedTab = 3 },
                         onStartQuickRoutine = { area ->

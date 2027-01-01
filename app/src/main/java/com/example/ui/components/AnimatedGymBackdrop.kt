@@ -108,16 +108,16 @@ fun AnimatedGymBackdrop(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Clean dark readability vignette gradient over the live looping video
+            // Soft smoked-slate frosted veil so glass cards float cleanly over motion
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0.0f to IronObsidian.copy(alpha = (overlayStrength * 0.72f).coerceIn(0f, 0.94f)),
-                            0.40f to IronObsidian.copy(alpha = (overlayStrength * 0.62f).coerceIn(0f, 0.92f)),
-                            0.78f to IronObsidian.copy(alpha = (overlayStrength * 0.85f).coerceIn(0f, 0.96f)),
-                            1.0f to IronObsidian.copy(alpha = 0.95f)
+                            0.0f to Color(0xFF1F2730).copy(alpha = (overlayStrength * 0.92f).coerceIn(0.60f, 0.92f)),
+                            0.42f to Color(0xFF28313A).copy(alpha = (overlayStrength * 0.85f).coerceIn(0.56f, 0.88f)),
+                            0.82f to Color(0xFF151C22).copy(alpha = (overlayStrength * 0.95f).coerceIn(0.72f, 0.94f)),
+                            1.0f to IronObsidian.copy(alpha = 0.96f)
                         )
                     )
             )
@@ -128,18 +128,17 @@ fun AnimatedGymBackdrop(
 }
 
 /**
- * Static frosted-glass dark smoky charcoal-sage backdrop matching the frosted open-arc
- * glass aesthetic when the background video loop is stopped in Settings.
+ * Atmospheric smoked-slate frosted bokeh backdrop inspired by the Liquid Glass card look.
  */
 @Composable
 private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.background(
             Brush.verticalGradient(
-                0.0f to Color(0xFF101514),
-                0.30f to Color(0xFF1C2522),
-                0.65f to Color(0xFF151C1A),
-                1.0f to Color(0xFF0C100F)
+                0.0f to Color(0xFF2A323A),
+                0.35f to Color(0xFF39434C),
+                0.68f to Color(0xFF222A32),
+                1.0f to Color(0xFF12171D)
             )
         )
     ) {
@@ -147,75 +146,75 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
             val w = size.width
             val h = size.height
 
-            // Soft muted sage-white frosted glow near upper-right
+            // Soft cool mist bloom near top-right
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF9EA89D).copy(alpha = 0.22f),
-                        Color(0xFF5D6A64).copy(alpha = 0.08f),
+                        Color(0xFFB4C6D8).copy(alpha = 0.24f),
+                        Color(0xFF6B7F92).copy(alpha = 0.08f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.82f, h * 0.16f),
+                    center = Offset(w * 0.82f, h * 0.14f),
+                    radius = w * 0.88f
+                ),
+                radius = w * 0.88f,
+                center = Offset(w * 0.82f, h * 0.14f)
+            )
+
+            // Subtle warm amber-copper ambient refraction (matches blurred movie poster warmth)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFB57249).copy(alpha = 0.22f),
+                        Color(0xFF7D533C).copy(alpha = 0.06f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.16f, h * 0.26f),
+                    radius = w * 0.72f
+                ),
+                radius = w * 0.72f,
+                center = Offset(w * 0.16f, h * 0.26f)
+            )
+
+            // Soft cobalt-slate center refraction
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF4A82F5).copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.65f, h * 0.56f),
                     radius = w * 0.85f
                 ),
                 radius = w * 0.85f,
-                center = Offset(w * 0.82f, h * 0.16f)
+                center = Offset(w * 0.65f, h * 0.56f)
             )
 
-            // Warm subtle smoky amber refraction on upper-left (echoes glass bokeh)
+            // Muted sage-emerald lower depth bloom
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF9B5A40).copy(alpha = 0.14f),
+                        Color(0xFF3A6C64).copy(alpha = 0.18f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.12f, h * 0.22f),
-                    radius = w * 0.65f
+                    center = Offset(w * 0.20f, h * 0.84f),
+                    radius = w * 0.80f
                 ),
-                radius = w * 0.65f,
-                center = Offset(w * 0.12f, h * 0.22f)
-            )
-
-            // Soft center frosted mist bloom
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        FrostedWhite.copy(alpha = 0.11f),
-                        FrostedWhite.copy(alpha = 0.03f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.48f, h * 0.46f),
-                    radius = w * 0.92f
-                ),
-                radius = w * 0.92f,
-                center = Offset(w * 0.48f, h * 0.46f)
-            )
-
-            // Cool deep smoky vignette accent near lower-left
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF3E4B47).copy(alpha = 0.18f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.18f, h * 0.82f),
-                    radius = w * 0.78f
-                ),
-                radius = w * 0.78f,
-                center = Offset(w * 0.18f, h * 0.82f)
+                radius = w * 0.80f,
+                center = Offset(w * 0.20f, h * 0.84f)
             )
         }
 
-        // Translucent frosted glass sheen layer for crisp foreground readability
+        // Translucent frosted sheen veil for clean typography contrast
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to FrostedWhite.copy(alpha = 0.05f),
-                        0.28f to FrostedSurface.copy(alpha = 0.28f),
-                        0.68f to IronObsidian.copy(alpha = 0.56f),
-                        1.0f to IronObsidian.copy(alpha = 0.82f)
+                        0.0f to Color.White.copy(alpha = 0.08f),
+                        0.32f to Color(0xFF28323C).copy(alpha = 0.30f),
+                        0.72f to Color(0xFF151C23).copy(alpha = 0.62f),
+                        1.0f to IronObsidian.copy(alpha = 0.84f)
                     )
                 )
         )
@@ -319,25 +318,7 @@ fun IronCoreGlowSplash(
         }
     }
 
-    val infinite = rememberInfiniteTransition(label = "opening_glow")
-    val glowPulse by infinite.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 680, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
-    val iconScale by infinite.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 680, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "icon_scale"
-    )
+    // No continuous pulsing glow on the splash emblem — glow responds only to touch
 
     val iconPreview = if (isPreview) {
         painterResource(R.drawable.ic_anime_arnold_icon)
@@ -399,7 +380,7 @@ fun IronCoreGlowSplash(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top HUD: Glowing Icon + Title + Phonk Sound toggle
+            // Top HUD: Frosted glass emblem + subtle Audio toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -409,37 +390,34 @@ fun IronCoreGlowSplash(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(FrostedSurface)
+                        .background(Color(0x451D2630))
                         .border(1.dp, FrostedBorder, RoundedCornerShape(50))
                         .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
                 ) {
                     ThorThunderAppSymbol(
-                        iconSize = 44.dp,
-                        auraSize = 58.dp,
+                        iconSize = 38.dp,
+                        auraSize = 48.dp,
                         compactMode = true
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "JIMKU POLAM",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.sp
-                            ),
+                            text = "Jimku Polam",
+                            style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Rounded.MusicNote,
                                 contentDescription = null,
-                                tint = NeonVolt,
+                                tint = FrostedWhite.copy(alpha = 0.72f),
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(Modifier.width(3.dp))
                             Text(
-                                text = if (muted) "PHONK MUTED" else "PHONK INTRO • 16S",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = NeonVolt
+                                text = if (muted) "Audio muted" else "Intro reel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FrostedWhite.copy(alpha = 0.72f)
                             )
                         }
                     }
@@ -450,8 +428,8 @@ fun IronCoreGlowSplash(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
-                        .background(IronObsidian.copy(alpha = 0.78f))
-                        .border(1.dp, if (muted) Color.White.copy(alpha = 0.35f) else NeonVolt, RoundedCornerShape(50))
+                        .background(Color(0x451D2630))
+                        .border(1.dp, FrostedBorder, RoundedCornerShape(50))
                         .clickable { muted = !muted }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                         .testTag("splash_sound_toggle_btn"),
@@ -459,20 +437,20 @@ fun IronCoreGlowSplash(
                 ) {
                     Icon(
                         imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = if (muted) "Unmute phonk intro music" else "Mute phonk intro music",
-                        tint = if (muted) Color.White else NeonVolt,
+                        contentDescription = if (muted) "Unmute intro music" else "Mute intro music",
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = if (muted) "OFF" else "ON",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (muted) Color.White else NeonVolt
+                        text = if (muted) "Off" else "On",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White
                     )
                 }
             }
 
-            // Hero Centerpiece: Large Enlarged App Symbol with Thor Thunder Effects
+            // Hero Centerpiece: Clean frosted glass emblem
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -480,14 +458,14 @@ fun IronCoreGlowSplash(
                 contentAlignment = Alignment.Center
             ) {
                 ThorThunderAppSymbol(
-                    iconSize = 132.dp,
-                    auraSize = 216.dp,
+                    iconSize = 118.dp,
+                    auraSize = 164.dp,
                     onClick = onExitToLogin,
                     modifier = Modifier.testTag("splash_hero_thor_symbol")
                 )
             }
 
-            // Bottom HUD: Random-language meaning card + 16s progress bar + Skip button
+            // Bottom HUD: Glass quote card + subtle progress bar + clean buttons
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -496,90 +474,70 @@ fun IronCoreGlowSplash(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(IronSurface.copy(alpha = 0.84f))
-                        .border(1.dp, NeonVolt.copy(alpha = 0.35f + 0.3f * glowPulse), RoundedCornerShape(18.dp))
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0x521B242E))
+                        .border(1.dp, FrostedBorder, RoundedCornerShape(22.dp))
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
                         .testTag("splash_meaning_card"),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "JIMKU POLAM MEANS",
-                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
-                            color = EmberAmber,
-                            fontWeight = FontWeight.Bold
+                        GlassPillTag(
+                            text = greeting.language,
+                            containerColor = com.example.ui.theme.GlassBlue,
+                            contentColor = Color.White
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(SteelCyan.copy(alpha = 0.18f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Language,
-                                contentDescription = null,
-                                tint = SteelCyan,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(Modifier.width(3.dp))
-                            Text(
-                                text = greeting.language,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = SteelCyan,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Text(
+                            text = "Jimku Polam",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = FrostedWhite.copy(alpha = 0.78f)
+                        )
                     }
                     Text(
                         text = greeting.nativeText,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = NeonVolt.copy(alpha = 0.86f + 0.14f * glowPulse),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
                         textAlign = TextAlign.Center
                     )
                     if (greeting.transliteration != null) {
                         Text(
                             text = "${greeting.transliteration} • ${greeting.englishMeaning}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.88f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FrostedWhite.copy(alpha = 0.80f),
                             textAlign = TextAlign.Center
                         )
                     } else if (greeting.language != "English") {
                         Text(
                             text = greeting.englishMeaning,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.88f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FrostedWhite.copy(alpha = 0.80f),
                             textAlign = TextAlign.Center
                         )
                     }
                 }
 
-                // Full-width frosted progress track
+                // Subtle frosted progress track
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
+                        .height(3.dp)
                         .clip(RoundedCornerShape(2.dp))
                         .background(FrostedWhite.copy(alpha = 0.22f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(fraction = introProgress.coerceIn(0.03f, 1f))
-                            .height(4.dp)
+                            .height(3.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(
-                                Brush.horizontalGradient(listOf(FrostedWhite.copy(alpha = 0.65f), FrostedWhite))
-                            )
+                            .background(Color.White)
                     )
                 }
 
-                // Bottom row: Exit to Login hint + Enter button
+                // Bottom row: Skip to Sign In + Enter
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -589,23 +547,23 @@ fun IronCoreGlowSplash(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
-                            .background(FrostedSurface)
+                            .background(Color(0x451D2630))
                             .border(1.dp, FrostedBorder, RoundedCornerShape(50))
                             .clickable(onClick = onExitToLogin)
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
                             .testTag("splash_exit_to_login_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Exit opening page to login screen",
+                            contentDescription = "Skip to sign in screen",
                             tint = FrostedWhite,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "EXIT TO LOGIN",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+                            text = "Sign In",
+                            style = MaterialTheme.typography.labelLarge,
                             color = FrostedWhite
                         )
                     }
@@ -614,33 +572,26 @@ fun IronCoreGlowSplash(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
-                            .background(FrostedWhite)
+                            .background(com.example.ui.theme.GlassBlue)
                             .clickable(onClick = onFinished)
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
                             .testTag("splash_skip_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "ENTER",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp),
-                            color = IronObsidian
+                            text = "Enter",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "Skip opening video and enter app",
-                            tint = IronObsidian,
+                            contentDescription = "Skip intro and enter app",
+                            tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 }
-
-                Text(
-                    text = "Tap anywhere on the screen to go to Login",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp),
-                    color = FrostedWhite.copy(alpha = 0.72f),
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }

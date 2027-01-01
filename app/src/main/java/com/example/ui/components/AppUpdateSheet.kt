@@ -820,24 +820,15 @@ private fun RealisticGymUpdateStage(
     progressPercent: Int,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "realistic_update_glow")
-    val glowPulse by infinite.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
+    val glowPulse = 0.55f
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(IronObsidian)
             .border(
-                width = 2.dp,
-                color = stage.accent.copy(alpha = 0.45f + 0.45f * glowPulse),
+                width = 1.dp,
+                color = stage.accent.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(18.dp)
             )
     ) {

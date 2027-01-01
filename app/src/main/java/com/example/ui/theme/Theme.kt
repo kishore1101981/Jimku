@@ -8,22 +8,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
 private val IronCoreDarkColorScheme = darkColorScheme(
-    primary = NeonVolt,
+    primary = GlassBlue,
     onPrimary = OnNeonVolt,
-    primaryContainer = NeonVoltContainer,
-    onPrimaryContainer = NeonVolt,
+    primaryContainer = GlassBlueContainer,
+    onPrimaryContainer = TextPrimary,
     secondary = SteelCyan,
     onSecondary = OnSteelCyan,
     secondaryContainer = SteelCyanContainer,
-    onSecondaryContainer = SteelCyan,
-    tertiary = EmberAmber,
-    onTertiary = IronObsidian,
+    onSecondaryContainer = TextPrimary,
+    tertiary = GlassEmerald,
+    onTertiary = OnGlassEmerald,
     tertiaryContainer = EmberAmberContainer,
-    onTertiaryContainer = EmberAmber,
-    error = CoralPulse,
-    onError = IronObsidian,
+    onTertiaryContainer = GlassAmber,
+    error = GlassRose,
+    onError = OnGlassRose,
     errorContainer = CoralPulseContainer,
-    onErrorContainer = CoralPulse,
+    onErrorContainer = TextPrimary,
     background = IronObsidian,
     onBackground = TextPrimary,
     surface = IronSurface,
@@ -40,10 +40,10 @@ private val IronCoreDarkColorScheme = darkColorScheme(
 )
 
 private val IronCoreShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
 )
 
 @Composable

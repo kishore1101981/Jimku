@@ -1,35 +1,75 @@
 package com.example.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-val IronObsidian = Color(0xFF0A0D0F)
-val IronSurface = Color(0xFF11161A)
-val IronSurfaceContainer = Color(0xFF161C22)
-val IronSurfaceHigh = Color(0xFF1E262E)
-val IronSurfaceHighest = Color(0xFF27313B)
-val IronOutline = Color(0xFF2D3843)
-val IronOutlineVariant = Color(0xFF1F2730)
+// Atmospheric smoked-slate backdrop & frosted glass base
+val IronObsidian = Color(0xFF10151A)
+val IronSurface = Color(0xFF192028)
+val IronSurfaceContainer = Color(0xFF212932)
+val IronSurfaceHigh = Color(0xFF2A343F)
+val IronSurfaceHighest = Color(0xFF35404D)
+val IronOutline = Color(0x3DFFFFFF)
+val IronOutlineVariant = Color(0x1FFFFFFF)
 
-val NeonVolt = Color(0xFF39FF14)
-val NeonVoltDim = Color(0xFF26B80E)
-val NeonVoltContainer = Color(0xFF12330C)
-val OnNeonVolt = Color(0xFF061603)
+// Primary Accent — Refined Cobalt Glass Blue (replaces neon green)
+val GlassBlue = Color(0xFF4A82F5)
+val GlassBlueDim = Color(0xFF3667CE)
+val GlassBlueContainer = Color(0xFF1B3258)
 
-val SteelCyan = Color(0xFF00E5FF)
-val SteelCyanContainer = Color(0xFF082D33)
-val OnSteelCyan = Color(0xFF001F24)
+val NeonVolt = GlassBlue
+val NeonVoltDim = GlassBlueDim
+val NeonVoltContainer = GlassBlueContainer
+val OnNeonVolt = Color(0xFFFFFFFF)
 
-val EmberAmber = Color(0xFFFFB020)
-val EmberAmberContainer = Color(0xFF382400)
-val CoralPulse = Color(0xFFFF5252)
-val CoralPulseContainer = Color(0xFF3A1010)
-val VioletSleep = Color(0xFFB388FF)
+// Secondary Accent — Crisp Steel-Frost Mist (readable on dark glass & buttons)
+val GlassMist = Color(0xFFDCE4EC)
+val SteelCyan = Color(0xFF9AC2EC)
+val SteelCyanContainer = Color(0xFF1E3144)
+val OnSteelCyan = Color(0xFF0E141B)
 
-val TextPrimary = Color(0xFFF3F6F8)
-val TextSecondary = Color(0xFFA0ADB8)
-val TextMuted = Color(0xFF6B7985)
+// Semantic Glass Pill Palette (inspired by frosted glass reference card)
+val GlassPearl = Color(0xFFE8EEF3)
+val OnGlassPearl = Color(0xFF151B22)
+val GlassEmerald = Color(0xFF34B368)
+val OnGlassEmerald = Color(0xFFFFFFFF)
+val GlassRose = Color(0xFFCB2B54)
+val OnGlassRose = Color(0xFFFFFFFF)
+val GlassAmber = Color(0xFFD99A3E)
+val OnGlassAmber = Color(0xFF16120B)
 
-val FrostedWhite = Color(0xFFF4F4EE)
-val FrostedBorder = Color(0x66F4F4EE)
-val FrostedSurface = Color(0xB3222927)
+// Aliases kept compatible across existing screens
+val EmberAmber = GlassAmber
+val EmberAmberContainer = Color(0xFF382A14)
+val CoralPulse = GlassRose
+val CoralPulseContainer = Color(0xFF3B1522)
+val VioletSleep = Color(0xFF9B8FD6)
 
+// Typography inks
+val TextPrimary = Color(0xFFF3F6F9)
+val TextSecondary = Color(0xFFB7C2CD)
+val TextMuted = Color(0xFF83909D)
+
+// True Frosted Liquid-Glass Tokens
+val FrostedWhite = Color(0xFFF2F5F8)
+val FrostedBorder = Color(0x3BFFFFFF)
+val FrostedBorderSubtle = Color(0x22FFFFFF)
+val FrostedSurface = Color(0x2E7D8B98)
+val GlassFill = Color(0x24FFFFFF)
+val GlassFillStrong = Color(0x34FFFFFF)
+val GlassFillElevated = Color(0x422B3540)
+val GlassFillDark = Color(0x8A171E26)
+
+fun glassCardBrush(tint: Color = Color.White): Brush = Brush.verticalGradient(
+    colors = listOf(
+        tint.copy(alpha = 0.16f),
+        tint.copy(alpha = 0.08f)
+    )
+)
+
+fun glassBorderBrush(highlight: Color = Color.White): Brush = Brush.verticalGradient(
+    colors = listOf(
+        highlight.copy(alpha = 0.34f),
+        highlight.copy(alpha = 0.11f)
+    )
+)

@@ -287,7 +287,15 @@ class GuestIronCoreViewModel(
         _events.tryEmit("Saved locally in Guest Mode — sign in with Google to cloud sync!")
     }
 
-    fun saveTodayHealth(weightKg: Double, steps: Long, waterMl: Long, heartRateBpm: Long, sleepHours: Double, caloriesBurned: Long) {
+    fun saveTodayHealth(
+        weightKg: Double,
+        steps: Long,
+        waterMl: Long,
+        heartRateBpm: Long,
+        sleepHours: Double,
+        caloriesBurned: Long,
+        silent: Boolean = false
+    ) {
         val log = HealthDailyLog(
             id = today,
             userId = "guest",
@@ -295,12 +303,12 @@ class GuestIronCoreViewModel(
             weightKg = weightKg.coerceIn(20.0, 400.0),
             steps = steps.coerceIn(0L, 200000L),
             waterMl = waterMl.coerceIn(0L, 20000L),
-            heartRateBpm = heartRateBpm.coerceIn(30L, 250L),
+            heartRateBpm = heartRateBpm.coerceIn(0L, 250L),
             sleepHours = sleepHours.coerceIn(0.0, 24.0),
             caloriesBurned = caloriesBurned.coerceIn(0L, 15000L)
         )
         healthLogs.value = listOf(log) + healthLogs.value.filterNot { it.dateKey == today }
-        _events.tryEmit("Health metrics updated (Guest local)")
+        if (!silent) _events.tryEmit("Hydration and height updated locally")
     }
 
     fun addWaterQuick(addMl: Long) {
@@ -454,6 +462,10 @@ class GuestIronCoreViewModel(
 
     fun toggleReminder(enabled: Boolean) {
         profile.value = profile.value.copy(reminderEnabled = enabled)
+    }
+
+    fun updateHeightCm(heightCm: Double) {
+        profile.value = profile.value.copy(heightCm = heightCm.coerceIn(80.0, 260.0))
     }
 
     override fun onCleared() {

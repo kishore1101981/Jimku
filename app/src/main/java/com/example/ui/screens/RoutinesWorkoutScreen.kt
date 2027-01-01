@@ -80,6 +80,7 @@ import com.example.ui.components.CelebrationData
 import com.example.ui.components.CelebrationMessages
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
+import com.example.ui.components.GlassPillTag
 import com.example.ui.components.IronCard
 import com.example.ui.components.SparklineChart
 import com.example.ui.components.StickFigureGuide
@@ -87,8 +88,13 @@ import com.example.ui.components.StickManCelebrationDialog
 import com.example.ui.components.sampleExerciseForFocus
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
-import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronSurfaceHigh
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.GlassAmber
+import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.GlassEmerald
+import com.example.ui.theme.GlassPearl
+import com.example.ui.theme.GlassRose
+import com.example.ui.theme.OnGlassPearl
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
@@ -141,11 +147,11 @@ fun RoutinesWorkoutScreen(
                             set.targetReps
                         )
                         celebrationData = CelebrationData(
-                            badgeLabel = "EXERCISE COMPLETED",
+                            badgeLabel = "Exercise Complete",
                             title = set.exerciseName,
                             greeting = CelebrationMessages.forExercise(completedExCount),
-                            nextLevelCta = if (completedExCount < totalExCount) "MOVE TO NEXT EXERCISE" else "READY TO FINISH!",
-                            statsText = "${exSets.size} sets done • $completedExCount/$totalExCount exercises"
+                            nextLevelCta = if (completedExCount < totalExCount) "Next Exercise" else "Ready to Finish",
+                            statsText = "${exSets.size} sets logged • $completedExCount/$totalExCount exercises"
                         )
                     }
                 }
@@ -161,10 +167,10 @@ fun RoutinesWorkoutScreen(
                 val totalVol = activeWorkout.sets.filter { it.done }.sumOf { it.weightKg * it.reps }.toInt()
                 onFinishWorkout(notes, postToFeed)
                 celebrationData = CelebrationData(
-                    badgeLabel = "WORKOUT COMPLETED",
+                    badgeLabel = "Session Complete",
                     title = routineName,
                     greeting = CelebrationMessages.forWorkout(doneSets),
-                    nextLevelCta = "MOVE TO NEXT LEVEL",
+                    nextLevelCta = "Done",
                     statsText = "$doneSets sets • %02d:%02d • ${totalVol} kg".format(mins, secs)
                 )
             }
@@ -192,7 +198,7 @@ fun RoutinesWorkoutScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "TRAINING & RECORDS",
+                text = "Training & Records",
                 style = MaterialTheme.typography.headlineLarge,
                 color = Color.White,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -202,7 +208,7 @@ fun RoutinesWorkoutScreen(
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
-                contentColor = NeonVolt
+                contentColor = GlassBlue
             ) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Routines") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("PR Log (${prs.size})") })
@@ -216,41 +222,49 @@ fun RoutinesWorkoutScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Text("PRO & STARTER PLANS", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                            Text("Structured Plans", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
                         }
                         items(ExerciseCatalog.starterRoutines, key = { it.id }) { rt ->
-                            IronCard(borderColor = NeonVolt.copy(alpha = 0.25f)) {
+                            val levelColor = when (rt.level) {
+                                DifficultyLevel.BEGINNER -> GlassEmerald
+                                DifficultyLevel.INTERMEDIATE -> GlassAmber
+                                DifficultyLevel.ADVANCED -> GlassRose
+                            }
+                            IronCard(containerColor = Color(0x3625303A)) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "${rt.focusArea.label.uppercase()} • ${rt.level.label.uppercase()}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = SteelCyan
-                                            )
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(rt.name, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                            Row(
+                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                GlassPillTag(rt.focusArea.label, GlassBlue, Color.White)
+                                                GlassPillTag(rt.level.label, levelColor, Color.White)
+                                                GlassPillTag("${rt.estimatedMinutes} min", GlassPearl, OnGlassPearl)
+                                            }
                                             Text(rt.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Spacer(Modifier.height(4.dp))
                                             Text(
-                                                "${rt.exerciseIds.size} exercises • ~${rt.estimatedMinutes} min • ${rt.restSeconds}s rest • Tap sample for form",
+                                                "${rt.exerciseIds.size} exercises • ${rt.restSeconds}s rest",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+                                        Spacer(Modifier.width(10.dp))
                                         Button(
                                             onClick = { onStartWorkout(rt.name, rt.focusArea, rt.exerciseIds, rt.restSeconds) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                                            shape = RoundedCornerShape(50),
                                             modifier = Modifier
                                                 .height(48.dp)
                                                 .testTag("start_routine_${rt.id}")
                                         ) {
                                             Icon(Icons.Rounded.PlayArrow, contentDescription = "Start ${rt.name}")
-                                            Text("GO")
+                                            Text("Start")
                                         }
                                     }
                                     Spacer(Modifier.height(10.dp))
@@ -276,25 +290,33 @@ fun RoutinesWorkoutScreen(
                         if (customRoutines.isNotEmpty()) {
                             item {
                                 Spacer(Modifier.height(4.dp))
-                                Text("YOUR CUSTOM ROUTINES", style = MaterialTheme.typography.labelSmall, color = EmberAmber)
+                                Text("Custom Routines", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
                             }
                             items(customRoutines, key = { it.id }) { rt ->
-                                IronCard {
+                                val customLevel = DifficultyLevel.fromWire(rt.level)
+                                val customLevelColor = when (customLevel) {
+                                    DifficultyLevel.BEGINNER -> GlassEmerald
+                                    DifficultyLevel.INTERMEDIATE -> GlassAmber
+                                    DifficultyLevel.ADVANCED -> GlassRose
+                                }
+                                IronCard(containerColor = Color(0x3625303A)) {
                                     Column(modifier = Modifier.padding(14.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    "${FocusArea.fromWire(rt.focusArea).label.uppercase()} • ${DifficultyLevel.fromWire(rt.level).label.uppercase()}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = EmberAmber
-                                                )
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                 Text(rt.name, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                                Row(
+                                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    GlassPillTag(FocusArea.fromWire(rt.focusArea).label, GlassBlue, Color.White)
+                                                    GlassPillTag(customLevel.label, customLevelColor, Color.White)
+                                                }
                                                 Text(
-                                                    "${rt.exerciseIds.size} exercises • ${rt.restSeconds}s rest • Tap sample for form",
+                                                    "${rt.exerciseIds.size} exercises • ${rt.restSeconds}s rest",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -307,10 +329,11 @@ fun RoutinesWorkoutScreen(
                                                     onClick = {
                                                         onStartWorkout(rt.name, FocusArea.fromWire(rt.focusArea), rt.exerciseIds, rt.restSeconds.toInt())
                                                     },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                                                    shape = RoundedCornerShape(50),
                                                     modifier = Modifier.height(48.dp)
                                                 ) {
-                                                    Text("START")
+                                                    Text("Start")
                                                 }
                                             }
                                         }
@@ -346,13 +369,13 @@ fun RoutinesWorkoutScreen(
                     ) {
                         if (prs.size >= 2) {
                             item {
-                                IronCard(borderColor = EmberAmber.copy(alpha = 0.3f)) {
+                                IronCard(containerColor = Color(0x3625303A)) {
                                     Column(modifier = Modifier.padding(16.dp)) {
-                                        Text("PR MOMENTUM", style = MaterialTheme.typography.labelSmall, color = EmberAmber)
+                                        Text("PR Progression", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Spacer(Modifier.height(8.dp))
                                         SparklineChart(
                                             values = prs.take(12).reversed().map { it.value.toFloat() },
-                                            color = EmberAmber,
+                                            color = GlassAmber,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(64.dp)
@@ -527,10 +550,10 @@ fun RoutinesWorkoutScreen(
                 onAddPr(exId, exName, area, valNum, unit, reps, note)
                 showAddPr = false
                 celebrationData = CelebrationData(
-                    badgeLabel = "NEW PR LOGGED!",
+                    badgeLabel = "Record Logged",
                     title = exName,
                     greeting = CelebrationMessages.forExercise(reps),
-                    nextLevelCta = "LEVEL UP!",
+                    nextLevelCta = "Done",
                     statsText = "$valNum $unit × $reps reps"
                 )
             }
@@ -584,7 +607,7 @@ private fun ActiveWorkoutView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(IronObsidian)
+            .background(Color.Transparent)
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(10.dp))
@@ -593,24 +616,24 @@ private fun ActiveWorkoutView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("LIVE SESSION • ${state.focusArea.label.uppercase()}", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                GlassPillTag("Active • ${state.focusArea.label}", GlassBlue, Color.White)
                 Text(state.routineName, style = MaterialTheme.typography.headlineLarge, color = Color.White)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "%02d:%02d".format(mins, secs),
                     style = MaterialTheme.typography.displayMedium,
-                    color = if (state.timerRunning) NeonVolt else EmberAmber
+                    color = if (state.timerRunning) Color.White else GlassAmber
                 )
                 Text(
                     text = when {
-                        state.timerRunning -> "RUNNING"
-                        state.elapsedSeconds == 0L -> "READY"
-                        else -> "PAUSED"
+                        state.timerRunning -> "Running"
+                        state.elapsedSeconds == 0L -> "Ready"
+                        else -> "Paused"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (state.timerRunning) NeonVolt else EmberAmber
+                    color = if (state.timerRunning) GlassEmerald else GlassAmber
                 )
             }
             if (state.elapsedSeconds > 0L || state.timerRunning) {
@@ -621,7 +644,7 @@ private fun ActiveWorkoutView(
                     Icon(
                         imageVector = if (state.timerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (state.timerRunning) "Pause timer" else "Resume timer",
-                        tint = NeonVolt
+                        tint = Color.White
                     )
                 }
             }
@@ -633,8 +656,8 @@ private fun ActiveWorkoutView(
         if (!state.timerRunning) {
             Spacer(Modifier.height(10.dp))
             IronCard(
-                borderColor = NeonVolt,
-                containerColor = NeonVolt.copy(alpha = 0.12f)
+                borderColor = FrostedBorder,
+                containerColor = Color(0x4225303A)
             ) {
                 Row(
                     modifier = Modifier
@@ -645,30 +668,30 @@ private fun ActiveWorkoutView(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (state.elapsedSeconds == 0L) "READY TO TRAIN" else "TIMER PAUSED",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NeonVolt
+                            text = if (state.elapsedSeconds == 0L) "Ready to Train" else "Session Paused",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White
                         )
                         Text(
-                            text = if (state.elapsedSeconds == 0L) "Tap Start to begin your session timer" else "Tap Resume to continue counting",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White
+                            text = if (state.elapsedSeconds == 0L) "Tap Start to begin your session timer." else "Tap Resume to continue counting.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(Modifier.width(10.dp))
                     Button(
                         onClick = onToggleTimer,
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier
-                            .height(50.dp)
+                            .height(48.dp)
                             .testTag("start_workout_timer_btn")
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = if (state.elapsedSeconds == 0L) "START" else "RESUME",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                            text = if (state.elapsedSeconds == 0L) "Start" else "Resume",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                         )
                     }
                 }
@@ -677,7 +700,7 @@ private fun ActiveWorkoutView(
 
         if (state.resting) {
             Spacer(Modifier.height(8.dp))
-            IronCard(borderColor = SteelCyan, containerColor = SteelCyan.copy(alpha = 0.12f)) {
+            IronCard(borderColor = FrostedBorder, containerColor = GlassBlue.copy(alpha = 0.22f)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -686,7 +709,7 @@ private fun ActiveWorkoutView(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("REST TIMER", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                        Text("Rest Interval", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
                         Text("${state.restRemainingSeconds}s remaining", style = MaterialTheme.typography.headlineMedium, color = Color.White)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -706,67 +729,133 @@ private fun ActiveWorkoutView(
         )
         Spacer(Modifier.height(8.dp))
 
+        val groupedExercises = remember(state.sets) {
+            state.sets
+                .mapIndexed { originalIndex, set -> originalIndex to set }
+                .groupBy { it.second.exerciseId }
+                .entries
+                .toList()
+        }
+
         LazyColumn(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            itemsIndexed(state.sets) { index, set ->
-                var weightText by remember(index, set.weightKg) { mutableStateOf(set.weightKg.toInt().toString()) }
-                var repsText by remember(index, set.reps) { mutableStateOf(set.reps.toString()) }
-                val exObj = remember(set.exerciseId, state.focusArea) {
-                    ExerciseCatalog.byId(set.exerciseId) ?: sampleExerciseForFocus(state.focusArea)
+            items(groupedExercises, key = { it.key }) { (_, indexedSets) ->
+                val firstSet = indexedSets.first().second
+                val completedInGroup = indexedSets.count { it.second.done }
+                val allGroupDone = completedInGroup == indexedSets.size
+                val exObj = remember(firstSet.exerciseId, state.focusArea) {
+                    ExerciseCatalog.byId(firstSet.exerciseId) ?: sampleExerciseForFocus(state.focusArea)
                 }
 
                 IronCard(
-                    borderColor = if (set.done) NeonVolt else Color(0xFF2D3843),
-                    containerColor = if (set.done) NeonVolt.copy(alpha = 0.08f) else IronSurfaceHigh
+                    borderColor = if (allGroupDone) GlassEmerald.copy(alpha = 0.6f) else FrostedBorder,
+                    containerColor = if (allGroupDone) GlassEmerald.copy(alpha = 0.14f) else Color(0x3625303A)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        ExerciseMiniSample(
-                            exercise = exObj,
-                            size = 50.dp,
-                            onClick = { activeSampleExercise = exObj }
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1.2f)) {
-                            Text(set.exerciseName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
-                            Text("Set ${set.setNumber} • Target ${set.targetReps}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        OutlinedTextField(
-                            value = weightText,
-                            onValueChange = {
-                                weightText = it
-                                onUpdateSet(index, it.toDoubleOrNull() ?: set.weightKg, set.reps)
-                            },
-                            label = { Text("kg") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.width(68.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        OutlinedTextField(
-                            value = repsText,
-                            onValueChange = {
-                                repsText = it
-                                onUpdateSet(index, set.weightKg, it.toIntOrNull() ?: set.reps)
-                            },
-                            label = { Text("reps") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.width(68.dp)
-                        )
-                        IconButton(onClick = { onToggleSetDone(index) }) {
-                            Icon(
-                                imageVector = if (set.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                contentDescription = if (set.done) "Mark incomplete" else "Mark done",
-                                tint = if (set.done) NeonVolt else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(28.dp)
+                        // Single grouped exercise header
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            ExerciseMiniSample(
+                                exercise = exObj,
+                                size = 54.dp,
+                                onClick = { activeSampleExercise = exObj }
                             )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = firstSet.exerciseName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    maxLines = 2
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    GlassPillTag(
+                                        text = if (allGroupDone) "Done" else "$completedInGroup/${indexedSets.size} sets",
+                                        containerColor = if (allGroupDone) GlassEmerald else GlassBlue,
+                                        contentColor = Color.White
+                                    )
+                                    GlassPillTag(
+                                        text = "Target ${firstSet.targetReps}",
+                                        containerColor = GlassPearl,
+                                        contentColor = OnGlassPearl
+                                    )
+                                }
+                            }
+                        }
+
+                        // Compact set rows inside the single card
+                        indexedSets.forEach { (originalIndex, set) ->
+                            var weightText by remember(originalIndex, set.weightKg) {
+                                mutableStateOf(set.weightKg.toInt().toString())
+                            }
+                            var repsText by remember(originalIndex, set.reps) {
+                                mutableStateOf(set.reps.toString())
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (set.done) GlassEmerald.copy(alpha = 0.12f)
+                                        else Color.White.copy(alpha = 0.06f)
+                                    )
+                                    .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Set ${set.setNumber}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (set.done) GlassEmerald else Color.White,
+                                    modifier = Modifier.width(46.dp)
+                                )
+                                OutlinedTextField(
+                                    value = weightText,
+                                    onValueChange = {
+                                        weightText = it
+                                        onUpdateSet(originalIndex, it.toDoubleOrNull() ?: set.weightKg, set.reps)
+                                    },
+                                    label = { Text("kg") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = repsText,
+                                    onValueChange = {
+                                        repsText = it
+                                        onUpdateSet(originalIndex, set.weightKg, it.toIntOrNull() ?: set.reps)
+                                    },
+                                    label = { Text("reps") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { onToggleSetDone(originalIndex) },
+                                    modifier = Modifier.testTag("toggle_set_${originalIndex}_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = if (set.done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                        contentDescription = if (set.done) "Mark set incomplete" else "Mark set done",
+                                        tint = if (set.done) GlassEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -776,14 +865,14 @@ private fun ActiveWorkoutView(
         Spacer(Modifier.height(10.dp))
         Button(
             onClick = { showFinishDialog = true },
-            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+            shape = RoundedCornerShape(50),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(52.dp)
                 .testTag("finish_workout_btn")
         ) {
-            Text("COMPLETE WORKOUT", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            Text("Complete Session", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
         }
         Spacer(Modifier.height(12.dp))
     }

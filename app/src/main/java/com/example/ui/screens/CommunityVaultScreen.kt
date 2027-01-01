@@ -112,11 +112,18 @@ import com.example.ui.components.ConnectedDeviceDetailsCard
 import com.example.ui.components.ConnectedUserInfoCard
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
+import com.example.ui.components.GlassPillTag
 import com.example.ui.components.IronCard
 import com.example.ui.components.sampleExerciseForFocus
 import com.example.ui.components.signOutUser
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.GlassAmber
+import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.GlassEmerald
+import com.example.ui.theme.GlassPearl
+import com.example.ui.theme.OnGlassPearl
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnNeonVolt
@@ -195,7 +202,7 @@ fun CommunityVaultScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "COMMUNITY & VAULT",
+                text = "Community & Vault",
                 style = MaterialTheme.typography.headlineLarge,
                 color = Color.White,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -205,9 +212,9 @@ fun CommunityVaultScreen(
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
-                contentColor = NeonVolt
+                contentColor = GlassBlue
             ) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Live Feed") })
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Feed") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Challenges") })
                 Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Vault & Pro") })
             }
@@ -229,8 +236,8 @@ fun CommunityVaultScreen(
                                     ) {
                                         Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = EmberAmber, modifier = Modifier.size(38.dp))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("Be the first to drop a workout!", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                                        Text("Complete a session or tap + to share your grind.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("No sessions shared yet", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        Text("Complete a workout or tap + to share your session.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -288,8 +295,8 @@ fun CommunityVaultScreen(
                                             onClick = {
                                                 ReportExporter.shareWorkoutText(
                                                     context,
-                                                    "IronCore Workout",
-                                                    "${post.authorName} crushed ${post.routineName}: ${post.setsCompleted} sets, ${post.totalVolumeKg.toInt()} kg volume! #IronCore"
+                                                    "Jimku Polam Workout",
+                                                    "${post.authorName} completed ${post.routineName}: ${post.setsCompleted} sets, ${post.totalVolumeKg.toInt()} kg volume. #JimkuPolam"
                                                 )
                                             },
                                             modifier = Modifier.height(48.dp)
@@ -481,14 +488,14 @@ fun CommunityVaultScreen(
                                         Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmberAmber)
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            if (pro) "IRONCORE PRO ACTIVE" else "SUPPORT THE DEVELOPER (PRO)",
+                                            if (pro) "Jimku Polam Pro Active" else "Support Development (Pro)",
                                             style = MaterialTheme.typography.titleLarge,
-                                            color = EmberAmber
+                                            color = GlassAmber
                                         )
                                     }
                                     Text(
-                                        if (pro) "Thanks for the coffee! Unlimited Day-1 vault slots & trainer report styling are unlocked locally."
-                                        else "Buy the developer a coffee to unlock unlimited encrypted Day-1 progress photo storage and trainer reports. (Local preview unlock — Play Billing not attached.)",
+                                        if (pro) "Thank you for supporting development. Unlimited Day-1 vault slots and trainer reports are unlocked locally."
+                                        else "Unlock unlimited encrypted Day-1 progress photo storage and trainer reports. (Local preview unlock — Play Billing not attached.)",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -583,109 +590,7 @@ fun CommunityVaultScreen(
 
                         // ---- (Watch Hub removed as requested) ----
 
-                        // ---- App Updates & Background Sync (Google Play In-App Updates) ----
-                        item {
-                            val badgeText = when (appUpdateState) {
-                                is AppUpdateUiState.UpdateAvailable -> "NEW UPDATE"
-                                is AppUpdateUiState.GitHubUpdateAvailable -> "NEW RELEASE"
-                                is AppUpdateUiState.Downloading -> "${appUpdateState.progressPercent}%"
-                                is AppUpdateUiState.ReadyToInstall -> "INSTALL NOW"
-                                is AppUpdateUiState.Checking -> "CHECKING"
-                                else -> "AUTO-SYNC"
-                            }
-                            val badgeTint = when (appUpdateState) {
-                                is AppUpdateUiState.UpdateAvailable -> SteelCyan
-                                is AppUpdateUiState.GitHubUpdateAvailable -> NeonVolt
-                                is AppUpdateUiState.ReadyToInstall -> NeonVolt
-                                is AppUpdateUiState.Downloading -> EmberAmber
-                                else -> NeonVolt
-                            }
-                            val statusSubtitle = when (appUpdateState) {
-                                is AppUpdateUiState.UpdateAvailable ->
-                                    "New Build ${appUpdateState.availableVersionCode} available for silent background download."
-                                is AppUpdateUiState.GitHubUpdateAvailable ->
-                                    "Version ${appUpdateState.tagName} detected automatically for background update."
-                                is AppUpdateUiState.Downloading ->
-                                    "Downloading update (${appUpdateState.progressPercent}%) • Tap to view animated gym progress."
-                                is AppUpdateUiState.ReadyToInstall ->
-                                    "Update downloaded! Tap to install in one tap."
-                                is AppUpdateUiState.UpToDate -> appUpdateState.note
-                                is AppUpdateUiState.Checking -> "Checking for automatic updates..."
-                                else -> "Automatic update alerts, version status, and animated 0%→100% update page."
-                            }
-                            IronCard(borderColor = badgeTint.copy(alpha = 0.42f)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onOpenAppUpdates() }
-                                        .padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                            Icon(Icons.Rounded.SystemUpdate, contentDescription = "App updates", tint = badgeTint, modifier = Modifier.size(22.dp))
-                                            Spacer(Modifier.width(10.dp))
-                                            Column {
-                                                Text("APP UPDATES & AUTO-SYNC", style = MaterialTheme.typography.labelSmall, color = badgeTint)
-                                                Text(
-                                                    "Jimku Polam v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = Color.White
-                                                )
-                                            }
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(badgeTint.copy(alpha = 0.18f))
-                                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(badgeText, style = MaterialTheme.typography.labelSmall, color = badgeTint, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    Text(
-                                        text = statusSubtitle,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    if (appUpdateState is AppUpdateUiState.Downloading) {
-                                        LinearProgressIndicator(
-                                            progress = { (appUpdateState.progressPercent / 100f).coerceIn(0f, 1f) },
-                                            color = NeonVolt,
-                                            trackColor = IronObsidian,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(4.dp))
-                                        )
-                                    }
-                                    Button(
-                                        onClick = onOpenAppUpdates,
-                                        colors = ButtonDefaults.buttonColors(containerColor = badgeTint, contentColor = IronObsidian),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("settings_open_app_updates_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            when (appUpdateState) {
-                                                is AppUpdateUiState.ReadyToInstall -> "RESTART & INSTALL (1-TAP)"
-                                                is AppUpdateUiState.GitHubUpdateAvailable -> "CHECK AUTO-UPDATE (${appUpdateState.tagName})"
-                                                is AppUpdateUiState.Downloading -> "VIEW LIVE UPDATE (${appUpdateState.progressPercent}%)"
-                                                else -> "OPEN APP UPDATE PAGE"
-                                            },
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        // ---- (App Updates moved under Settings hood as requested) ----
 
                         // ---- What's New & Previous Updates ----
                         item {
@@ -718,21 +623,22 @@ fun CommunityVaultScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Button(
-                                        onClick = onOpenDiagnostics,
-                                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("settings_open_diagnostics_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            "VIEW WHAT'S NEW",
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                    }
+                                        Button(
+                                            onClick = onOpenDiagnostics,
+                                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                                            shape = RoundedCornerShape(50),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("settings_open_diagnostics_btn")
+                                        ) {
+                                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                "View What's New",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                                            )
+                                        }
                                 }
                             }
                         }
