@@ -293,6 +293,8 @@ object GitHubReleaseChecker {
         return if (repoRegex.matches(trimmed)) trimmed else ""
     }
 
+    private const val DEFAULT_GITHUB_REPO = "kishore1101981/Jimku"
+
     fun resolveEffectiveRepo(context: Context, overrideRepo: String? = null): String {
         val fromOverride = overrideRepo?.let { normalizeRepo(it) }.orEmpty()
         if (fromOverride.isNotEmpty()) return fromOverride
@@ -301,7 +303,8 @@ object GitHubReleaseChecker {
             .orEmpty()
         val fromPrefs = normalizeRepo(saved)
         if (fromPrefs.isNotEmpty()) return fromPrefs
-        return normalizeRepo(BuildConfig.GITHUB_REPO)
+        val fromBuild = normalizeRepo(BuildConfig.GITHUB_REPO)
+        return fromBuild.ifEmpty { DEFAULT_GITHUB_REPO }
     }
 
     fun resolvePlayStoreUpdatesEnabled(context: Context): Boolean =
@@ -436,9 +439,7 @@ class JimkuAppUpdateController(private val context: Context) {
 
     fun isDownloadOrReadyActive(): Boolean {
         val current = _state.value
-        return current is AppUpdateUiState.Downloading && !current.isPreviewAnimation ||
-            current is AppUpdateUiState.DownloadedToDevice ||
-            (current is AppUpdateUiState.ReadyToInstall && !current.isPreviewAnimation) ||
+        return (current is AppUpdateUiState.Downloading && !current.isPreviewAnimation) ||
             current is AppUpdateUiState.Installing
     }
 
@@ -802,7 +803,7 @@ class JimkuAppUpdateController(private val context: Context) {
                     githubChecked = true,
                     githubRepo = release.repo
                 )
-            } else {
+            } else if (_state.value !is AppUpdateUiState.DownloadedToDevice) {
                 _state.value = AppUpdateUiState.UpToDate(
                     versionName = BuildConfig.VERSION_NAME,
                     versionCode = BuildConfig.VERSION_CODE,
@@ -824,14 +825,20 @@ class JimkuAppUpdateController(private val context: Context) {
         forceCheck: Boolean = false,
         onPlayUnavailable: ((String) -> Unit)? = null
     ) {
-        // Do not wipe an in-progress or already-completed download when resuming from Package Installer.
+        // Do not wipe an active download/install when resuming from Package Installer.
         if (!forceCheck && isDownloadOrReadyActive()) {
             return
         }
-        if (!forceCheck && restorePersistedDownloadIfValid()) {
-            return
+        val currentState = _state.value
+        val alreadyHasDownloaded = currentState is AppUpdateUiState.DownloadedToDevice ||
+            (currentState is AppUpdateUiState.ReadyToInstall && !currentState.isPreviewAnimation)
+        if (!forceCheck && !alreadyHasDownloaded) {
+            restorePersistedDownloadIfValid()
         }
-        _state.value = AppUpdateUiState.Checking
+        // Only show Checking spinner if we don't already have a completed download displayed (avoids flashing back to 0%).
+        if (forceCheck || !alreadyHasDownloaded) {
+            _state.value = AppUpdateUiState.Checking
+        }
         // Direct release channel mode: check published releases immediately without Play Store blocking.
         if (!usePlayStore) {
             checkGitHubFallback(
