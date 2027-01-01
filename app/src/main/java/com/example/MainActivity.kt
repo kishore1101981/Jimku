@@ -98,13 +98,19 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.AppUpdateUiState
 import com.example.data.AppUsageTracker
 import com.example.data.Challenge
+import com.example.data.ChallengeActivityEvent
+import com.example.data.ChallengeCompletion
+import com.example.data.ChallengeParticipant
+import com.example.data.ChallengeTask
 import com.example.data.DifficultyLevel
 import com.example.data.ExerciseCatalog
 import com.example.data.FeedPost
 import com.example.data.FocusArea
+import com.example.data.GroupChallengeAlertCache
 import com.example.data.HealthDailyLog
 import com.example.data.IronCoreRepository
 import com.example.data.JimkuAppUpdateController
+import com.example.data.JoinedChallengeSummary
 import com.example.data.UpdateAlertHistory
 import com.example.data.MealLog
 import com.example.data.OwnerTelemetryRepository
@@ -159,6 +165,7 @@ import com.google.firebase.auth.auth
 class MainActivity : ComponentActivity() {
     private var openUpdatesSignal by mutableIntStateOf(0)
     private var autoStartUpdateSignal by mutableIntStateOf(0)
+    private var openChallengesSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -172,6 +179,9 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(ReminderScheduler.EXTRA_AUTO_START_UPDATE, false) == true) {
             autoStartUpdateSignal++
         }
+        if (intent?.getBooleanExtra(ReminderScheduler.EXTRA_OPEN_CHALLENGES_TAB, false) == true) {
+            openChallengesSignal++
+        }
         enableEdgeToEdge()
         setContent {
             IronCoreTheme {
@@ -181,7 +191,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     IronCoreAppContent(
                         openUpdatesSignal = openUpdatesSignal,
-                        autoStartUpdateSignal = autoStartUpdateSignal
+                        autoStartUpdateSignal = autoStartUpdateSignal,
+                        openChallengesSignal = openChallengesSignal
                     )
                 }
             }
@@ -196,6 +207,9 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.getBooleanExtra(ReminderScheduler.EXTRA_AUTO_START_UPDATE, false)) {
             autoStartUpdateSignal++
+        }
+        if (intent.getBooleanExtra(ReminderScheduler.EXTRA_OPEN_CHALLENGES_TAB, false)) {
+            openChallengesSignal++
         }
     }
 }
@@ -217,7 +231,8 @@ private val ironCoreTabs = listOf(
 @Composable
 private fun IronCoreAppContent(
     openUpdatesSignal: Int = 0,
-    autoStartUpdateSignal: Int = 0
+    autoStartUpdateSignal: Int = 0,
+    openChallengesSignal: Int = 0
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -400,7 +415,7 @@ private fun IronCoreAppContent(
         }
     }
 
-    // Record daily app open & schedule daily inactivity motivational check
+    // Record daily app open, schedule daily inactivity check, and purge old installed APKs so storage stays clean
     LaunchedEffect(Unit) {
         val snap = AppUsageTracker.recordAppOpen(context)
         if (snap.inactivityAlertsEnabled) {
@@ -409,6 +424,9 @@ private fun IronCoreAppContent(
                 hour = snap.inactivityCheckHour,
                 minute = snap.inactivityCheckMinute
             )
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            updateController.cleanupAllOldInstalledApks()
         }
     }
 
@@ -436,7 +454,7 @@ private fun IronCoreAppContent(
                     launcher = updateFlowLauncher,
                     githubRepoOverride = latestGithubRepo,
                     usePlayStore = false,
-                    autoStartSilentDownload = latestSilentDownload,
+                    autoStartSilentDownload = true,
                     forceCheck = false
                 )
             }
@@ -467,16 +485,13 @@ private fun IronCoreAppContent(
                 openNotificationPending = false
                 openBannerTitle = null
                 openBannerBody = null
+                // Auto-download always runs silently on its own; surface the sheet automatically once ready to 1-tap install.
                 if (UpdateAlertHistory.claimUpdateNotification(context, s.tagName)) {
                     ReminderScheduler.showAppUpdateNotification(
                         context = context,
-                        title = "New Version Update Available: ${s.tagName}",
-                        body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update."
+                        title = "Downloading Update: ${s.tagName}",
+                        body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is downloading automatically. You'll be prompted when ready to install."
                     )
-                }
-                // Only auto-open here if silent download is off; otherwise let DownloadedToDevice pop automatically once complete.
-                if (!latestSilentDownload && UpdateAlertHistory.claimUpdatePrompt(context, s.tagName)) {
-                    showAppUpdateSheet = true
                 }
             }
             is AppUpdateUiState.DownloadedToDevice -> {
@@ -581,6 +596,7 @@ private fun IronCoreAppContent(
                 key(uid) {
                     IronCoreAuthenticatedShell(
                         uid = uid,
+                        openChallengesSignal = openChallengesSignal,
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = { showAppUpdateSheet = true },
                         onCheckForUpgrade = triggerCheckForUpgrade,
@@ -601,6 +617,7 @@ private fun IronCoreAppContent(
             }
             guestMode -> {
                 IronCoreGuestShell(
+                    openChallengesSignal = openChallengesSignal,
                     appUpdateState = appUpdateState,
                     onOpenAppUpdates = { showAppUpdateSheet = true },
                     onCheckForUpgrade = triggerCheckForUpgrade,
@@ -846,7 +863,7 @@ private fun IronCoreAppContent(
                         launcher = updateFlowLauncher,
                         githubRepoOverride = effectiveGithubRepo,
                         usePlayStore = false,
-                        autoStartSilentDownload = false,
+                        autoStartSilentDownload = true,
                         forceCheck = true
                     )
                 },
@@ -941,6 +958,7 @@ private fun IronCoreAppContent(
 @Composable
 private fun IronCoreAuthenticatedShell(
     uid: String,
+    openChallengesSignal: Int = 0,
     appUpdateState: AppUpdateUiState,
     onOpenAppUpdates: () -> Unit,
     onCheckForUpgrade: () -> Unit,
@@ -970,16 +988,89 @@ private fun IronCoreAuthenticatedShell(
     val photosState by vm.progressPhotosState.collectAsStateWithLifecycle()
     val feedState by vm.feedState.collectAsStateWithLifecycle()
     val challengesState by vm.challengesState.collectAsStateWithLifecycle()
+    val selectedChallengeId by vm.selectedChallengeId.collectAsStateWithLifecycle()
+    val selectedChallengeParticipants by vm.selectedChallengeParticipants.collectAsStateWithLifecycle()
+    val selectedChallengeTasks by vm.selectedChallengeTasks.collectAsStateWithLifecycle()
+    val selectedChallengeCompletions by vm.selectedChallengeCompletions.collectAsStateWithLifecycle()
+    val selectedChallengeEvents by vm.selectedChallengeEvents.collectAsStateWithLifecycle()
     val mealScanState by vm.mealScanState.collectAsStateWithLifecycle()
     val activeWorkout by vm.activeWorkout.collectAsStateWithLifecycle()
 
+    val challengesList = (challengesState as? DataUiState.Success)?.data.orEmpty()
     val snackbarHostState = remember { SnackbarHostState() }
+    val shellScope = rememberCoroutineScope()
+    val groupNotifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            ReminderScheduler.scheduleGroupChallengeDailyReminder(context, hour = 9, minute = 0)
+            val msg = GroupChallengeAlertCache.buildDailyPendingDaysMessage(context)
+            if (msg != null) {
+                ReminderScheduler.showGroupActivityNotification(context, msg.first, msg.second, notificationId = 1004)
+            }
+        }
+    }
+
     LaunchedEffect(vm) {
         vm.events.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
+    LaunchedEffect(vm, challengesList, uid) {
+        val createdByMe = challengesList.filter { it.userId == uid }
+        val existingSummaries = GroupChallengeAlertCache.loadJoinedChallenges(context)
+        val merged = LinkedHashMap<String, JoinedChallengeSummary>()
+        existingSummaries.forEach { merged[it.id] = it }
+        createdByMe.forEach { ch ->
+            merged[ch.id] = JoinedChallengeSummary(
+                id = ch.id,
+                title = ch.title,
+                startMs = ch.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
+                durationDays = ch.durationDays,
+                tasksLeft = merged[ch.id]?.tasksLeft ?: 0L
+            )
+        }
+        val activeIds = merged.keys.toSet()
+        if (activeIds.isNotEmpty()) {
+            GroupChallengeAlertCache.saveJoinedChallenges(context, merged.values.toList())
+            ReminderScheduler.scheduleGroupChallengeDailyReminder(context, hour = 9, minute = 0)
+            vm.syncWatchedGroupChallenges(activeIds)
+        } else {
+            ReminderScheduler.cancelGroupChallengeDailyReminder(context)
+        }
+    }
+
+    LaunchedEffect(vm) {
+        vm.newlyCreatedChallengeId.collect { createdId ->
+            val ch = challengesList.firstOrNull { it.id == createdId }
+            GroupChallengeAlertCache.upsertJoinedChallenge(
+                context,
+                JoinedChallengeSummary(
+                    id = createdId,
+                    title = ch?.title ?: "Group Challenge",
+                    startMs = System.currentTimeMillis(),
+                    durationDays = ch?.durationDays ?: 30L,
+                    tasksLeft = 3L
+                )
+            )
+            ReminderScheduler.scheduleGroupChallengeDailyReminder(context, hour = 9, minute = 0)
+            val allIds = GroupChallengeAlertCache.loadJoinedChallenges(context).map { it.id } + createdId
+            vm.syncWatchedGroupChallenges(allIds.toSet())
+        }
+    }
+
+    LaunchedEffect(vm, uid) {
+        vm.groupEventAlerts.collect { ev ->
+            if (ev.actorUid == uid) return@collect
+            if (GroupChallengeAlertCache.claimEventNotification(context, ev.id)) {
+                val (title, body) = GroupChallengeAlertCache.formatActivityNotification(ev)
+                ReminderScheduler.showGroupActivityNotification(context, title, body)
+            }
+        }
+    }
+
     IronCoreDashboardScaffold(
         snackbarHostState = snackbarHostState,
+        openChallengesSignal = openChallengesSignal,
         profile = (profileState as? DataUiState.Success)?.data,
         prs = (prsState as? DataUiState.Success)?.data.orEmpty(),
         routines = (routinesState as? DataUiState.Success)?.data.orEmpty(),
@@ -988,7 +1079,61 @@ private fun IronCoreAuthenticatedShell(
         meals = (mealsState as? DataUiState.Success)?.data.orEmpty(),
         photos = (photosState as? DataUiState.Success)?.data.orEmpty(),
         feed = (feedState as? DataUiState.Success)?.data.orEmpty(),
-        challenges = (challengesState as? DataUiState.Success)?.data.orEmpty(),
+        challenges = challengesList,
+        selectedChallengeId = selectedChallengeId,
+        challengeParticipants = selectedChallengeParticipants,
+        challengeTasks = selectedChallengeTasks,
+        challengeCompletions = selectedChallengeCompletions,
+        challengeEvents = selectedChallengeEvents,
+        onSelectChallenge = { vm.selectChallenge(it) },
+        onAddChallengeTask = { chId, gName, title, target, day ->
+            vm.addChallengeTask(chId, gName, title, target, day)
+        },
+        onDeleteChallengeTask = { chId, taskId -> vm.deleteChallengeTask(chId, taskId) },
+        onToggleChallengeTask = { chId, gName, task, markDone ->
+            vm.toggleChallengeTask(chId, gName, task, markDone)
+            val ch = challengesList.firstOrNull { it.id == chId }
+            val total = selectedChallengeTasks.size
+            val doneNow = selectedChallengeCompletions.count { it.userId == uid } + if (markDone) 1 else -1
+            GroupChallengeAlertCache.upsertJoinedChallenge(
+                context,
+                JoinedChallengeSummary(
+                    id = chId,
+                    title = gName,
+                    startMs = ch?.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
+                    durationDays = ch?.durationDays ?: 30L,
+                    tasksLeft = (total - doneNow).coerceAtLeast(0).toLong()
+                )
+            )
+        },
+        onSendTestGroupReminder = { ch ->
+            GroupChallengeAlertCache.upsertJoinedChallenge(
+                context,
+                JoinedChallengeSummary(
+                    id = ch.id,
+                    title = ch.title,
+                    startMs = ch.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
+                    durationDays = ch.durationDays,
+                    tasksLeft = (selectedChallengeTasks.size - selectedChallengeCompletions.count { it.userId == uid }).coerceAtLeast(0).toLong()
+                )
+            )
+            ReminderScheduler.scheduleGroupChallengeDailyReminder(context, hour = 9, minute = 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !ReminderScheduler.hasNotificationPermission(context)
+            ) {
+                groupNotifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                val msg = GroupChallengeAlertCache.buildDailyPendingDaysMessage(context)
+                if (msg != null) {
+                    val sent = ReminderScheduler.showGroupActivityNotification(context, msg.first, msg.second, notificationId = 1004)
+                    if (sent) {
+                        shellScope.launch {
+                            snackbarHostState.showSnackbar("Daily reminder alert sent! Check your notifications.")
+                        }
+                    }
+                }
+            }
+        },
         mealScanState = mealScanState,
         activeWorkout = activeWorkout,
         onQuickWater = { vm.addWaterQuick(it) },
@@ -1014,7 +1159,23 @@ private fun IronCoreAuthenticatedShell(
         onToggleLike = { vm.toggleLike(it) },
         onDeletePost = { vm.deleteFeedPost(it) },
         onCreateChallenge = { t, d, g, a, days -> vm.createChallenge(t, d, g, a, days) },
-        onJoinChallenge = { vm.joinChallenge(it) },
+        onJoinChallenge = { chId, gName, left ->
+            vm.joinChallenge(chId, gName, left)
+            val ch = challengesList.firstOrNull { it.id == chId }
+            GroupChallengeAlertCache.upsertJoinedChallenge(
+                context,
+                JoinedChallengeSummary(
+                    id = chId,
+                    title = gName,
+                    startMs = ch?.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
+                    durationDays = ch?.durationDays ?: 30L,
+                    tasksLeft = left.coerceAtLeast(0L)
+                )
+            )
+            ReminderScheduler.scheduleGroupChallengeDailyReminder(context, hour = 9, minute = 0)
+            val allIds = GroupChallengeAlertCache.loadJoinedChallenges(context).map { it.id } + chId
+            vm.syncWatchedGroupChallenges(allIds.toSet())
+        },
         onAddProgressPhoto = { file, lbl, w, day -> vm.addProgressPhotoMeta(file, lbl, w, day) },
         onUnlockPro = { vm.updateProfile(proUnlocked = true) },
         onToggleReminder = { vm.updateProfile(reminderEnabled = it) },
@@ -1032,6 +1193,7 @@ private fun IronCoreAuthenticatedShell(
 
 @Composable
 private fun IronCoreGuestShell(
+    openChallengesSignal: Int = 0,
     appUpdateState: AppUpdateUiState,
     onOpenAppUpdates: () -> Unit,
     onCheckForUpgrade: () -> Unit,
@@ -1042,6 +1204,7 @@ private fun IronCoreGuestShell(
     onAccountSwitched: () -> Unit = {},
     onExitGuest: () -> Unit
 ) {
+    val context = LocalContext.current
     val vm: GuestIronCoreViewModel = viewModel(
         key = "guest_session",
         factory = viewModelFactory {
@@ -1058,6 +1221,11 @@ private fun IronCoreGuestShell(
     val photos by vm.progressPhotos.collectAsStateWithLifecycle()
     val feed by vm.feedPosts.collectAsStateWithLifecycle()
     val challenges by vm.challenges.collectAsStateWithLifecycle()
+    val selectedChallengeId by vm.selectedChallengeId.collectAsStateWithLifecycle()
+    val challengeParticipants by vm.challengeParticipants.collectAsStateWithLifecycle()
+    val challengeTasks by vm.challengeTasks.collectAsStateWithLifecycle()
+    val challengeCompletions by vm.challengeCompletions.collectAsStateWithLifecycle()
+    val challengeEvents by vm.challengeEvents.collectAsStateWithLifecycle()
     val mealScanState by vm.mealScanState.collectAsStateWithLifecycle()
     val activeWorkout by vm.activeWorkout.collectAsStateWithLifecycle()
 
@@ -1068,6 +1236,7 @@ private fun IronCoreGuestShell(
 
     IronCoreDashboardScaffold(
         snackbarHostState = snackbarHostState,
+        openChallengesSignal = openChallengesSignal,
         profile = profile,
         prs = prs,
         routines = routines,
@@ -1077,6 +1246,23 @@ private fun IronCoreGuestShell(
         photos = photos,
         feed = feed,
         challenges = challenges,
+        selectedChallengeId = selectedChallengeId,
+        challengeParticipants = challengeParticipants,
+        challengeTasks = challengeTasks.filter { it.challengeId == selectedChallengeId },
+        challengeCompletions = challengeCompletions.filter { it.challengeId == selectedChallengeId },
+        challengeEvents = challengeEvents.filter { it.challengeId == selectedChallengeId },
+        onSelectChallenge = { vm.selectedChallengeId.value = it },
+        onAddChallengeTask = { chId, gName, title, target, day ->
+            vm.addChallengeTask(chId, gName, title, target, day)
+        },
+        onDeleteChallengeTask = { _, taskId -> vm.deleteChallengeTask(taskId) },
+        onToggleChallengeTask = { chId, gName, task, markDone ->
+            vm.toggleChallengeTask(chId, gName, task, markDone)
+        },
+        onSendTestGroupReminder = { ch ->
+            val msg = "${ch.title}: ${(ch.durationDays).coerceAtLeast(0L)} days left to finish your group goals."
+            ReminderScheduler.showGroupActivityNotification(context, "Daily Challenge Reminder", msg, notificationId = 1004)
+        },
         mealScanState = mealScanState,
         activeWorkout = activeWorkout,
         onQuickWater = { vm.addWaterQuick(it) },
@@ -1102,7 +1288,7 @@ private fun IronCoreGuestShell(
         onToggleLike = { vm.toggleLike(it) },
         onDeletePost = { vm.deletePost(it) },
         onCreateChallenge = { t, d, g, a, days -> vm.createChallenge(t, d, g, a, days) },
-        onJoinChallenge = { vm.joinChallenge(it) },
+        onJoinChallenge = { chId, gName, _ -> vm.joinChallenge(chId, gName) },
         onAddProgressPhoto = { file, lbl, w, day -> vm.addProgressPhoto(file, lbl, w, day) },
         onUnlockPro = { vm.unlockPro() },
         onToggleReminder = { vm.toggleReminder(it) },
@@ -1126,6 +1312,7 @@ private fun IronCoreDashboardScaffold(
     onOpenDiagnostics: () -> Unit,
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
+    openChallengesSignal: Int = 0,
     snackbarHostState: SnackbarHostState,
     profile: UserProfile?,
     prs: List<PersonalRecord>,
@@ -1136,6 +1323,16 @@ private fun IronCoreDashboardScaffold(
     photos: List<ProgressPhotoMeta>,
     feed: List<FeedPost>,
     challenges: List<Challenge>,
+    selectedChallengeId: String? = null,
+    challengeParticipants: List<ChallengeParticipant> = emptyList(),
+    challengeTasks: List<ChallengeTask> = emptyList(),
+    challengeCompletions: List<ChallengeCompletion> = emptyList(),
+    challengeEvents: List<ChallengeActivityEvent> = emptyList(),
+    onSelectChallenge: (String?) -> Unit = {},
+    onAddChallengeTask: (String, String, String, String, Int) -> Unit = { _, _, _, _, _ -> },
+    onDeleteChallengeTask: (String, String) -> Unit = { _, _ -> },
+    onToggleChallengeTask: (String, String, ChallengeTask, Boolean) -> Unit = { _, _, _, _ -> },
+    onSendTestGroupReminder: (Challenge) -> Unit = {},
     mealScanState: MealScanUiState,
     activeWorkout: ActiveWorkoutState?,
     onQuickWater: (Long) -> Unit,
@@ -1161,7 +1358,7 @@ private fun IronCoreDashboardScaffold(
     onToggleLike: (String) -> Unit,
     onDeletePost: (String) -> Unit,
     onCreateChallenge: (String, String, String, FocusArea, Int) -> Unit,
-    onJoinChallenge: (String) -> Unit,
+    onJoinChallenge: (String, String, Long) -> Unit,
     onAddProgressPhoto: (String, String, Double, Int) -> Unit,
     onUnlockPro: () -> Unit,
     onToggleReminder: (Boolean) -> Unit,
@@ -1194,6 +1391,13 @@ private fun IronCoreDashboardScaffold(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var socialInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var showAppMenu by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(openChallengesSignal) {
+        if (openChallengesSignal > 0) {
+            socialInitialTab = 1
+            selectedTab = 4
+        }
+    }
 
     // Pressing Back never exits the app: close Settings if open, otherwise navigate to Home
     BackHandler(enabled = true) {
@@ -1450,6 +1654,16 @@ private fun IronCoreDashboardScaffold(
                         onDeletePost = onDeletePost,
                         onCreateChallenge = onCreateChallenge,
                         onJoinChallenge = onJoinChallenge,
+                        selectedChallengeId = selectedChallengeId,
+                        challengeParticipants = challengeParticipants,
+                        challengeTasks = challengeTasks,
+                        challengeCompletions = challengeCompletions,
+                        challengeEvents = challengeEvents,
+                        onSelectChallenge = onSelectChallenge,
+                        onAddChallengeTask = onAddChallengeTask,
+                        onDeleteChallengeTask = onDeleteChallengeTask,
+                        onToggleChallengeTask = onToggleChallengeTask,
+                        onSendTestGroupReminder = onSendTestGroupReminder,
                         onAddProgressPhoto = onAddProgressPhoto,
                         onUnlockProCoffee = onUnlockPro,
                         onToggleReminder = onToggleReminder,

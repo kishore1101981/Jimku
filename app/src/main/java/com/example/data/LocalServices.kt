@@ -199,14 +199,19 @@ object ReminderScheduler {
     const val CHANNEL_ID = "ironcore_daily_reminders"
     const val INACTIVITY_CHANNEL_ID = "jimku_inactivity_motivation"
     const val UPDATES_CHANNEL_ID = "jimku_app_updates"
+    const val GROUP_CHALLENGE_CHANNEL_ID = "jimku_group_challenges"
     const val ACTION_DAILY_REMINDER = "com.example.ACTION_DAILY_REMINDER"
     const val ACTION_INACTIVITY_CHECK = "com.example.ACTION_INACTIVITY_CHECK"
     const val ACTION_APP_UPDATE_CHECK = "com.example.ACTION_APP_UPDATE_CHECK"
+    const val ACTION_GROUP_CHALLENGE_REMINDER = "com.example.ACTION_GROUP_CHALLENGE_REMINDER"
+    const val EXTRA_OPEN_CHALLENGES_TAB = "open_challenges_tab"
     private const val REQUEST_CODE = 4401
     private const val INACTIVITY_REQUEST_CODE = 4402
     private const val UPDATE_CHECK_REQUEST_CODE = 4403
+    private const val GROUP_REMINDER_REQUEST_CODE = 4404
     private const val INACTIVITY_NOTIF_ID = 1002
     private const val UPDATE_NOTIF_ID = 1003
+    private const val GROUP_DAILY_NOTIF_ID = 1004
 
     fun hasNotificationPermission(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -252,6 +257,99 @@ object ReminderScheduler {
                 }
                 mgr.createNotificationChannel(channel)
             }
+            if (mgr.getNotificationChannel(GROUP_CHALLENGE_CHANNEL_ID) == null) {
+                val channel = NotificationChannel(
+                    GROUP_CHALLENGE_CHANNEL_ID,
+                    "Group Challenge Updates",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Live task completions, member joins, and daily pending-days reminders for your group challenges."
+                }
+                mgr.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    fun showGroupActivityNotification(
+        context: Context,
+        title: String,
+        body: String,
+        notificationId: Int = (2000 + (System.currentTimeMillis() % 5000).toInt())
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannel(context)
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_CHALLENGES_TAB, true)
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            30 + (notificationId % 20),
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, GROUP_CHALLENGE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_frosted)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        return try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    fun scheduleGroupChallengeDailyReminder(context: Context, hour: Int = 9, minute: Int = 0) {
+        try {
+            ensureChannel(context)
+            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_GROUP_CHALLENGE_REMINDER
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                GROUP_REMINDER_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+                set(Calendar.MINUTE, minute.coerceIn(0, 59))
+                set(Calendar.SECOND, 0)
+                if (before(Calendar.getInstance())) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            alarmManager.setInexactRepeating(
+                AlarmManager.RTC_WAKEUP,
+                cal.timeInMillis,
+                AlarmManager.INTERVAL_DAY,
+                pi
+            )
+        } catch (_: Exception) {
+            // Gracefully skip on restricted OEM devices
+        }
+    }
+
+    fun cancelGroupChallengeDailyReminder(context: Context) {
+        try {
+            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_GROUP_CHALLENGE_REMINDER
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                GROUP_REMINDER_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.cancel(pi)
+        } catch (_: Exception) {
+            // Ignore cancel failure
         }
     }
 
@@ -293,7 +391,6 @@ object ReminderScheduler {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pi)
-            .addAction(R.drawable.ic_notification_frosted, "DOWNLOAD UPDATE", installNowPi)
             .setAutoCancel(true)
             .build()
         return try {
@@ -487,6 +584,18 @@ class ReminderReceiver : BroadcastReceiver() {
                     !AppUsageTracker.hasOpenedToday(context)
                 ) {
                     ReminderScheduler.showMotivationalNotification(context, isTest = false)
+                }
+                return
+            }
+            ReminderScheduler.ACTION_GROUP_CHALLENGE_REMINDER -> {
+                val msg = GroupChallengeAlertCache.buildDailyPendingDaysMessage(context)
+                if (msg != null) {
+                    ReminderScheduler.showGroupActivityNotification(
+                        context = context,
+                        title = msg.first,
+                        body = msg.second,
+                        notificationId = 1004
+                    )
                 }
                 return
             }

@@ -265,6 +265,166 @@ test("Group challenges create and atomic join", async () => {
   await assertSucceeds(joinBatch.commit());
 });
 
+test("Group challenge tasks, completions, activityEvents, and expanded focus areas", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlie = testEnv.authenticatedContext("charlie_789").firestore();
+  const now = new Date(Date.now() - 2000);
+
+  const chRef = alice.collection("challenges").doc("ch_tasks");
+  const createBatch = alice.batch();
+  createBatch.set(chRef, {
+    userId: ALICE_UID,
+    creatorName: "Alice",
+    visibility: "public",
+    title: "Shoulder Boulder 14",
+    description: "Build stronger delts together.",
+    targetLabel: "14 sessions",
+    focusArea: "SHOULDERS",
+    durationDays: 14,
+    participantsCount: 1,
+    createdAt: now,
+    updatedAt: now,
+  });
+  createBatch.set(chRef.collection("participants").doc(ALICE_UID), {
+    userId: ALICE_UID,
+    displayName: "Alice",
+    progressValue: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+  createBatch.set(chRef.collection("tasks").doc("task_1"), {
+    challengeId: "ch_tasks",
+    title: "Overhead Press 4x10",
+    targetLabel: "4 sets x 10 reps",
+    dayNumber: 1,
+    createdByUid: ALICE_UID,
+    createdByName: "Alice",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await assertSucceeds(createBatch.commit());
+
+  // Expanded focus areas allowed
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("personalRecords").doc("pr_arms").set({
+      userId: ALICE_UID,
+      exerciseId: "bicep_curl",
+      exerciseName: "Bicep Curl",
+      focusArea: "ARMS",
+      value: 20,
+      unit: "kg",
+      reps: 10,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("personalRecords").doc("pr_cardio").set({
+      userId: ALICE_UID,
+      exerciseId: "jump_rope",
+      exerciseName: "Jump Rope",
+      focusArea: "CARDIO",
+      value: 20,
+      unit: "min",
+      reps: 1,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Non-member (Charlie) cannot create a task, completion, or activity event
+  await assertFails(
+    charlie.collection("challenges").doc("ch_tasks").collection("tasks").doc("task_bad").set({
+      challengeId: "ch_tasks",
+      title: "Sneaky Task",
+      targetLabel: "1x",
+      dayNumber: 1,
+      createdByUid: "charlie_789",
+      createdByName: "Charlie",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    charlie.collection("challenges").doc("ch_tasks").collection("completions").doc("task_1_charlie_789").set({
+      challengeId: "ch_tasks",
+      taskId: "task_1",
+      taskTitle: "Overhead Press 4x10",
+      userId: "charlie_789",
+      userName: "Charlie",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Bob joins atomically and logs a JOINED event
+  const joinBatch = bob.batch();
+  const bobChRef = bob.collection("challenges").doc("ch_tasks");
+  joinBatch.set(bobChRef.collection("participants").doc(BOB_UID), {
+    userId: BOB_UID,
+    displayName: "Bob",
+    progressValue: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+  joinBatch.update(bobChRef, { participantsCount: 2, updatedAt: now });
+  joinBatch.set(bobChRef.collection("activityEvents").doc("ev_join_bob"), {
+    challengeId: "ch_tasks",
+    groupName: "Shoulder Boulder 14",
+    eventType: "JOINED",
+    actorUid: BOB_UID,
+    actorName: "Bob",
+    taskTitle: "",
+    tasksLeftCount: 1,
+    createdAt: now,
+  });
+  await assertSucceeds(joinBatch.commit());
+
+  // Bob completes task_1 atomically with activity event
+  const doneBatch = bob.batch();
+  doneBatch.set(bobChRef.collection("completions").doc(`task_1_${BOB_UID}`), {
+    challengeId: "ch_tasks",
+    taskId: "task_1",
+    taskTitle: "Overhead Press 4x10",
+    userId: BOB_UID,
+    userName: "Bob",
+    createdAt: now,
+    updatedAt: now,
+  });
+  doneBatch.update(bobChRef.collection("participants").doc(BOB_UID), {
+    progressValue: 1,
+    updatedAt: now,
+  });
+  doneBatch.set(bobChRef.collection("activityEvents").doc("ev_done_bob"), {
+    challengeId: "ch_tasks",
+    groupName: "Shoulder Boulder 14",
+    eventType: "TASK_COMPLETED",
+    actorUid: BOB_UID,
+    actorName: "Bob",
+    taskTitle: "Overhead Press 4x10",
+    tasksLeftCount: 0,
+    createdAt: now,
+  });
+  await assertSucceeds(doneBatch.commit());
+
+  // Completion and activityEvents are immutable (updates denied)
+  await assertFails(
+    bobChRef.collection("completions").doc(`task_1_${BOB_UID}`).update({ taskTitle: "Tampered" })
+  );
+  await assertFails(
+    bobChRef.collection("activityEvents").doc("ev_done_bob").update({ tasksLeftCount: 99 })
+  );
+
+  // Alice cannot delete Bob's completion, Bob can undo his own
+  await assertFails(
+    alice.collection("challenges").doc("ch_tasks").collection("completions").doc(`task_1_${BOB_UID}`).delete()
+  );
+  await assertSucceeds(
+    bobChRef.collection("completions").doc(`task_1_${BOB_UID}`).delete()
+  );
+});
+
 test("App usage telemetry allows own write/read and restricts list strictly to verified owner", async () => {
   const alice = testEnv.authenticatedContext(ALICE_UID, { email: "alice@example.com", email_verified: true }).firestore();
   const bob = testEnv.authenticatedContext(BOB_UID, { email: "bob@example.com", email_verified: true }).firestore();

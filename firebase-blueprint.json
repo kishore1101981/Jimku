@@ -29,7 +29,7 @@
         "userId": { "type": "string" },
         "exerciseId": { "type": "string" },
         "exerciseName": { "type": "string" },
-        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CARDIO"] },
         "value": { "type": "number" },
         "unit": { "type": "string" },
         "reps": { "type": "integer" },
@@ -46,7 +46,7 @@
       "properties": {
         "userId": { "type": "string" },
         "name": { "type": "string" },
-        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CARDIO"] },
         "level": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
         "exerciseIds": { "type": "array" },
         "restSeconds": { "type": "integer" },
@@ -63,7 +63,7 @@
       "properties": {
         "userId": { "type": "string" },
         "routineName": { "type": "string" },
-        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CARDIO"] },
         "durationSeconds": { "type": "integer" },
         "setsCompleted": { "type": "integer" },
         "totalVolumeKg": { "type": "number" },
@@ -136,7 +136,7 @@
         "authorName": { "type": "string" },
         "visibility": { "type": "string", "enum": ["public"] },
         "routineName": { "type": "string" },
-        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CARDIO"] },
         "durationSeconds": { "type": "integer" },
         "setsCompleted": { "type": "integer" },
         "totalVolumeKg": { "type": "number" },
@@ -169,7 +169,7 @@
         "title": { "type": "string" },
         "description": { "type": "string" },
         "targetLabel": { "type": "string" },
-        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "LEGS"] },
+        "focusArea": { "type": "string", "enum": ["FULL_BODY", "ABS", "CHEST", "BACK", "SHOULDERS", "ARMS", "LEGS", "CARDIO"] },
         "durationDays": { "type": "integer" },
         "participantsCount": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -189,6 +189,53 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "displayName", "progressValue", "createdAt", "updatedAt"]
+    },
+    "ChallengeTask": {
+      "title": "ChallengeTask",
+      "description": "Shared activity or daily task inside a group challenge.",
+      "type": "object",
+      "properties": {
+        "challengeId": { "type": "string" },
+        "title": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "dayNumber": { "type": "integer" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["challengeId", "title", "targetLabel", "dayNumber", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "ChallengeCompletion": {
+      "title": "ChallengeCompletion",
+      "description": "Per-member completion record for a specific task in a group challenge.",
+      "type": "object",
+      "properties": {
+        "challengeId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["challengeId", "taskId", "taskTitle", "userId", "userName", "createdAt", "updatedAt"]
+    },
+    "ChallengeActivityEvent": {
+      "title": "ChallengeActivityEvent",
+      "description": "Append-only activity notification event for group members (joined, added task, completed task).",
+      "type": "object",
+      "properties": {
+        "challengeId": { "type": "string" },
+        "groupName": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["JOINED", "TASK_ADDED", "TASK_COMPLETED", "TASK_UNCOMPLETED"] },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "tasksLeftCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["challengeId", "groupName", "eventType", "actorUid", "actorName", "taskTitle", "tasksLeftCount", "createdAt"]
     },
     "AppUsage": {
       "title": "AppUsage",
@@ -255,6 +302,18 @@
     "/challenges/{challengeId}/participants/{participantUid}": {
       "schema": { "$ref": "#/entities/ChallengeParticipant" },
       "description": "Participant progress inside a challenge."
+    },
+    "/challenges/{challengeId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ChallengeTask" },
+      "description": "Shared activities/tasks inside a group challenge."
+    },
+    "/challenges/{challengeId}/completions/{completionId}": {
+      "schema": { "$ref": "#/entities/ChallengeCompletion" },
+      "description": "Per-member task completions inside a group challenge."
+    },
+    "/challenges/{challengeId}/activityEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ChallengeActivityEvent" },
+      "description": "Append-only group activity and notification stream."
     },
     "/appUsage/{userId}": {
       "schema": { "$ref": "#/entities/AppUsage" },

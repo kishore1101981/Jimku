@@ -6,10 +6,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActiveSetState
 import com.example.data.Challenge
+import com.example.data.ChallengeActivityEvent
+import com.example.data.ChallengeCompletion
+import com.example.data.ChallengeParticipant
+import com.example.data.ChallengeTask
 import com.example.data.DifficultyLevel
 import com.example.data.ExerciseCatalog
 import com.example.data.FeedPost
 import com.example.data.FocusArea
+import com.example.data.GroupChallengeDetail
 import com.example.data.HealthDailyLog
 import com.example.data.IronCoreRepository
 import com.example.data.MealAiScanner
@@ -33,9 +38,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 private const val TAG = "IronCoreVM"
 
@@ -121,6 +130,79 @@ class IronCoreViewModel(
 
     val challengesState: StateFlow<DataUiState<List<Challenge>>> =
         repository.observeChallenges().toDataState("challenges")
+
+    // ---- Active Group Challenge Detail (Participants, Tasks, Completions, Events) ----
+    private val _selectedChallengeId = MutableStateFlow<String?>(null)
+    val selectedChallengeId: StateFlow<String?> = _selectedChallengeId.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val selectedChallengeParticipants: StateFlow<List<ChallengeParticipant>> =
+        _selectedChallengeId.flatMapLatest { id ->
+            if (id.isNullOrBlank()) flowOf(emptyList())
+            else repository.observeChallengeParticipants(id).catch { emit(emptyList()) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val selectedChallengeTasks: StateFlow<List<ChallengeTask>> =
+        _selectedChallengeId.flatMapLatest { id ->
+            if (id.isNullOrBlank()) flowOf(emptyList())
+            else repository.observeChallengeTasks(id).catch { emit(emptyList()) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val selectedChallengeCompletions: StateFlow<List<ChallengeCompletion>> =
+        _selectedChallengeId.flatMapLatest { id ->
+            if (id.isNullOrBlank()) flowOf(emptyList())
+            else repository.observeChallengeCompletions(id).catch { emit(emptyList()) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val selectedChallengeEvents: StateFlow<List<ChallengeActivityEvent>> =
+        _selectedChallengeId.flatMapLatest { id ->
+            if (id.isNullOrBlank()) flowOf(emptyList())
+            else repository.observeChallengeEvents(id).catch { emit(emptyList()) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    fun selectChallenge(challengeId: String?) {
+        _selectedChallengeId.value = challengeId
+    }
+
+    private val _groupEventAlerts = MutableSharedFlow<ChallengeActivityEvent>(extraBufferCapacity = 16)
+    val groupEventAlerts: SharedFlow<ChallengeActivityEvent> = _groupEventAlerts.asSharedFlow()
+
+    private val watchedEventJobs = mutableMapOf<String, Job>()
+
+    /** Watches activity events for joined/created challenges so other members receive live app notifications. */
+    fun syncWatchedGroupChallenges(challengeIds: Collection<String>) {
+        val desired = challengeIds.toSet()
+        val toRemove = watchedEventJobs.keys.filterNot { it in desired }
+        toRemove.forEach { id ->
+            watchedEventJobs.remove(id)?.cancel()
+        }
+        desired.filterNot { watchedEventJobs.containsKey(it) }.forEach { chId ->
+            watchedEventJobs[chId] = viewModelScope.launch {
+                var initialized = false
+                val seenIds = mutableSetOf<String>()
+                repository.observeChallengeEvents(chId)
+                    .catch { /* Ignore offline/permission errors silently on background watcher */ }
+                    .collect { events ->
+                        if (!initialized) {
+                            initialized = true
+                            seenIds.addAll(events.map { it.id })
+                        } else {
+                            events.forEach { ev ->
+                                if (seenIds.add(ev.id)) {
+                                    _groupEventAlerts.tryEmit(ev)
+                                }
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
+    private val _newlyCreatedChallengeId = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val newlyCreatedChallengeId: SharedFlow<String> = _newlyCreatedChallengeId.asSharedFlow()
 
     // ---- AI Meal Photo Scanner State ----
     private val _mealScanState = MutableStateFlow<MealScanUiState>(MealScanUiState.Idle)
@@ -466,22 +548,99 @@ class IronCoreViewModel(
                 targetLabel = targetLabel,
                 focusArea = focusArea,
                 durationDays = durationDays
-            ).onSuccess { _events.tryEmit("Challenge launched!") }
-                .onFailure { err -> _events.tryEmit("Challenge error: ${err.localizedMessage ?: "error"}") }
+            ).onSuccess { createdId ->
+                _newlyCreatedChallengeId.tryEmit(createdId)
+                _selectedChallengeId.value = createdId
+                _events.tryEmit("Group challenge launched with starter activities!")
+            }.onFailure { err ->
+                _events.tryEmit("Challenge error: ${err.localizedMessage ?: "error"}")
+            }
         }
     }
 
-    fun joinChallenge(challengeId: String) {
+    fun joinChallenge(challengeId: String, groupName: String = "Group Challenge", tasksLeftCount: Long = 0L) {
         val profile = (profileState.value as? DataUiState.Success)?.data
         viewModelScope.launch {
-            repository.joinChallenge(challengeId, profile?.displayName ?: "Iron Athlete")
-                .onSuccess { _events.tryEmit("You joined the challenge!") }
-                .onFailure { err -> _events.tryEmit("Join failed: ${err.localizedMessage ?: "error"}") }
+            repository.joinChallenge(
+                challengeId = challengeId,
+                displayName = profile?.displayName ?: "Iron Athlete",
+                groupName = groupName,
+                tasksLeftCount = tasksLeftCount
+            ).onSuccess {
+                _selectedChallengeId.value = challengeId
+                _events.tryEmit("You joined \"$groupName\"! Group notified.")
+            }.onFailure { err ->
+                _events.tryEmit("Join failed: ${err.localizedMessage ?: "error"}")
+            }
+        }
+    }
+
+    fun addChallengeTask(challengeId: String, groupName: String, title: String, targetLabel: String, dayNumber: Int) {
+        val profile = (profileState.value as? DataUiState.Success)?.data
+        val uid = profile?.userId.orEmpty()
+        val tasksNow = selectedChallengeTasks.value.size.toLong()
+        val myDoneNow = selectedChallengeCompletions.value.count { it.userId == uid }.toLong()
+        val leftAfter = (tasksNow + 1L - myDoneNow).coerceAtLeast(1L)
+        viewModelScope.launch {
+            repository.addChallengeTask(
+                challengeId = challengeId,
+                groupName = groupName,
+                actorName = profile?.displayName ?: "Iron Athlete",
+                title = title,
+                targetLabel = targetLabel,
+                dayNumber = dayNumber,
+                tasksLeftAfterAdd = leftAfter
+            ).onSuccess {
+                _events.tryEmit("Added \"$title\" to $groupName!")
+            }.onFailure { err ->
+                _events.tryEmit("Could not add activity: ${err.localizedMessage ?: "error"}")
+            }
+        }
+    }
+
+    fun deleteChallengeTask(challengeId: String, taskId: String) {
+        viewModelScope.launch {
+            repository.deleteChallengeTask(challengeId, taskId)
+                .onSuccess { _events.tryEmit("Activity removed") }
+                .onFailure { err -> _events.tryEmit("Delete failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun toggleChallengeTask(challengeId: String, groupName: String, task: ChallengeTask, markDone: Boolean) {
+        val profile = (profileState.value as? DataUiState.Success)?.data
+        val uid = profile?.userId.orEmpty()
+        val totalTasks = selectedChallengeTasks.value.size.toLong()
+        val myDoneBefore = selectedChallengeCompletions.value.count { it.userId == uid }.toLong()
+        val nextDone = if (markDone) (myDoneBefore + 1L).coerceAtLeast(1L) else (myDoneBefore - 1L).coerceAtLeast(0L)
+        val leftAfter = (totalTasks - nextDone).coerceAtLeast(0L)
+        viewModelScope.launch {
+            repository.toggleChallengeTaskCompletion(
+                challengeId = challengeId,
+                groupName = groupName,
+                taskId = task.id,
+                taskTitle = task.title,
+                userName = profile?.displayName ?: "Iron Athlete",
+                markDone = markDone,
+                totalTasks = totalTasks,
+                myCompletedBefore = myDoneBefore
+            ).onSuccess {
+                _events.tryEmit(
+                    if (markDone) {
+                        "Completed \"${task.title}\" • $leftAfter left to go! Group notified."
+                    } else {
+                        "Unchecked \"${task.title}\" • $leftAfter left to go."
+                    }
+                )
+            }.onFailure { err ->
+                _events.tryEmit("Update failed: ${err.localizedMessage ?: "error"}")
+            }
         }
     }
 
     override fun onCleared() {
         timerJob?.cancel()
+        watchedEventJobs.values.forEach { it.cancel() }
+        watchedEventJobs.clear()
         super.onCleared()
     }
 }

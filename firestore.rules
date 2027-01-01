@@ -34,7 +34,14 @@ service cloud.firestore {
     }
 
     function isValidFocusArea(area) {
-      return area in ['FULL_BODY', 'ABS', 'CHEST', 'BACK', 'LEGS'];
+      return area in ['FULL_BODY', 'ABS', 'CHEST', 'BACK', 'SHOULDERS', 'ARMS', 'LEGS', 'CARDIO'];
+    }
+
+    function isChallengeMember(challengeId) {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/challenges/$(challengeId)/participants/$(request.auth.uid)) ||
+        existsAfter(/databases/$(database)/documents/challenges/$(challengeId)/participants/$(request.auth.uid))
+      );
     }
 
     function isValidLevel(level) {
@@ -154,6 +161,33 @@ service cloud.firestore {
       return data.userId is string && data.userId == request.auth.uid &&
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
              data.progressValue is int && data.progressValue >= 0 && data.progressValue <= 100000;
+    }
+
+    function isValidChallengeTask(data) {
+      return data.challengeId is string && data.challengeId.size() >= 1 && data.challengeId.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.targetLabel is string && data.targetLabel.size() >= 0 && data.targetLabel.size() <= 60 &&
+             data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 365 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 60;
+    }
+
+    function isValidChallengeCompletion(data) {
+      return data.challengeId is string && data.challengeId.size() >= 1 && data.challengeId.size() <= 128 &&
+             data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 128 &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 80 &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 60;
+    }
+
+    function isValidChallengeActivityEvent(data) {
+      return data.challengeId is string && data.challengeId.size() >= 1 && data.challengeId.size() <= 128 &&
+             data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 60 &&
+             data.eventType in ['JOINED', 'TASK_ADDED', 'TASK_COMPLETED', 'TASK_UNCOMPLETED'] &&
+             data.actorUid is string && data.actorUid == request.auth.uid &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60 &&
+             data.taskTitle is string && data.taskTitle.size() >= 0 && data.taskTitle.size() <= 80 &&
+             data.tasksLeftCount is int && data.tasksLeftCount >= 0 && data.tasksLeftCount <= 1000;
     }
 
     function isValidAppUsage(data) {
@@ -420,6 +454,65 @@ service cloud.firestore {
 
         allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(participantUid) &&
                          request.auth.uid == participantUid;
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isSignedIn() && isValidId(challengeId) && isValidId(taskId);
+        allow list: if isSignedIn() && isValidId(challengeId);
+
+        allow create: if isChallengeMember(challengeId) && isValidId(challengeId) && isValidId(taskId) &&
+                         incoming().challengeId == challengeId &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['challengeId', 'title', 'targetLabel', 'dayNumber', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['challengeId', 'title', 'targetLabel', 'dayNumber', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidChallengeTask(incoming());
+
+        allow update: if isSignedIn() && isValidId(challengeId) && isValidId(taskId) &&
+                         existing().createdByUid == request.auth.uid &&
+                         incoming().challengeId == existing().challengeId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'targetLabel', 'dayNumber', 'updatedAt']) &&
+                         isValidChallengeTask(incoming());
+
+        allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(taskId) &&
+                         existing().createdByUid == request.auth.uid;
+      }
+
+      match /completions/{completionId} {
+        allow get: if isSignedIn() && isValidId(challengeId) && isValidId(completionId);
+        allow list: if isSignedIn() && isValidId(challengeId);
+
+        allow create: if isChallengeMember(challengeId) && isValidId(challengeId) && isValidId(completionId) &&
+                         incoming().challengeId == challengeId &&
+                         incoming().keys().hasAll(['challengeId', 'taskId', 'taskTitle', 'userId', 'userName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['challengeId', 'taskId', 'taskTitle', 'userId', 'userName', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidTimestampField(incoming().updatedAt) &&
+                         isValidChallengeCompletion(incoming());
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(challengeId) && isValidId(completionId) &&
+                         existing().userId == request.auth.uid;
+      }
+
+      match /activityEvents/{eventId} {
+        allow get: if isSignedIn() && isValidId(challengeId) && isValidId(eventId);
+        allow list: if isSignedIn() && isValidId(challengeId);
+
+        allow create: if isChallengeMember(challengeId) && isValidId(challengeId) && isValidId(eventId) &&
+                         incoming().challengeId == challengeId &&
+                         incoming().keys().hasAll(['challengeId', 'groupName', 'eventType', 'actorUid', 'actorName', 'taskTitle', 'tasksLeftCount', 'createdAt']) &&
+                         incoming().keys().hasOnly(['challengeId', 'groupName', 'eventType', 'actorUid', 'actorName', 'taskTitle', 'tasksLeftCount', 'createdAt']) &&
+                         isValidTimestampField(incoming().createdAt) &&
+                         isValidChallengeActivityEvent(incoming());
+
+        allow update: if false;
+        allow delete: if false;
       }
     }
 

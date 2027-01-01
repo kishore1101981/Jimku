@@ -273,6 +273,61 @@ data class ChallengeParticipant(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
+data class ChallengeTask(
+    @DocumentId val id: String = "",
+    val challengeId: String = "",
+    val title: String = "",
+    val targetLabel: String = "",
+    val dayNumber: Long = 1L,
+    val createdByUid: String = "",
+    val createdByName: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ChallengeCompletion(
+    @DocumentId val id: String = "",
+    val challengeId: String = "",
+    val taskId: String = "",
+    val taskTitle: String = "",
+    val userId: String = "",
+    val userName: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ChallengeActivityEvent(
+    @DocumentId val id: String = "",
+    val challengeId: String = "",
+    val groupName: String = "",
+    val eventType: String = "TASK_COMPLETED",
+    val actorUid: String = "",
+    val actorName: String = "",
+    val taskTitle: String = "",
+    val tasksLeftCount: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+data class GroupChallengeDetail(
+    val challenge: Challenge,
+    val participants: List<ChallengeParticipant> = emptyList(),
+    val tasks: List<ChallengeTask> = emptyList(),
+    val completions: List<ChallengeCompletion> = emptyList(),
+    val events: List<ChallengeActivityEvent> = emptyList()
+) {
+    fun pendingDaysLeft(nowMs: Long = System.currentTimeMillis()): Long {
+        val startMs = challenge.createdAt?.toDate()?.time ?: nowMs
+        val elapsedDays = ((nowMs - startMs).coerceAtLeast(0L) / 86_400_000L)
+        return (challenge.durationDays - elapsedDays).coerceAtLeast(0L)
+    }
+}
+
 data class MealMacroEstimate(
     val mealName: String,
     val calories: Int,

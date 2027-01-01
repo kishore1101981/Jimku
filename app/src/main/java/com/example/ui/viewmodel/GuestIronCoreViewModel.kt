@@ -6,6 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActiveSetState
 import com.example.data.Challenge
+import com.example.data.ChallengeActivityEvent
+import com.example.data.ChallengeCompletion
+import com.example.data.ChallengeParticipant
+import com.example.data.ChallengeTask
 import com.example.data.DifficultyLevel
 import com.example.data.ExerciseCatalog
 import com.example.data.FeedPost
@@ -131,10 +135,39 @@ class GuestIronCoreViewModel(
                 targetLabel = "30 sessions",
                 focusArea = FocusArea.ABS.wireName,
                 durationDays = 30L,
-                participantsCount = 42L
+                participantsCount = 2L
             )
         )
     )
+
+    val selectedChallengeId = MutableStateFlow<String?>(null)
+    val challengeParticipants = MutableStateFlow(
+        listOf(
+            ChallengeParticipant(id = "ironcore_demo", userId = "ironcore_demo", displayName = "Coach", progressValue = 1L),
+            ChallengeParticipant(id = "guest", userId = "guest", displayName = "Guest Lifter", progressValue = 0L)
+        )
+    )
+    val challengeTasks = MutableStateFlow(
+        listOf(
+            ChallengeTask(id = "gt_1", challengeId = "guest_sample_ch", title = "Core Plank Hold", targetLabel = "3 x 60 sec", dayNumber = 1L, createdByUid = "ironcore_demo", createdByName = "Coach"),
+            ChallengeTask(id = "gt_2", challengeId = "guest_sample_ch", title = "Controlled Crunches", targetLabel = "4 x 20 reps", dayNumber = 2L, createdByUid = "ironcore_demo", createdByName = "Coach"),
+            ChallengeTask(id = "gt_3", challengeId = "guest_sample_ch", title = "Leg Raises", targetLabel = "3 x 15 reps", dayNumber = 3L, createdByUid = "ironcore_demo", createdByName = "Coach")
+        )
+    )
+    val challengeCompletions = MutableStateFlow(
+        listOf(
+            ChallengeCompletion(id = "gt_1_ironcore_demo", challengeId = "guest_sample_ch", taskId = "gt_1", taskTitle = "Core Plank Hold", userId = "ironcore_demo", userName = "Coach")
+        )
+    )
+    val challengeEvents = MutableStateFlow(
+        listOf(
+            ChallengeActivityEvent(id = "ge_1", challengeId = "guest_sample_ch", groupName = "30-Day Core Furnace", eventType = "TASK_COMPLETED", actorUid = "ironcore_demo", actorName = "Coach", taskTitle = "Core Plank Hold", tasksLeftCount = 2L)
+        )
+    )
+
+    fun selectChallenge(challengeId: String?) {
+        selectedChallengeId.value = challengeId
+    }
 
     private val _mealScanState = MutableStateFlow<MealScanUiState>(MealScanUiState.Idle)
     val mealScanState: StateFlow<MealScanUiState> = _mealScanState.asStateFlow()
@@ -431,9 +464,10 @@ class GuestIronCoreViewModel(
     }
 
     fun createChallenge(title: String, desc: String, target: String, area: FocusArea, days: Int) {
+        val id = "guest_ch_${UUID.randomUUID().toString().take(8)}"
         challenges.value = listOf(
             Challenge(
-                id = "guest_ch_${UUID.randomUUID().toString().take(8)}",
+                id = id,
                 userId = "guest",
                 creatorName = profile.value.displayName,
                 visibility = "public",
@@ -445,14 +479,87 @@ class GuestIronCoreViewModel(
                 participantsCount = 1L
             )
         ) + challenges.value
+        challengeParticipants.value = listOf(
+            ChallengeParticipant(id = "guest", userId = "guest", displayName = profile.value.displayName, progressValue = 0L)
+        ) + challengeParticipants.value.filterNot { it.userId == "guest" }
+        selectedChallengeId.value = id
         _events.tryEmit("Challenge created locally (sign in to share live)!")
     }
 
-    fun joinChallenge(challengeId: String) {
+    fun joinChallenge(challengeId: String, groupName: String = "Group Challenge") {
         challenges.value = challenges.value.map { ch ->
             if (ch.id == challengeId) ch.copy(participantsCount = ch.participantsCount + 1L) else ch
         }
-        _events.tryEmit("Joined locally! Sign in with Google to sync leaderboards.")
+        selectedChallengeId.value = challengeId
+        _events.tryEmit("Joined \"$groupName\" locally! Sign in with Google to notify other members live.")
+    }
+
+    fun addChallengeTask(challengeId: String, groupName: String, title: String, targetLabel: String, dayNumber: Int) {
+        val tId = "gt_${UUID.randomUUID().toString().take(8)}"
+        challengeTasks.value = challengeTasks.value + ChallengeTask(
+            id = tId,
+            challengeId = challengeId,
+            title = title,
+            targetLabel = targetLabel,
+            dayNumber = dayNumber.toLong(),
+            createdByUid = "guest",
+            createdByName = profile.value.displayName
+        )
+        challengeEvents.value = listOf(
+            ChallengeActivityEvent(
+                id = "ge_${UUID.randomUUID().toString().take(8)}",
+                challengeId = challengeId,
+                groupName = groupName,
+                eventType = "TASK_ADDED",
+                actorUid = "guest",
+                actorName = profile.value.displayName,
+                taskTitle = title,
+                tasksLeftCount = challengeTasks.value.count { it.challengeId == challengeId }.toLong()
+            )
+        ) + challengeEvents.value
+        _events.tryEmit("Added \"$title\" locally!")
+    }
+
+    fun deleteChallengeTask(taskId: String) {
+        challengeTasks.value = challengeTasks.value.filterNot { it.id == taskId }
+        challengeCompletions.value = challengeCompletions.value.filterNot { it.taskId == taskId }
+    }
+
+    fun toggleChallengeTask(challengeId: String, groupName: String, task: ChallengeTask, markDone: Boolean) {
+        val compId = "${task.id}_guest"
+        challengeCompletions.value = if (markDone) {
+            listOf(
+                ChallengeCompletion(
+                    id = compId,
+                    challengeId = challengeId,
+                    taskId = task.id,
+                    taskTitle = task.title,
+                    userId = "guest",
+                    userName = profile.value.displayName
+                )
+            ) + challengeCompletions.value.filterNot { it.id == compId }
+        } else {
+            challengeCompletions.value.filterNot { it.id == compId }
+        }
+        val total = challengeTasks.value.count { it.challengeId == challengeId }.toLong()
+        val done = challengeCompletions.value.count { it.challengeId == challengeId && it.userId == "guest" }.toLong()
+        val left = (total - done).coerceAtLeast(0L)
+        challengeParticipants.value = challengeParticipants.value.map {
+            if (it.userId == "guest") it.copy(progressValue = done) else it
+        }
+        challengeEvents.value = listOf(
+            ChallengeActivityEvent(
+                id = "ge_${UUID.randomUUID().toString().take(8)}",
+                challengeId = challengeId,
+                groupName = groupName,
+                eventType = if (markDone) "TASK_COMPLETED" else "TASK_UNCOMPLETED",
+                actorUid = "guest",
+                actorName = profile.value.displayName,
+                taskTitle = task.title,
+                tasksLeftCount = left
+            )
+        ) + challengeEvents.value
+        _events.tryEmit(if (markDone) "Completed \"${task.title}\" • $left left to go!" else "Unchecked \"${task.title}\"")
     }
 
     fun unlockPro() {

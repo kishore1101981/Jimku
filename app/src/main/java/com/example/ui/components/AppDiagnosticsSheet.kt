@@ -61,16 +61,27 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.4",
+        buildLabel = "Build 26",
+        dateLabel = "Latest",
+        title = "Group Challenge Trackers & Zero-Clutter Auto Updates",
+        highlights = listOf(
+            "Group challenges now track shared activities inside each group, showing who completed what and how many tasks remain.",
+            "Members receive live app notifications with group name, teammate name, completed task, and remaining count, plus a daily 9:00 AM pending-days reminder.",
+            "Updates download automatically in the background with a 1-tap Install button once ready, and older/installed APK files are deleted automatically to keep storage clean."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.3",
         buildLabel = "Build 25",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Built-In Optical Heart Rate Capture",
         highlights = listOf(
             "Tap the Heart Rate card on Home (marked with the fingerprint icon) to capture your live pulse using the rear camera and flash.",
             "Includes real finger-contact detection, a live PPG waveform graph, automatic saving of measured BPM, and full hardware heart-rate sensor support when available.",
             "Explains clearly why Android locks the under-display fingerprint scanner to system unlock only and requests camera access only when you scan."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.2",

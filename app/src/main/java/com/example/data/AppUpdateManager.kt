@@ -557,6 +557,33 @@ class JimkuAppUpdateController(private val context: Context) {
         }
     }
 
+    /**
+     * Deletes every already-installed or older Jimku Polam APK from Downloads and keeps at most
+     * one single newest pending update APK so storage never accumulates across updates.
+     */
+    fun cleanupAllOldInstalledApks(): Int {
+        val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return 0
+        val allApks = listDownloadedJimkuApks()
+        if (allApks.isEmpty()) return 0
+        val newerApks = allApks.filter { rec ->
+            isTagNewerThanInstalled(rec.fileName) || isTagNewerThanInstalled(rec.title)
+        }
+        val keepId = newerApks.firstOrNull()?.downloadId ?: -1L
+        val toRemove = allApks
+            .filter { it.downloadId != keepId }
+            .map { it.downloadId }
+            .toLongArray()
+        if (keepId == -1L) {
+            clearDownloadedRecord()
+        }
+        if (toRemove.isEmpty()) return 0
+        return try {
+            dm.remove(*toRemove)
+        } catch (_: Exception) {
+            0
+        }
+    }
+
     private fun queryDownloadSuccessBytes(downloadId: Long): Long? {
         if (downloadId <= 0L) return null
         val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return null
@@ -711,7 +738,7 @@ class JimkuAppUpdateController(private val context: Context) {
     private fun checkGitHubFallback(
         playConnected: Boolean,
         githubRepoOverride: String?,
-        autoStartSilentDownload: Boolean = false
+        autoStartSilentDownload: Boolean = true
     ) {
         val repo = GitHubReleaseChecker.resolveEffectiveRepo(appContext, githubRepoOverride)
         if (repo.isEmpty()) {
@@ -749,6 +776,7 @@ class JimkuAppUpdateController(private val context: Context) {
                 }
                 if (existingPair != null) {
                     val (existingId, existingBytes) = existingPair
+                    cleanupOlderDuplicateDownloads(keepDownloadId = existingId)
                     val resolvedFile = savedFile.ifBlank { safeCandidateName }
                     saveDownloadedRecord(
                         downloadId = existingId,
@@ -795,6 +823,7 @@ class JimkuAppUpdateController(private val context: Context) {
                 }
             } else if (release != null) {
                 clearDownloadedRecord()
+                cleanupAllOldInstalledApks()
                 _state.value = AppUpdateUiState.UpToDate(
                     versionName = BuildConfig.VERSION_NAME,
                     versionCode = BuildConfig.VERSION_CODE,
@@ -821,7 +850,7 @@ class JimkuAppUpdateController(private val context: Context) {
         launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
         githubRepoOverride: String? = null,
         usePlayStore: Boolean = false,
-        autoStartSilentDownload: Boolean = autoStartFlexible,
+        autoStartSilentDownload: Boolean = true,
         forceCheck: Boolean = false,
         onPlayUnavailable: ((String) -> Unit)? = null
     ) {

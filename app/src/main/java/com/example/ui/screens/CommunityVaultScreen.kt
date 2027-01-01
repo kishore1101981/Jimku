@@ -92,6 +92,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.data.Challenge
+import com.example.data.ChallengeActivityEvent
+import com.example.data.ChallengeCompletion
+import com.example.data.ChallengeParticipant
+import com.example.data.ChallengeTask
 import com.example.data.Exercise
 import com.example.data.FeedPost
 import com.example.data.FocusArea
@@ -113,6 +117,7 @@ import com.example.ui.components.ConnectedUserInfoCard
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.GlassPillTag
+import com.example.ui.components.GroupChallengeDetailSheet
 import com.example.ui.components.IronCard
 import com.example.ui.components.sampleExerciseForFocus
 import com.example.ui.components.signOutUser
@@ -150,7 +155,17 @@ fun CommunityVaultScreen(
     onToggleLike: (String) -> Unit,
     onDeletePost: (String) -> Unit,
     onCreateChallenge: (String, String, String, FocusArea, Int) -> Unit,
-    onJoinChallenge: (String) -> Unit,
+    onJoinChallenge: (challengeId: String, groupName: String, tasksLeft: Long) -> Unit,
+    selectedChallengeId: String? = null,
+    challengeParticipants: List<ChallengeParticipant> = emptyList(),
+    challengeTasks: List<ChallengeTask> = emptyList(),
+    challengeCompletions: List<ChallengeCompletion> = emptyList(),
+    challengeEvents: List<ChallengeActivityEvent> = emptyList(),
+    onSelectChallenge: (String?) -> Unit = {},
+    onAddChallengeTask: (challengeId: String, groupName: String, title: String, targetLabel: String, dayNumber: Int) -> Unit = { _, _, _, _, _ -> },
+    onDeleteChallengeTask: (challengeId: String, taskId: String) -> Unit = { _, _ -> },
+    onToggleChallengeTask: (challengeId: String, groupName: String, task: ChallengeTask, markDone: Boolean) -> Unit = { _, _, _, _ -> },
+    onSendTestGroupReminder: (Challenge) -> Unit = {},
     onAddProgressPhoto: (String, String, Double, Int) -> Unit,
     onUnlockProCoffee: () -> Unit,
     onToggleReminder: (Boolean) -> Unit,
@@ -338,8 +353,17 @@ fun CommunityVaultScreen(
                             val chSample = remember(ch.focusArea) {
                                 sampleExerciseForFocus(FocusArea.fromWire(ch.focusArea))
                             }
+                            val startMs = ch.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+                            val elapsedDays = ((System.currentTimeMillis() - startMs).coerceAtLeast(0L) / 86_400_000L)
+                            val daysLeft = (ch.durationDays - elapsedDays).coerceAtLeast(0L)
                             IronCard(borderColor = SteelCyan.copy(alpha = 0.3f)) {
-                                Column(modifier = Modifier.padding(16.dp)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSelectChallenge(ch.id) }
+                                        .padding(16.dp)
+                                        .testTag("challenge_card_${ch.id}")
+                                ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -351,55 +375,61 @@ fun CommunityVaultScreen(
                                             onClick = { sampleExercise = chSample }
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("${FocusArea.fromWire(ch.focusArea).label.uppercase()} • ${ch.durationDays} DAYS", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                                            Text(
+                                                "${FocusArea.fromWire(ch.focusArea).label.uppercase()} • $daysLeft DAYS LEFT",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = SteelCyan
+                                            )
                                             Text(ch.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
                                     Text(ch.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = "${ch.participantsCount} members • Goal: ${ch.targetLabel} • Tap to track activities",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NeonVolt
+                                    )
                                     Spacer(Modifier.height(10.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "${ch.participantsCount} athletes • Target: ${ch.targetLabel}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = NeonVolt,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    shareChallengeDraft = ShareChallengeInfo(
-                                                        id = ch.id,
-                                                        title = ch.title,
-                                                        description = ch.description,
-                                                        targetLabel = ch.targetLabel,
-                                                        focusLabel = FocusArea.fromWire(ch.focusArea).label,
-                                                        durationDays = ch.durationDays.toInt()
-                                                    )
-                                                },
-                                                modifier = Modifier
-                                                    .height(48.dp)
-                                                    .testTag("challenge_share_btn_${ch.id}")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Share,
-                                                    contentDescription = "Share challenge invite link",
-                                                    modifier = Modifier.size(18.dp)
+                                        OutlinedButton(
+                                            onClick = {
+                                                shareChallengeDraft = ShareChallengeInfo(
+                                                    id = ch.id,
+                                                    title = ch.title,
+                                                    description = ch.description,
+                                                    targetLabel = ch.targetLabel,
+                                                    focusLabel = FocusArea.fromWire(ch.focusArea).label,
+                                                    durationDays = ch.durationDays.toInt()
                                                 )
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("Share")
-                                            }
-                                            Button(
-                                                onClick = { onJoinChallenge(ch.id) },
-                                                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                                                modifier = Modifier.height(48.dp)
-                                            ) {
-                                                Text("JOIN")
-                                            }
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .testTag("challenge_share_btn_${ch.id}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Share,
+                                                contentDescription = "Share challenge invite link",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Share")
+                                        }
+                                        Button(
+                                            onClick = { onSelectChallenge(ch.id) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .testTag("challenge_open_btn_${ch.id}")
+                                        ) {
+                                            Text("OPEN GROUP")
                                         }
                                     }
                                 }
@@ -904,6 +934,44 @@ fun CommunityVaultScreen(
         ChallengeShareDialog(
             info = draft,
             onDismiss = { shareChallengeDraft = null }
+        )
+    }
+
+    val activeChallenge = remember(selectedChallengeId, challenges) {
+        selectedChallengeId?.let { id -> challenges.firstOrNull { it.id == id } }
+    }
+    if (activeChallenge != null) {
+        GroupChallengeDetailSheet(
+            challenge = activeChallenge,
+            currentUid = currentUid ?: (profile?.userId ?: "guest"),
+            participants = challengeParticipants,
+            tasks = challengeTasks,
+            completions = challengeCompletions,
+            events = challengeEvents,
+            onJoin = {
+                onJoinChallenge(activeChallenge.id, activeChallenge.title, challengeTasks.size.toLong())
+            },
+            onShare = {
+                shareChallengeDraft = ShareChallengeInfo(
+                    id = activeChallenge.id,
+                    title = activeChallenge.title,
+                    description = activeChallenge.description,
+                    targetLabel = activeChallenge.targetLabel,
+                    focusLabel = FocusArea.fromWire(activeChallenge.focusArea).label,
+                    durationDays = activeChallenge.durationDays.toInt()
+                )
+            },
+            onAddTask = { title, targetLabel, dayNum ->
+                onAddChallengeTask(activeChallenge.id, activeChallenge.title, title, targetLabel, dayNum)
+            },
+            onDeleteTask = { taskId ->
+                onDeleteChallengeTask(activeChallenge.id, taskId)
+            },
+            onToggleTask = { task, markDone ->
+                onToggleChallengeTask(activeChallenge.id, activeChallenge.title, task, markDone)
+            },
+            onSendTestReminder = { onSendTestGroupReminder(activeChallenge) },
+            onDismiss = { onSelectChallenge(null) }
         )
     }
 

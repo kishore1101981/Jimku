@@ -716,6 +716,103 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         )
     }
 
+    private fun starterTasksForFocus(focusArea: FocusArea, defaultTarget: String): List<Triple<String, String, Long>> =
+        when (focusArea) {
+            FocusArea.CHEST -> listOf(
+                Triple("Warm-up Push-ups", "3 sets x 15 reps", 1L),
+                Triple("Bench / Floor Press", defaultTarget.ifBlank { "4 sets x 10 reps" }, 2L),
+                Triple("Incline Push-ups Finisher", "3 sets to form failure", 3L)
+            )
+            FocusArea.ABS -> listOf(
+                Triple("Core Plank Hold", "3 sets x 60 sec", 1L),
+                Triple("Controlled Crunches", "4 sets x 20 reps", 2L),
+                Triple("Hanging / Lying Leg Raises", "3 sets x 15 reps", 3L)
+            )
+            FocusArea.BACK -> listOf(
+                Triple("Pull-ups or Rows", "4 sets x 10 reps", 1L),
+                Triple("Postural Scapular Pulls", "3 sets x 12 reps", 2L),
+                Triple("Deadlift / Hinge Session", defaultTarget.ifBlank { "3 sets x 8 reps" }, 3L)
+            )
+            FocusArea.SHOULDERS -> listOf(
+                Triple("Overhead Press", "4 sets x 10 reps", 1L),
+                Triple("Lateral Raises", "3 sets x 15 reps", 2L),
+                Triple("Face Pulls / Rear Delts", "3 sets x 15 reps", 3L)
+            )
+            FocusArea.ARMS -> listOf(
+                Triple("Strict Bicep Curls", "4 sets x 12 reps", 1L),
+                Triple("Tricep Dips / Extensions", "4 sets x 12 reps", 2L),
+                Triple("Hammer Curl Finisher", "3 sets x 15 reps", 3L)
+            )
+            FocusArea.LEGS -> listOf(
+                Triple("Bodyweight / Barbell Squats", "4 sets x 12 reps", 1L),
+                Triple("Walking Lunges", "3 sets x 20 steps", 2L),
+                Triple("Calf Raises & Mobility", "3 sets x 20 reps", 3L)
+            )
+            FocusArea.CARDIO -> listOf(
+                Triple("Brisk Walk / Jog", "20 minutes steady pace", 1L),
+                Triple("Interval Burpees / Jacks", "4 rounds x 45 sec", 2L),
+                Triple("Step Goal Check-in", defaultTarget.ifBlank { "8,000 steps" }, 3L)
+            )
+            FocusArea.FULL_BODY -> listOf(
+                Triple("Warm-up Mobility & Squats", "3 sets x 15 reps", 1L),
+                Triple("Push-up & Row Superset", "4 sets x 12 reps", 2L),
+                Triple("Core Finisher & Steps", defaultTarget.ifBlank { "20 min active work" }, 3L)
+            )
+        }
+
+    fun observeChallengeParticipants(challengeId: String): Flow<List<ChallengeParticipant>> = flow {
+        val uid = requireUserId()
+        require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+        val path = "challenges/$challengeId/participants"
+        emitAll(
+            db.collection("challenges").document(challengeId).collection("participants")
+                .orderBy("progressValue", Query.Direction.DESCENDING)
+                .snapshots()
+                .map { it.toObjects(ChallengeParticipant::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .handleStreamErrors(uid, path, OperationType.LIST)
+        )
+    }
+
+    fun observeChallengeTasks(challengeId: String): Flow<List<ChallengeTask>> = flow {
+        val uid = requireUserId()
+        require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+        val path = "challenges/$challengeId/tasks"
+        emitAll(
+            db.collection("challenges").document(challengeId).collection("tasks")
+                .orderBy("dayNumber", Query.Direction.ASCENDING)
+                .snapshots()
+                .map { it.toObjects(ChallengeTask::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .handleStreamErrors(uid, path, OperationType.LIST)
+        )
+    }
+
+    fun observeChallengeCompletions(challengeId: String): Flow<List<ChallengeCompletion>> = flow {
+        val uid = requireUserId()
+        require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+        val path = "challenges/$challengeId/completions"
+        emitAll(
+            db.collection("challenges").document(challengeId).collection("completions")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .snapshots()
+                .map { it.toObjects(ChallengeCompletion::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .handleStreamErrors(uid, path, OperationType.LIST)
+        )
+    }
+
+    fun observeChallengeEvents(challengeId: String): Flow<List<ChallengeActivityEvent>> = flow {
+        val uid = requireUserId()
+        require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+        val path = "challenges/$challengeId/activityEvents"
+        emitAll(
+            db.collection("challenges").document(challengeId).collection("activityEvents")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(40)
+                .snapshots()
+                .map { it.toObjects(ChallengeActivityEvent::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .handleStreamErrors(uid, path, OperationType.LIST)
+        )
+    }
+
     suspend fun createChallenge(
         creatorName: String,
         title: String,
@@ -723,7 +820,7 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         targetLabel: String,
         focusArea: FocusArea,
         durationDays: Int
-    ): Result<Unit> {
+    ): Result<String> {
         var path = "challenges"
         return try {
             val uid = requireUserId()
@@ -731,19 +828,23 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
             require(cleanTitle.length >= 3 && cleanTitle.length <= 60) { "Title must be 3-60 chars" }
             val cleanDesc = description.trim()
             require(cleanDesc.length >= 3 && cleanDesc.length <= 240) { "Description must be 3-240 chars" }
-            val chRef = db.collection("challenges").document("ch_${UUID.randomUUID().toString().replace("-", "").take(16)}")
+            val safeName = creatorName.trim().ifBlank { "Iron Athlete" }.take(60)
+            val safeTarget = targetLabel.trim().ifBlank { "30 workouts" }.take(40)
+            val chId = "ch_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+            val chRef = db.collection("challenges").document(chId)
             path = chRef.path
             val partRef = chRef.collection("participants").document(uid)
+            val starterTasks = starterTasksForFocus(focusArea, safeTarget)
             val batch = db.batch()
             batch.set(
                 chRef,
                 mapOf(
                     "userId" to uid,
-                    "creatorName" to creatorName.trim().ifBlank { "Iron Athlete" }.take(60),
+                    "creatorName" to safeName,
                     "visibility" to "public",
                     "title" to cleanTitle,
                     "description" to cleanDesc,
-                    "targetLabel" to targetLabel.trim().ifBlank { "30 workouts" }.take(40),
+                    "targetLabel" to safeTarget,
                     "focusArea" to focusArea.wireName,
                     "durationDays" to durationDays.coerceIn(1, 365).toLong(),
                     "participantsCount" to 1L,
@@ -755,14 +856,44 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
                 partRef,
                 mapOf(
                     "userId" to uid,
-                    "displayName" to creatorName.trim().ifBlank { "Iron Athlete" }.take(60),
+                    "displayName" to safeName,
                     "progressValue" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
+            starterTasks.forEachIndexed { idx, (taskTitle, taskTarget, dayNum) ->
+                val taskRef = chRef.collection("tasks").document("task_${idx + 1}_${UUID.randomUUID().toString().take(8)}")
+                batch.set(
+                    taskRef,
+                    mapOf(
+                        "challengeId" to chId,
+                        "title" to taskTitle.take(80),
+                        "targetLabel" to taskTarget.take(60),
+                        "dayNumber" to dayNum.coerceIn(1L, 365L),
+                        "createdByUid" to uid,
+                        "createdByName" to safeName,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            val eventRef = chRef.collection("activityEvents").document("ev_${UUID.randomUUID().toString().replace("-", "").take(16)}")
+            batch.set(
+                eventRef,
+                mapOf(
+                    "challengeId" to chId,
+                    "groupName" to cleanTitle.take(60),
+                    "eventType" to "JOINED",
+                    "actorUid" to uid,
+                    "actorName" to safeName,
+                    "taskTitle" to "",
+                    "tasksLeftCount" to starterTasks.size.toLong(),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
             batch.commit().await()
-            Result.success(Unit)
+            Result.success(chId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -771,11 +902,18 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun joinChallenge(challengeId: String, displayName: String): Result<Unit> {
+    suspend fun joinChallenge(
+        challengeId: String,
+        displayName: String,
+        groupName: String = "Group Challenge",
+        tasksLeftCount: Long = 0L
+    ): Result<Unit> {
         var path = "challenges/$challengeId"
         return try {
             val uid = requireUserId()
             require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+            val safeName = displayName.trim().ifBlank { "Iron Athlete" }.take(60)
+            val safeGroup = groupName.trim().ifBlank { "Group Challenge" }.take(60)
             val chRef = db.collection("challenges").document(challengeId)
             val partRef = chRef.collection("participants").document(uid)
             val existing = partRef.get().await()
@@ -787,7 +925,7 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
                 partRef,
                 mapOf(
                     "userId" to uid,
-                    "displayName" to displayName.trim().ifBlank { "Iron Athlete" }.take(60),
+                    "displayName" to safeName,
                     "progressValue" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -800,12 +938,179 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
+            val eventRef = chRef.collection("activityEvents").document("ev_${UUID.randomUUID().toString().replace("-", "").take(16)}")
+            batch.set(
+                eventRef,
+                mapOf(
+                    "challengeId" to challengeId,
+                    "groupName" to safeGroup,
+                    "eventType" to "JOINED",
+                    "actorUid" to uid,
+                    "actorName" to safeName,
+                    "taskTitle" to "",
+                    "tasksLeftCount" to tasksLeftCount.coerceIn(0L, 1000L),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
             batch.commit().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addChallengeTask(
+        challengeId: String,
+        groupName: String,
+        actorName: String,
+        title: String,
+        targetLabel: String,
+        dayNumber: Int,
+        tasksLeftAfterAdd: Long
+    ): Result<Unit> {
+        var path = "challenges/$challengeId/tasks"
+        return try {
+            val uid = requireUserId()
+            require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+            val cleanTitle = title.trim()
+            require(cleanTitle.length >= 2 && cleanTitle.length <= 80) { "Activity title must be 2-80 chars" }
+            val safeName = actorName.trim().ifBlank { "Iron Athlete" }.take(60)
+            val safeGroup = groupName.trim().ifBlank { "Group Challenge" }.take(60)
+            val chRef = db.collection("challenges").document(challengeId)
+            val taskId = "task_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+            val taskRef = chRef.collection("tasks").document(taskId)
+            path = taskRef.path
+            val eventRef = chRef.collection("activityEvents").document("ev_${UUID.randomUUID().toString().replace("-", "").take(16)}")
+            val batch = db.batch()
+            batch.set(
+                taskRef,
+                mapOf(
+                    "challengeId" to challengeId,
+                    "title" to cleanTitle,
+                    "targetLabel" to targetLabel.trim().take(60),
+                    "dayNumber" to dayNumber.coerceIn(1, 365).toLong(),
+                    "createdByUid" to uid,
+                    "createdByName" to safeName,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                eventRef,
+                mapOf(
+                    "challengeId" to challengeId,
+                    "groupName" to safeGroup,
+                    "eventType" to "TASK_ADDED",
+                    "actorUid" to uid,
+                    "actorName" to safeName,
+                    "taskTitle" to cleanTitle,
+                    "tasksLeftCount" to tasksLeftAfterAdd.coerceIn(0L, 1000L),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteChallengeTask(challengeId: String, taskId: String): Result<Unit> {
+        var path = "challenges/$challengeId/tasks/$taskId"
+        return try {
+            requireUserId()
+            require(isValidDocId(challengeId) && isValidDocId(taskId)) { "Invalid task ID" }
+            db.collection("challenges").document(challengeId).collection("tasks").document(taskId).delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleChallengeTaskCompletion(
+        challengeId: String,
+        groupName: String,
+        taskId: String,
+        taskTitle: String,
+        userName: String,
+        markDone: Boolean,
+        totalTasks: Long,
+        myCompletedBefore: Long
+    ): Result<Unit> {
+        var path = "challenges/$challengeId/completions"
+        return try {
+            val uid = requireUserId()
+            require(isValidDocId(challengeId) && isValidDocId(taskId)) { "Invalid ID" }
+            val safeName = userName.trim().ifBlank { "Iron Athlete" }.take(60)
+            val safeGroup = groupName.trim().ifBlank { "Group Challenge" }.take(60)
+            val safeTask = taskTitle.trim().ifBlank { "Activity" }.take(80)
+            val chRef = db.collection("challenges").document(challengeId)
+            val completionId = "${taskId}_${uid}".take(128)
+            val compRef = chRef.collection("completions").document(completionId)
+            path = compRef.path
+            val partRef = chRef.collection("participants").document(uid)
+            val eventRef = chRef.collection("activityEvents").document("ev_${UUID.randomUUID().toString().replace("-", "").take(16)}")
+
+            val nextCompleted = if (markDone) {
+                (myCompletedBefore + 1L).coerceAtLeast(1L)
+            } else {
+                (myCompletedBefore - 1L).coerceAtLeast(0L)
+            }
+            val tasksLeft = (totalTasks - nextCompleted).coerceIn(0L, 1000L)
+
+            val batch = db.batch()
+            if (markDone) {
+                batch.set(
+                    compRef,
+                    mapOf(
+                        "challengeId" to challengeId,
+                        "taskId" to taskId,
+                        "taskTitle" to safeTask,
+                        "userId" to uid,
+                        "userName" to safeName,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            } else {
+                batch.delete(compRef)
+            }
+            batch.update(
+                partRef,
+                mapOf(
+                    "displayName" to safeName,
+                    "progressValue" to nextCompleted,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                eventRef,
+                mapOf(
+                    "challengeId" to challengeId,
+                    "groupName" to safeGroup,
+                    "eventType" to if (markDone) "TASK_COMPLETED" else "TASK_UNCOMPLETED",
+                    "actorUid" to uid,
+                    "actorName" to safeName,
+                    "taskTitle" to safeTask,
+                    "tasksLeftCount" to tasksLeft,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
