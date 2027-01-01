@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -80,7 +82,9 @@ import kotlinx.coroutines.delay
 
 /**
  * Full-screen looping realistic gym background video with a clean dark readability
- * gradient overlay (replaces the old animated image/beam/particle canvas).
+ * gradient overlay. When the user turns off Background Video Loop in Settings,
+ * video playback stops completely and switches to a matching frosted-glass smoky
+ * charcoal-sage backdrop to keep the same visual aesthetic while saving battery.
  */
 @Composable
 fun AnimatedGymBackdrop(
@@ -93,26 +97,125 @@ fun AnimatedGymBackdrop(
     val customBackdropPath = if (introSettings.useCustomForBackdrop) introSettings.activeCustomPath else null
 
     Box(modifier = modifier.background(IronObsidian)) {
-        RealisticVideoPlayer(
-            videoResId = ExerciseVideoAssets.openingMontageVideoResId,
-            customVideoPath = customBackdropPath,
-            posterResId = R.drawable.ex_poster_chest_press,
-            playing = playing,
-            muted = true,
-            looping = true,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (introSettings.backgroundVideoLoopEnabled) {
+            RealisticVideoPlayer(
+                videoResId = ExerciseVideoAssets.openingMontageVideoResId,
+                customVideoPath = customBackdropPath,
+                posterResId = R.drawable.ex_poster_chest_press,
+                playing = playing,
+                muted = true,
+                looping = true,
+                modifier = Modifier.fillMaxSize()
+            )
 
-        // Clean dark readability vignette gradient over the live looping video
+            // Clean dark readability vignette gradient over the live looping video
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to IronObsidian.copy(alpha = (overlayStrength * 0.72f).coerceIn(0f, 0.94f)),
+                            0.40f to IronObsidian.copy(alpha = (overlayStrength * 0.62f).coerceIn(0f, 0.92f)),
+                            0.78f to IronObsidian.copy(alpha = (overlayStrength * 0.85f).coerceIn(0f, 0.96f)),
+                            1.0f to IronObsidian.copy(alpha = 0.95f)
+                        )
+                    )
+            )
+        } else {
+            FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/**
+ * Static frosted-glass dark smoky charcoal-sage backdrop matching the frosted open-arc
+ * glass aesthetic when the background video loop is stopped in Settings.
+ */
+@Composable
+private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.background(
+            Brush.verticalGradient(
+                0.0f to Color(0xFF101514),
+                0.30f to Color(0xFF1C2522),
+                0.65f to Color(0xFF151C1A),
+                1.0f to Color(0xFF0C100F)
+            )
+        )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            // Soft muted sage-white frosted glow near upper-right
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF9EA89D).copy(alpha = 0.22f),
+                        Color(0xFF5D6A64).copy(alpha = 0.08f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.82f, h * 0.16f),
+                    radius = w * 0.85f
+                ),
+                radius = w * 0.85f,
+                center = Offset(w * 0.82f, h * 0.16f)
+            )
+
+            // Warm subtle smoky amber refraction on upper-left (echoes glass bokeh)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF9B5A40).copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.12f, h * 0.22f),
+                    radius = w * 0.65f
+                ),
+                radius = w * 0.65f,
+                center = Offset(w * 0.12f, h * 0.22f)
+            )
+
+            // Soft center frosted mist bloom
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        FrostedWhite.copy(alpha = 0.11f),
+                        FrostedWhite.copy(alpha = 0.03f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.48f, h * 0.46f),
+                    radius = w * 0.92f
+                ),
+                radius = w * 0.92f,
+                center = Offset(w * 0.48f, h * 0.46f)
+            )
+
+            // Cool deep smoky vignette accent near lower-left
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF3E4B47).copy(alpha = 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.18f, h * 0.82f),
+                    radius = w * 0.78f
+                ),
+                radius = w * 0.78f,
+                center = Offset(w * 0.18f, h * 0.82f)
+            )
+        }
+
+        // Translucent frosted glass sheen layer for crisp foreground readability
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to IronObsidian.copy(alpha = (overlayStrength * 0.72f).coerceIn(0f, 0.94f)),
-                        0.40f to IronObsidian.copy(alpha = (overlayStrength * 0.62f).coerceIn(0f, 0.92f)),
-                        0.78f to IronObsidian.copy(alpha = (overlayStrength * 0.85f).coerceIn(0f, 0.96f)),
-                        1.0f to IronObsidian.copy(alpha = 0.95f)
+                        0.0f to FrostedWhite.copy(alpha = 0.05f),
+                        0.28f to FrostedSurface.copy(alpha = 0.28f),
+                        0.68f to IronObsidian.copy(alpha = 0.56f),
+                        1.0f to IronObsidian.copy(alpha = 0.82f)
                     )
                 )
         )

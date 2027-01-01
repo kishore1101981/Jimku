@@ -478,7 +478,7 @@ class JimkuAppUpdateController(private val context: Context) {
         onPlayUnavailable: ((String) -> Unit)? = null
     ) {
         _state.value = AppUpdateUiState.Checking
-        // Until the app is published on Google Play, always check GitHub Releases directly.
+        // Direct release channel mode: check published releases immediately without Play Store blocking.
         if (!usePlayStore) {
             checkGitHubFallback(playConnected = false, githubRepoOverride = githubRepoOverride)
             return
@@ -614,19 +614,20 @@ class JimkuAppUpdateController(private val context: Context) {
     }
 
     companion object {
-        fun openReleasePage(context: Context, releaseUrl: String) {
-            if (!releaseUrl.startsWith("https://github.com/")) return
+        fun openReleasePage(context: Context, releaseUrl: String): Boolean {
+            if (!releaseUrl.startsWith("https://github.com/")) return false
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(releaseUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            try {
+            return try {
                 context.startActivity(intent)
+                true
             } catch (_: ActivityNotFoundException) {
-                // No browser available
+                false
             }
         }
 
-        fun openDirectApkDownload(context: Context, apkDownloadUrl: String?, fallbackReleaseUrl: String) {
+        fun openDirectApkDownload(context: Context, apkDownloadUrl: String?, fallbackReleaseUrl: String): Boolean {
             val targetUrl = if (!apkDownloadUrl.isNullOrBlank() &&
                 apkDownloadUrl.startsWith("https://github.com/") &&
                 apkDownloadUrl.contains(".apk", ignoreCase = true)
@@ -635,17 +636,17 @@ class JimkuAppUpdateController(private val context: Context) {
             } else {
                 fallbackReleaseUrl
             }
-            openReleasePage(context, targetUrl)
+            return openReleasePage(context, targetUrl)
         }
 
-        fun openReleasesHome(context: Context, repo: String) {
+        fun openReleasesHome(context: Context, repo: String): Boolean {
             val normalized = GitHubReleaseChecker.normalizeRepo(repo)
             val url = if (normalized.isNotEmpty()) {
                 "https://github.com/$normalized/releases"
             } else {
                 "https://github.com"
             }
-            openReleasePage(context, url)
+            return openReleasePage(context, url)
         }
 
         fun openPlayStoreListing(context: Context) {

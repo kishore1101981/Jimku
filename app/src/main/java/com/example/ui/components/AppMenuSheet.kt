@@ -31,7 +31,9 @@ import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Watch
@@ -77,6 +79,9 @@ import com.example.data.UserProfile
 import com.example.data.WearSyncStatus
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.FrostedSurface
+import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurfaceHigh
@@ -413,25 +418,139 @@ fun AppMenuSheet(
                         }
                     }
 
+                    // ---- Frosted-glass Background Video Loop Control ----
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(FrostedSurface)
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = "Background video loop",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FrostedWhite,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (introVideoSettings.backgroundVideoLoopEnabled) {
+                                        "Playing behind app screens. Stop to switch to the frosted glass background."
+                                    } else {
+                                        "Stopped — frosted glass smoky background is active."
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FrostedWhite.copy(alpha = 0.72f)
+                                )
+                            }
+                            Switch(
+                                checked = introVideoSettings.backgroundVideoLoopEnabled,
+                                onCheckedChange = { enabled ->
+                                    IntroVideoManager.setBackgroundVideoLoopEnabled(context, enabled)
+                                    introVideoStatus = if (enabled) {
+                                        "Background video loop resumed."
+                                    } else {
+                                        "Background video loop stopped — frosted glass background active."
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = IronObsidian,
+                                    checkedTrackColor = FrostedWhite,
+                                    uncheckedThumbColor = FrostedWhite.copy(alpha = 0.85f),
+                                    uncheckedTrackColor = IronObsidian.copy(alpha = 0.65f),
+                                    uncheckedBorderColor = FrostedBorder
+                                ),
+                                modifier = Modifier.testTag("settings_bg_video_loop_toggle")
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (introVideoSettings.backgroundVideoLoopEnabled) {
+                                        IronObsidian.copy(alpha = 0.55f)
+                                    } else {
+                                        FrostedWhite.copy(alpha = 0.16f)
+                                    }
+                                )
+                                .border(1.dp, FrostedBorder, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    val next = !introVideoSettings.backgroundVideoLoopEnabled
+                                    IntroVideoManager.setBackgroundVideoLoopEnabled(context, next)
+                                    introVideoStatus = if (next) {
+                                        "Background video loop resumed."
+                                    } else {
+                                        "Background video loop stopped — frosted glass background active."
+                                    }
+                                    onCacheCleared(
+                                        if (next) "Background video loop resumed"
+                                        else "Background video loop stopped"
+                                    )
+                                }
+                                .padding(horizontal = 14.dp)
+                                .testTag("settings_stop_bg_video_loop_btn"),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (introVideoSettings.backgroundVideoLoopEnabled) {
+                                    Icons.Rounded.StopCircle
+                                } else {
+                                    Icons.Rounded.PlayCircle
+                                },
+                                contentDescription = if (introVideoSettings.backgroundVideoLoopEnabled) {
+                                    "Stop app background video loop"
+                                } else {
+                                    "Resume app background video loop"
+                                },
+                                tint = FrostedWhite,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (introVideoSettings.backgroundVideoLoopEnabled) {
+                                    "STOP VIDEO LOOP"
+                                } else {
+                                    "RESUME VIDEO LOOP"
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = FrostedWhite
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
                                 text = "Also use as background loop",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White
+                                color = if (introVideoSettings.backgroundVideoLoopEnabled) Color.White else Color.White.copy(alpha = 0.5f)
                             )
                             Text(
                                 text = "Replaces the looping video behind Home and app screens",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                    alpha = if (introVideoSettings.backgroundVideoLoopEnabled) 1f else 0.5f
+                                )
                             )
                         }
                         Switch(
                             checked = introVideoSettings.useCustomForBackdrop,
+                            enabled = introVideoSettings.backgroundVideoLoopEnabled,
                             onCheckedChange = { IntroVideoManager.setUseCustomForBackdrop(context, it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = OnNeonVolt,

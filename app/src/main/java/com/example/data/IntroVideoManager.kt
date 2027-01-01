@@ -19,7 +19,8 @@ data class IntroVideoSettings(
     val customVideoLabel: String = "",
     val customVideoSizeBytes: Long = 0L,
     val customVideoDurationMs: Long = 0L,
-    val useCustomForBackdrop: Boolean = true
+    val useCustomForBackdrop: Boolean = true,
+    val backgroundVideoLoopEnabled: Boolean = true
 ) {
     val activeCustomPath: String?
         get() = customVideoPath?.takeIf { path ->
@@ -42,6 +43,7 @@ object IntroVideoManager {
     private const val KEY_SIZE = "custom_video_size_bytes"
     private const val KEY_DURATION = "custom_video_duration_ms"
     private const val KEY_USE_BACKDROP = "use_custom_for_backdrop"
+    private const val KEY_BACKDROP_LOOP_ENABLED = "background_video_loop_enabled"
     private const val CUSTOM_FILE_NAME = "custom_intro_video.mp4"
     private const val TEMP_FILE_NAME = "custom_intro_video.tmp"
     private const val MAX_VIDEO_BYTES = 250L * 1024L * 1024L
@@ -71,7 +73,8 @@ object IntroVideoManager {
             customVideoLabel = if (validPath != null) prefs.getString(KEY_LABEL, "Custom Video").orEmpty() else "",
             customVideoSizeBytes = if (validPath != null) prefs.getLong(KEY_SIZE, 0L) else 0L,
             customVideoDurationMs = if (validPath != null) prefs.getLong(KEY_DURATION, 0L) else 0L,
-            useCustomForBackdrop = prefs.getBoolean(KEY_USE_BACKDROP, true)
+            useCustomForBackdrop = prefs.getBoolean(KEY_USE_BACKDROP, true),
+            backgroundVideoLoopEnabled = prefs.getBoolean(KEY_BACKDROP_LOOP_ENABLED, true)
         )
     }
 
@@ -167,6 +170,7 @@ object IntroVideoManager {
 
                 val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val keepBackdrop = prefs.getBoolean(KEY_USE_BACKDROP, true)
+                val keepLoopEnabled = prefs.getBoolean(KEY_BACKDROP_LOOP_ENABLED, true)
                 prefs.edit()
                     .putString(KEY_PATH, targetFile.absolutePath)
                     .putString(KEY_LABEL, displayName)
@@ -179,7 +183,8 @@ object IntroVideoManager {
                     customVideoLabel = displayName,
                     customVideoSizeBytes = totalCopied,
                     customVideoDurationMs = durationMs,
-                    useCustomForBackdrop = keepBackdrop
+                    useCustomForBackdrop = keepBackdrop,
+                    backgroundVideoLoopEnabled = keepLoopEnabled
                 )
                 ensureFlow(appCtx).value = updated
                 Result.success(updated)
@@ -200,6 +205,14 @@ object IntroVideoManager {
         flow.value = flow.value.copy(useCustomForBackdrop = enabled)
     }
 
+    fun setBackgroundVideoLoopEnabled(context: Context, enabled: Boolean) {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_BACKDROP_LOOP_ENABLED, enabled).apply()
+        val flow = ensureFlow(appCtx)
+        flow.value = flow.value.copy(backgroundVideoLoopEnabled = enabled)
+    }
+
     fun resetToDefault(context: Context) {
         val appCtx = context.applicationContext
         try {
@@ -209,13 +222,17 @@ object IntroVideoManager {
         }
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val keepBackdrop = prefs.getBoolean(KEY_USE_BACKDROP, true)
+        val keepLoopEnabled = prefs.getBoolean(KEY_BACKDROP_LOOP_ENABLED, true)
         prefs.edit()
             .remove(KEY_PATH)
             .remove(KEY_LABEL)
             .remove(KEY_SIZE)
             .remove(KEY_DURATION)
             .apply()
-        ensureFlow(appCtx).value = IntroVideoSettings(useCustomForBackdrop = keepBackdrop)
+        ensureFlow(appCtx).value = IntroVideoSettings(
+            useCustomForBackdrop = keepBackdrop,
+            backgroundVideoLoopEnabled = keepLoopEnabled
+        )
     }
 
     suspend fun loadVideoThumbnail(path: String): Bitmap? = withContext(Dispatchers.IO) {

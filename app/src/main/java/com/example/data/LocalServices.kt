@@ -20,10 +20,6 @@ import androidx.core.content.FileProvider
 import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.R
-import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.google.android.play.core.install.model.AppUpdateType
-import com.google.android.play.core.install.model.InstallStatus
-import com.google.android.play.core.install.model.UpdateAvailability
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.InputStream
@@ -297,7 +293,7 @@ object ReminderScheduler {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pi)
-            .addAction(R.drawable.ic_notification_frosted, "INSTALL NOW", installNowPi)
+            .addAction(R.drawable.ic_notification_frosted, "DOWNLOAD UPDATE", installNowPi)
             .setAutoCancel(true)
             .build()
         return try {
@@ -518,41 +514,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         }
                     }
                 }
-                if (!GitHubReleaseChecker.resolvePlayStoreUpdatesEnabled(appCtx)) {
-                    checkGitHubAndFinish()
-                    return
-                }
-                try {
-                    val manager = AppUpdateManagerFactory.create(appCtx)
-                    manager.appUpdateInfo
-                        .addOnSuccessListener { info ->
-                            when {
-                                info.installStatus() == InstallStatus.DOWNLOADED -> {
-                                    ReminderScheduler.showAppUpdateNotification(
-                                        context = appCtx,
-                                        title = "New Version Update Ready to Install",
-                                        body = "A new Jimku Polam update is downloaded and ready to install."
-                                    )
-                                    pendingResult.finish()
-                                }
-                                info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
-                                    info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
-                                    ReminderScheduler.showAppUpdateNotification(
-                                        context = appCtx,
-                                        title = "New Version Update Available",
-                                        body = "Build ${info.availableVersionCode()} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
-                                    )
-                                    pendingResult.finish()
-                                }
-                                else -> checkGitHubAndFinish()
-                            }
-                        }
-                        .addOnFailureListener {
-                            checkGitHubAndFinish()
-                        }
-                } catch (_: Exception) {
-                    checkGitHubAndFinish()
-                }
+                // Always check direct release channel (Play Store routing disabled for now)
+                checkGitHubAndFinish()
                 return
             }
         }

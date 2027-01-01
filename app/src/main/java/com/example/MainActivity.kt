@@ -255,6 +255,8 @@ private fun IronCoreAppContent(
     var openBannerTitle by remember { mutableStateOf<String?>(null) }
     var openBannerBody by remember { mutableStateOf<String?>(null) }
     var installStatusNotice by remember { mutableStateOf<String?>(null) }
+    var lastNotifiedReleaseTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastNotifiedPlayBuildCode by rememberSaveable { mutableStateOf<Int?>(null) }
     var requestedNotifPermissionThisSession by rememberSaveable { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -290,27 +292,58 @@ private fun IronCoreAppContent(
         // Play InstallStateUpdatedListener receives progress & completion updates automatically.
     }
 
-    val triggerOneTapAutoInstall: () -> Unit = {
+    val triggerDirectUpdateDownload: () -> Unit = {
         showAppUpdateSheet = true
-        installStatusNotice = null
         when (val s = appUpdateState) {
             is AppUpdateUiState.ReadyToInstall -> {
                 if (!s.isPreviewAnimation) updateController.completeOneTapInstall()
             }
-            is AppUpdateUiState.UpdateAvailable -> {
-                updateController.startFlexibleDownload(updateFlowLauncher)
+            is AppUpdateUiState.GitHubUpdateAvailable -> {
+                val opened = JimkuAppUpdateController.openDirectApkDownload(
+                    context = context,
+                    apkDownloadUrl = s.apkDownloadUrl,
+                    fallbackReleaseUrl = s.releaseUrl
+                )
+                installStatusNotice = if (opened) {
+                    "Download opened for ${s.tagName} in your browser. Once finished, tap the downloaded file to install it over your current app."
+                } else {
+                    "Could not open your browser to download ${s.tagName}. Please check that a web browser is enabled on this device."
+                }
             }
             else -> {
-                coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
-                updateController.checkForUpdate(
-                    autoStartFlexible = true,
-                    launcher = updateFlowLauncher,
-                    githubRepoOverride = effectiveGithubRepo,
-                    usePlayStore = true,
-                    onPlayUnavailable = { reason ->
-                        installStatusNotice = reason
+                installStatusNotice = null
+                coroutineScope.launch {
+                    updatePrefs.recordCheckTimestamp()
+                    val repo = effectiveGithubRepo
+                    val release = if (repo.isNotEmpty()) {
+                        com.example.data.GitHubReleaseChecker.fetchLatestRelease(repo)
+                    } else null
+                    if (release != null && release.isNewer) {
+                        val opened = JimkuAppUpdateController.openDirectApkDownload(
+                            context = context,
+                            apkDownloadUrl = release.apkDownloadUrl,
+                            fallbackReleaseUrl = release.releaseUrl
+                        )
+                        updateController.checkForUpdate(
+                            autoStartFlexible = false,
+                            launcher = updateFlowLauncher,
+                            githubRepoOverride = repo,
+                            usePlayStore = false
+                        )
+                        installStatusNotice = if (opened) {
+                            "Download opened for ${release.tagName} in your browser. Once finished, tap the downloaded file to install it over your current app."
+                        } else {
+                            "Could not open your browser to download ${release.tagName}. Please check that a web browser is enabled on this device."
+                        }
+                    } else {
+                        updateController.checkForUpdate(
+                            autoStartFlexible = false,
+                            launcher = updateFlowLauncher,
+                            githubRepoOverride = repo,
+                            usePlayStore = false
+                        )
                     }
-                )
+                }
             }
         }
     }
@@ -323,7 +356,7 @@ private fun IronCoreAppContent(
 
     LaunchedEffect(autoStartUpdateSignal) {
         if (autoStartUpdateSignal > 0) {
-            triggerOneTapAutoInstall()
+            triggerDirectUpdateDownload()
         }
     }
 
@@ -365,22 +398,20 @@ private fun IronCoreAppContent(
         onDispose { updateController.stopListening() }
     }
 
-    // Re-check for updates automatically on EVERY app open & foreground resume
+    // Re-check for updates automatically on EVERY app open & foreground resume (direct release channel)
     val latestAutoCheck by rememberUpdatedState(autoCheckEnabled)
-    val latestSilentDownload by rememberUpdatedState(silentDownloadEnabled)
     val latestNotifyOnOpen by rememberUpdatedState(notifyOnOpenEnabled)
     val latestGithubRepo by rememberUpdatedState(effectiveGithubRepo)
-    val latestUsePlayStore by rememberUpdatedState(playStoreUpdatesEnabled)
     DisposableEffect(lifecycleOwner, updateController) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && latestAutoCheck) {
                 openNotificationPending = latestNotifyOnOpen
                 coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
                 updateController.checkForUpdate(
-                    autoStartFlexible = latestSilentDownload,
+                    autoStartFlexible = false,
                     launcher = updateFlowLauncher,
                     githubRepoOverride = latestGithubRepo,
-                    usePlayStore = latestUsePlayStore
+                    usePlayStore = false
                 )
             }
         }
@@ -395,21 +426,27 @@ private fun IronCoreAppContent(
                 openNotificationPending = false
                 openBannerTitle = null
                 openBannerBody = null
-                ReminderScheduler.showAppUpdateNotification(
-                    context = context,
-                    title = "New Version Update Available",
-                    body = "Build ${s.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
-                )
+                if (lastNotifiedPlayBuildCode != s.availableVersionCode) {
+                    lastNotifiedPlayBuildCode = s.availableVersionCode
+                    ReminderScheduler.showAppUpdateNotification(
+                        context = context,
+                        title = "New Version Update Available",
+                        body = "Build ${s.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to download and install."
+                    )
+                }
             }
             is AppUpdateUiState.GitHubUpdateAvailable -> {
                 openNotificationPending = false
                 openBannerTitle = null
                 openBannerBody = null
-                ReminderScheduler.showAppUpdateNotification(
-                    context = context,
-                    title = "New Version Update Available: ${s.tagName}",
-                    body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update now."
-                )
+                if (lastNotifiedReleaseTag != s.tagName) {
+                    lastNotifiedReleaseTag = s.tagName
+                    ReminderScheduler.showAppUpdateNotification(
+                        context = context,
+                        title = "New Version Update Available: ${s.tagName}",
+                        body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap Download Update to install."
+                    )
+                }
             }
             is AppUpdateUiState.ReadyToInstall -> {
                 if (!s.isPreviewAnimation) {
@@ -481,10 +518,10 @@ private fun IronCoreAppContent(
             openNotificationPending = notifyOnOpenEnabled
             coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
             updateController.checkForUpdate(
-                autoStartFlexible = silentDownloadEnabled,
+                autoStartFlexible = false,
                 launcher = updateFlowLauncher,
                 githubRepoOverride = effectiveGithubRepo,
-                usePlayStore = playStoreUpdatesEnabled
+                usePlayStore = false
             )
         }
 
@@ -606,7 +643,7 @@ private fun IronCoreAppContent(
                         onClick = {
                             openBannerTitle = null
                             openBannerBody = null
-                            triggerOneTapAutoInstall()
+                            triggerDirectUpdateDownload()
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = NeonVolt,
@@ -724,18 +761,19 @@ private fun IronCoreAppContent(
                 onCheckNow = {
                     openNotificationPending = notifyOnOpenEnabled
                     installStatusNotice = null
+                    lastNotifiedReleaseTag = null
                     coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
                     updateController.checkForUpdate(
-                        autoStartFlexible = silentDownloadEnabled,
+                        autoStartFlexible = false,
                         launcher = updateFlowLauncher,
                         githubRepoOverride = effectiveGithubRepo,
-                        usePlayStore = playStoreUpdatesEnabled
+                        usePlayStore = false
                     )
                 },
                 onStartDownload = {
                     updateController.startFlexibleDownload(updateFlowLauncher)
                 },
-                onStartAutoInstall = triggerOneTapAutoInstall,
+                onStartAutoInstall = triggerDirectUpdateDownload,
                 onOneTapInstall = {
                     updateController.completeOneTapInstall()
                 },

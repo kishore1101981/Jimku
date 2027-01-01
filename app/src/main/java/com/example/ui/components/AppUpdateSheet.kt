@@ -409,8 +409,7 @@ fun AppUpdateSheet(
                         icon = Icons.Rounded.RocketLaunch,
                         tint = NeonVolt,
                         title = "New Version Available: ${updateState.tagName}",
-                        body = "Jimku Polam ${updateState.latestVersionName?.let { "v$it" } ?: updateState.tagName}$sizeText is available.\n" +
-                            "Updates download automatically in the background once delivered through your update channel — no manual link needed."
+                        body = "Jimku Polam ${updateState.latestVersionName?.let { "v$it" } ?: updateState.tagName}$sizeText is ready to install right now via direct download."
                     )
                 }
                 is AppUpdateUiState.Error -> StatusBanner(
@@ -488,16 +487,16 @@ fun AppUpdateSheet(
                 }
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
                     StatusBanner(
-                        icon = Icons.Rounded.AutoMode,
+                        icon = Icons.Rounded.CloudDownload,
                         tint = SteelCyan,
-                        title = "1-Tap Automatic Install Enabled",
-                        body = "Version ${updateState.tagName} detected. Manual browser downloads are turned off — tap Install Now to start the automatic Google Play update flow directly (raw APK self-install is blocked by Android security)."
+                        title = "Direct Update Ready",
+                        body = "Play Store routing is turned off so every new release installs immediately. Tap Download & Install Update to fetch ${updateState.tagName} in your browser, then open the finished file to update."
                     )
                     if (!installStatusNotice.isNullOrBlank()) {
                         StatusBanner(
-                            icon = Icons.Rounded.Info,
-                            tint = EmberAmber,
-                            title = "Waiting for Google Play Update Channel",
+                            icon = if (installStatusNotice.startsWith("Could not")) Icons.Rounded.Info else Icons.Rounded.CheckCircle,
+                            tint = if (installStatusNotice.startsWith("Could not")) EmberAmber else NeonVolt,
+                            title = if (installStatusNotice.startsWith("Could not")) "Browser Unavailable" else "Download Opened",
                             body = installStatusNotice
                         )
                     }
@@ -513,9 +512,9 @@ fun AppUpdateSheet(
                             .height(52.dp)
                             .testTag("update_install_now_auto_btn")
                     ) {
-                        Icon(Icons.Rounded.RocketLaunch, contentDescription = "Install update now", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.CloudDownload, contentDescription = "Download and install update", modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("INSTALL NOW (1-TAP)", fontWeight = FontWeight.Bold)
+                        Text("DOWNLOAD & INSTALL UPDATE", fontWeight = FontWeight.Bold)
                     }
                 }
                 else -> {
@@ -625,7 +624,7 @@ fun AppUpdateSheet(
             }
 
             Text(
-                text = "Automatic updates check silently on launch and every 6 hours. No manual browser download links or third-party APK sideloading are shown — updates install automatically with 1-tap restart once available on your update channel.",
+                text = "New releases are detected automatically on launch and every 6 hours. Google Play routing is disabled so every new build downloads directly in your browser whenever available.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
