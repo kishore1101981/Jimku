@@ -749,6 +749,14 @@ private fun IronCoreAppContent(
         }
 
         if (showAppUpdateSheet) {
+            var downloadedApks by remember {
+                mutableStateOf<List<com.example.data.DownloadedApkRecord>>(emptyList())
+            }
+            LaunchedEffect(appUpdateState, showAppUpdateSheet) {
+                downloadedApks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    updateController.listDownloadedJimkuApks()
+                }
+            }
             AppUpdateSheet(
                 updateState = appUpdateState,
                 autoCheckEnabled = autoCheckEnabled,
@@ -758,6 +766,22 @@ private fun IronCoreAppContent(
                 lastCheckedEpochMs = lastCheckedEpochMs,
                 githubRepo = effectiveGithubRepo,
                 usePlayStoreUpdates = playStoreUpdatesEnabled,
+                downloadedApks = downloadedApks,
+                onCleanupDuplicates = {
+                    val keepId = (appUpdateState as? AppUpdateUiState.DownloadedToDevice)?.downloadId
+                        ?: downloadedApks.firstOrNull()?.downloadId
+                        ?: -1L
+                    if (keepId > 0L) {
+                        coroutineScope.launch {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                updateController.cleanupOlderDuplicateDownloads(keepId)
+                            }
+                            downloadedApks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                updateController.listDownloadedJimkuApks()
+                            }
+                        }
+                    }
+                },
                 onToggleAutoCheck = { enabled ->
                     coroutineScope.launch { updatePrefs.setAutoCheckEnabled(enabled) }
                 },

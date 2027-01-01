@@ -61,9 +61,21 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.2",
+        buildLabel = "Build 24",
+        dateLabel = "Latest",
+        title = "Custom Settings Order & In-App Update File List",
+        highlights = listOf(
+            "Tap Edit in Settings to move sections up or down in your preferred order — saved automatically across restarts with a one-tap Reset.",
+            "Once an update finishes downloading, the Software Update sheet opens automatically and shows the exact latest APK file in Downloads.",
+            "Older duplicate Jimku Polam APK downloads are automatically cleaned up so the latest file always sits right at the top of Downloads."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.1",
         buildLabel = "Build 23",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Reliable Updates, Muscle Sections & Calm Intro Audio",
         highlights = listOf(
             "Silent updates now reuse any existing completed APK in Downloads (no more -1/-2/-3 duplicates), stay at 100% Ready to Install across app switches, and notify/open only once per version.",
@@ -72,8 +84,7 @@ private val releaseHistory = listOf(
             "Exercise cards now display exact movement-specific form poses instead of repeating 5 generic thumbnails, with a Form Diagram / Video Clip toggle inside details.",
             "Replaced the loud phonk intro track with a calm spoken gym motivation cue and quote card.",
             "Group challenge invites now include the real GitHub APK download link, a join code, and a one-tap Send App APK + Invite button."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.0",

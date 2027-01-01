@@ -29,9 +29,12 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Restore
@@ -45,12 +48,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -253,6 +258,36 @@ fun AppMenuSheet(
         else -> "Automatic updates check silently for the latest version."
     }
 
+    val defaultSectionOrder = remember {
+        listOf("home", "account", "video", "device", "updates", "cache", "utilities")
+    }
+    val sectionLabels = remember {
+        mapOf(
+            "home" to "Quick Home Access",
+            "account" to "Google Account",
+            "video" to "Opening Video & Backdrop",
+            "device" to "Profile & Device Info",
+            "updates" to "Software Update",
+            "cache" to "Storage & Cache",
+            "utilities" to "What's New & Exports"
+        )
+    }
+    val orderPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences("jimku_settings_order_prefs", Context.MODE_PRIVATE)
+    }
+    var sectionOrder by remember {
+        val raw = orderPrefs.getString("section_order", null)
+        val parsed = raw?.split(",")?.filter { it in defaultSectionOrder }.orEmpty()
+        val complete = (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
+        mutableStateOf(complete)
+    }
+    var editOrderMode by remember { mutableStateOf(false) }
+
+    fun updateOrder(next: List<String>) {
+        sectionOrder = next
+        orderPrefs.edit().putString("section_order", next.joinToString(",")).apply()
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -270,7 +305,7 @@ fun AppMenuSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Settings",
                         style = MaterialTheme.typography.headlineMedium,
@@ -283,13 +318,123 @@ fun AppMenuSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                GlassPillTag(
-                    text = "v${BuildConfig.VERSION_NAME}",
-                    containerColor = com.example.ui.theme.GlassPearl,
-                    contentColor = com.example.ui.theme.OnGlassPearl
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { editOrderMode = !editOrderMode },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("settings_edit_order_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = if (editOrderMode) "Done reordering" else "Edit section order",
+                            tint = if (editOrderMode) com.example.ui.theme.GlassBlue else Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (editOrderMode) "Done" else "Edit",
+                            color = if (editOrderMode) com.example.ui.theme.GlassBlue else Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                    GlassPillTag(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        containerColor = com.example.ui.theme.GlassPearl,
+                        contentColor = com.example.ui.theme.OnGlassPearl
+                    )
+                }
             }
 
+            if (editOrderMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(com.example.ui.theme.GlassBlue.copy(alpha = 0.14f))
+                        .border(1.dp, com.example.ui.theme.GlassBlue.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Use arrows to move sections up or down",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { updateOrder(defaultSectionOrder) },
+                        modifier = Modifier.testTag("settings_reset_order_btn")
+                    ) {
+                        Text("Reset", color = com.example.ui.theme.GlassBlue, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            sectionOrder.forEachIndexed { sectionIndex, sectionKey ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (editOrderMode) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x3625303A))
+                                .border(1.dp, com.example.ui.theme.FrostedBorder, RoundedCornerShape(12.dp))
+                                .padding(start = 12.dp, end = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${sectionIndex + 1}. ${sectionLabels[sectionKey] ?: sectionKey}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = com.example.ui.theme.GlassBlue,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    enabled = sectionIndex > 0,
+                                    onClick = {
+                                        val mutable = sectionOrder.toMutableList()
+                                        val item = mutable.removeAt(sectionIndex)
+                                        mutable.add(sectionIndex - 1, item)
+                                        updateOrder(mutable)
+                                    },
+                                    modifier = Modifier.testTag("settings_move_up_$sectionKey")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                                        contentDescription = "Move ${sectionLabels[sectionKey]} up",
+                                        tint = if (sectionIndex > 0) Color.White else Color.White.copy(alpha = 0.25f)
+                                    )
+                                }
+                                IconButton(
+                                    enabled = sectionIndex < sectionOrder.lastIndex,
+                                    onClick = {
+                                        val mutable = sectionOrder.toMutableList()
+                                        val item = mutable.removeAt(sectionIndex)
+                                        mutable.add(sectionIndex + 1, item)
+                                        updateOrder(mutable)
+                                    },
+                                    modifier = Modifier.testTag("settings_move_down_$sectionKey")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "Move ${sectionLabels[sectionKey]} down",
+                                        tint = if (sectionIndex < sectionOrder.lastIndex) Color.White else Color.White.copy(alpha = 0.25f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    when (sectionKey) {
+                        "home" -> {
             // ---- Quick Home Page Access ----
             Button(
                 onClick = {
@@ -317,7 +462,8 @@ fun AppMenuSheet(
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
                 )
             }
-
+                        }
+                        "account" -> {
             // ---- Google Account Switcher ----
             IronCard(borderColor = SteelCyan.copy(alpha = 0.4f)) {
                 Column(
@@ -460,7 +606,8 @@ fun AppMenuSheet(
                     }
                 }
             }
-
+                        }
+                        "video" -> {
             // ---- Opening App Video Customization (Zero-Permission Photo Picker) ----
             IronCard(borderColor = SteelCyan.copy(alpha = 0.45f)) {
                 Column(
@@ -790,11 +937,14 @@ fun AppMenuSheet(
                     }
                 }
             }
-
+                        }
+                        "device" -> {
             // ---- Connected User & Device Details ----
             ConnectedUserInfoCard(profile = profile)
+            Spacer(Modifier.height(8.dp))
             ConnectedDeviceDetailsCard()
-
+                        }
+                        "updates" -> {
             // ---- Separate App Upgrade & Update Check Section ----
             IronCard(borderColor = upgradeAccent.copy(alpha = if (hasNewUpdate) 0.75f else 0.4f)) {
                 Column(
@@ -899,7 +1049,8 @@ fun AppMenuSheet(
                     }
                 }
             }
-
+                        }
+                        "cache" -> {
             // ---- Clear Cache Section ----
             IronCard(borderColor = IronOutline) {
                 Column(
@@ -995,7 +1146,8 @@ fun AppMenuSheet(
                     }
                 }
             }
-
+                        }
+                        "utilities" -> {
             // ---- Quick App Utilities ----
             IronCard(borderColor = IronOutline) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -1054,6 +1206,10 @@ fun AppMenuSheet(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+                        }
                     }
                 }
             }

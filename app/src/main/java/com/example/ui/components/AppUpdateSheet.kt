@@ -143,6 +143,8 @@ fun AppUpdateSheet(
     onStartAutoInstall: () -> Unit = onStartDownload,
     onRedownloadApk: () -> Unit = onStartAutoInstall,
     onOpenReleaseInBrowser: () -> Unit = {},
+    downloadedApks: List<com.example.data.DownloadedApkRecord> = emptyList(),
+    onCleanupDuplicates: () -> Unit = {},
     onOneTapInstall: () -> Unit,
     onPreviewProgressChanged: (Int) -> Unit,
     installStatusNotice: String? = null,
@@ -507,9 +509,81 @@ fun AppUpdateSheet(
                     StatusBanner(
                         icon = Icons.Rounded.CheckCircle,
                         tint = GlassEmerald,
-                        title = "${updateState.tagName} Downloaded$sizeMb",
-                        body = "Saved to your phone's Downloads folder as ${updateState.fileName}."
+                        title = "${updateState.tagName} Ready in Downloads$sizeMb",
+                        body = "Saved to Downloads/${updateState.fileName}. Open Downloads below and tap it once to install."
                     )
+                    if (downloadedApks.isNotEmpty()) {
+                        IronCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Files in Downloads",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (downloadedApks.size > 1) {
+                                        Text(
+                                            text = "${downloadedApks.size} copies",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = EmberAmber
+                                        )
+                                    }
+                                }
+                                downloadedApks.take(4).forEachIndexed { idx, rec ->
+                                    val recMb = String.format(Locale.US, "%.1f MB", rec.sizeBytes / (1024.0 * 1024.0))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = rec.fileName,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (idx == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontWeight = if (idx == 0) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = "$recMb • ${if (idx == 0) "Latest update" else "Older copy"}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (idx == 0) GlassEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (idx == 0) {
+                                            GlassPillTag(
+                                                text = "Latest",
+                                                containerColor = GlassEmerald,
+                                                contentColor = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                                if (downloadedApks.size > 1) {
+                                    OutlinedButton(
+                                        onClick = onCleanupDuplicates,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("update_cleanup_duplicates_btn")
+                                    ) {
+                                        Text("Remove ${downloadedApks.size - 1} Older Copy(s)", maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Button(
                         onClick = {
                             runningPreview = false

@@ -253,6 +253,14 @@ sealed interface AppUpdateUiState {
     ) : AppUpdateUiState
 }
 
+data class DownloadedApkRecord(
+    val downloadId: Long,
+    val title: String,
+    val fileName: String,
+    val sizeBytes: Long,
+    val modifiedAtMs: Long
+)
+
 data class GitHubReleaseInfo(
     val repo: String,
     val tagName: String,
@@ -490,6 +498,61 @@ class JimkuAppUpdateController(private val context: Context) {
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    fun listDownloadedJimkuApks(): List<DownloadedApkRecord> {
+        val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return emptyList()
+        val results = mutableListOf<DownloadedApkRecord>()
+        try {
+            dm.query(DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_SUCCESSFUL))?.use { c ->
+                val idIdx = c.getColumnIndex(DownloadManager.COLUMN_ID)
+                val titleIdx = c.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                val localUriIdx = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                val totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val soFarIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                val modIdx = c.getColumnIndex(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP)
+                while (c.moveToNext()) {
+                    val id = if (idIdx >= 0) c.getLong(idIdx) else -1L
+                    val title = if (titleIdx >= 0) c.getString(titleIdx).orEmpty() else ""
+                    val localUri = if (localUriIdx >= 0) c.getString(localUriIdx).orEmpty() else ""
+                    val fileName = localUri.substringAfterLast('/').ifBlank { title }
+                    val isJimkuApk = (fileName.contains("jimku", ignoreCase = true) || title.contains("jimku", ignoreCase = true)) &&
+                        (fileName.endsWith(".apk", ignoreCase = true) || title.contains("v", ignoreCase = true))
+                    val total = if (totalIdx >= 0) c.getLong(totalIdx).coerceAtLeast(0L) else 0L
+                    val soFar = if (soFarIdx >= 0) c.getLong(soFarIdx).coerceAtLeast(0L) else 0L
+                    val bytes = maxOf(total, soFar)
+                    val modified = if (modIdx >= 0) c.getLong(modIdx).coerceAtLeast(0L) else 0L
+                    if (id > 0L && isJimkuApk && bytes >= MIN_VALID_APK_BYTES) {
+                        results.add(
+                            DownloadedApkRecord(
+                                downloadId = id,
+                                title = title.ifBlank { fileName },
+                                fileName = fileName,
+                                sizeBytes = bytes,
+                                modifiedAtMs = modified
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return results.sortedByDescending { it.modifiedAtMs }
+    }
+
+    fun cleanupOlderDuplicateDownloads(keepDownloadId: Long): Int {
+        val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return 0
+        val toRemove = listDownloadedJimkuApks()
+            .filter { it.downloadId != keepDownloadId }
+            .map { it.downloadId }
+            .toLongArray()
+        if (toRemove.isEmpty()) return 0
+        return try {
+            dm.remove(*toRemove)
+        } catch (_: Exception) {
+            0
         }
     }
 
@@ -1009,6 +1072,7 @@ class JimkuAppUpdateController(private val context: Context) {
                                     finished = true
                                     val finalBytes = if (total > 0L) total else soFar
                                     if (finalBytes >= MIN_VALID_APK_BYTES) {
+                                        cleanupOlderDuplicateDownloads(keepDownloadId = downloadId)
                                         saveDownloadedRecord(
                                             downloadId = downloadId,
                                             tagName = tagName,
