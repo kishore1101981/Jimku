@@ -639,14 +639,14 @@ fun CommunityVaultScreen(
                                 is AppUpdateUiState.UpdateAvailable ->
                                     "New Build ${appUpdateState.availableVersionCode} available for silent background download."
                                 is AppUpdateUiState.GitHubUpdateAvailable ->
-                                    "${appUpdateState.releaseName} (${appUpdateState.tagName}) is ready on GitHub Releases."
+                                    "Version ${appUpdateState.tagName} detected automatically for background update."
                                 is AppUpdateUiState.Downloading ->
                                     "Downloading update (${appUpdateState.progressPercent}%) • Tap to view animated gym progress."
                                 is AppUpdateUiState.ReadyToInstall ->
                                     "Update downloaded! Tap to install in one tap."
                                 is AppUpdateUiState.UpToDate -> appUpdateState.note
-                                is AppUpdateUiState.Checking -> "Checking GitHub Releases..."
-                                else -> "GitHub Releases alerts, version status, and animated 0%→100% update page."
+                                is AppUpdateUiState.Checking -> "Checking for automatic updates..."
+                                else -> "Automatic update alerts, version status, and animated 0%→100% update page."
                             }
                             IronCard(borderColor = badgeTint.copy(alpha = 0.42f)) {
                                 Column(
@@ -711,7 +711,7 @@ fun CommunityVaultScreen(
                                         Text(
                                             when (appUpdateState) {
                                                 is AppUpdateUiState.ReadyToInstall -> "RESTART & INSTALL (1-TAP)"
-                                                is AppUpdateUiState.GitHubUpdateAvailable -> "VIEW UPDATE (${appUpdateState.tagName})"
+                                                is AppUpdateUiState.GitHubUpdateAvailable -> "CHECK AUTO-UPDATE (${appUpdateState.tagName})"
                                                 is AppUpdateUiState.Downloading -> "VIEW LIVE UPDATE (${appUpdateState.progressPercent}%)"
                                                 else -> "OPEN APP UPDATE PAGE"
                                             },
