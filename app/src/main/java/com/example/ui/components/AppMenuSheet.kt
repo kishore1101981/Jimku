@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.HealthAndSafety
@@ -34,9 +36,11 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Watch
+import androidx.credentials.CredentialManager
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -168,11 +172,20 @@ fun AppMenuSheet(
     onCacheCleared: (String) -> Unit,
     onGoHome: () -> Unit = {},
     onPreviewOpeningVideo: () -> Unit = {},
+    onAccountSwitched: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var switchingAccount by remember { mutableStateOf(false) }
+    var accountNotice by remember { mutableStateOf<String?>(null) }
+    val activeGoogleUser = remember(profile?.userId, switchingAccount) {
+        com.example.data.safeFirebaseAuth(context)?.currentUser
+    }
+    val googleReady = remember(context) { isGoogleSignInConfigured(context) }
 
     var cacheBytes by remember { mutableLongStateOf(0L) }
     var clearingCache by remember { mutableStateOf(false) }
@@ -310,6 +323,149 @@ fun AppMenuSheet(
                     text = "OPEN HOME PAGE",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
                 )
+            }
+
+            // ---- Google Account Switcher ----
+            IronCard(borderColor = SteelCyan.copy(alpha = 0.4f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountCircle,
+                            contentDescription = "Google account",
+                            tint = NeonVolt,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "GOOGLE ACCOUNT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NeonVolt,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = activeGoogleUser?.displayName?.takeIf { it.isNotBlank() }
+                                    ?: profile?.displayName
+                                    ?: if (activeGoogleUser != null) "Connected" else "Guest Mode (Local only)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = activeGoogleUser?.email?.takeIf { it.isNotBlank() }
+                                    ?: "Choose a Google account to sync workouts & PRs",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    accountNotice?.let { notice ->
+                        Text(
+                            text = notice,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CoralPulse
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (googleReady) {
+                            Button(
+                                onClick = {
+                                    if (!switchingAccount) {
+                                        switchingAccount = true
+                                        accountNotice = null
+                                        switchGoogleAccount(
+                                            context = context,
+                                            credentialManager = credentialManager,
+                                            scope = scope,
+                                            onAccountSwitched = {
+                                                switchingAccount = false
+                                                onDismiss()
+                                                onAccountSwitched()
+                                                onCacheCleared("Switched Google account")
+                                            },
+                                            onCancelled = {
+                                                switchingAccount = false
+                                            },
+                                            onError = { err ->
+                                                switchingAccount = false
+                                                accountNotice = err
+                                            }
+                                        )
+                                    }
+                                },
+                                enabled = !switchingAccount,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SteelCyan,
+                                    contentColor = IronObsidian
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("menu_switch_google_account_btn")
+                            ) {
+                                if (switchingAccount) {
+                                    CircularProgressIndicator(
+                                        color = IronObsidian,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SwapHoriz,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (activeGoogleUser != null) "SWITCH" else "CONNECT",
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                signOutUser(credentialManager, scope, onSignedOut)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("menu_sign_out_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                contentDescription = null,
+                                tint = CoralPulse,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (activeGoogleUser != null) "SIGN OUT" else "ACCOUNTS",
+                                color = CoralPulse,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
 
             // ---- Opening App Video Customization (Zero-Permission Photo Picker) ----

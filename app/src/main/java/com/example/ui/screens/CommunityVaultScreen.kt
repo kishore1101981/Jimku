@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.AlertDialog
@@ -156,6 +157,7 @@ fun CommunityVaultScreen(
     wearSyncStatus: WearSyncStatus = WearSyncStatus(),
     onOpenAppUpdates: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
+    onAccountSwitched: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -878,26 +880,107 @@ fun CommunityVaultScreen(
                             }
                         }
 
-                        // ---- Sign Out ----
+                        // ---- Google Account & Sign Out ----
                         item {
-                            OutlinedButton(
-                                onClick = { signOutUser(credentialManager, scope, onSignedOut) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("sign_out_btn")
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = CoralPulse)
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = when {
-                                        profile?.userId == "guest" && !com.example.ui.components.isGoogleSignInConfigured(context) ->
-                                            "RETURN TO WELCOME SCREEN"
-                                        profile?.userId == "guest" -> "EXIT GUEST MODE / SIGN IN"
-                                        else -> "SIGN OUT"
-                                    },
-                                    color = CoralPulse
-                                )
+                            val activeUser = remember(profile?.userId) {
+                                com.example.data.safeFirebaseAuth(context)?.currentUser
+                            }
+                            val googleReady = remember(context) {
+                                com.example.ui.components.isGoogleSignInConfigured(context)
+                            }
+                            var switching by remember { mutableStateOf(false) }
+                            var switchError by remember { mutableStateOf<String?>(null) }
+
+                            IronCard(borderColor = SteelCyan.copy(alpha = 0.4f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text("GOOGLE ACCOUNT", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                                    Text(
+                                        text = activeUser?.email?.takeIf { it.isNotBlank() }
+                                            ?: "Guest Mode (Local only)",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    switchError?.let { err ->
+                                        Text(
+                                            text = err,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = CoralPulse
+                                        )
+                                    }
+                                    if (googleReady) {
+                                        Button(
+                                            onClick = {
+                                                if (!switching) {
+                                                    switching = true
+                                                    switchError = null
+                                                    com.example.ui.components.switchGoogleAccount(
+                                                        context = context,
+                                                        credentialManager = credentialManager,
+                                                        scope = scope,
+                                                        onAccountSwitched = {
+                                                            switching = false
+                                                            onAccountSwitched()
+                                                        },
+                                                        onCancelled = { switching = false },
+                                                        onError = { err ->
+                                                            switching = false
+                                                            switchError = err
+                                                        }
+                                                    )
+                                                }
+                                            },
+                                            enabled = !switching,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = SteelCyan,
+                                                contentColor = IronObsidian
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("settings_switch_google_account_btn")
+                                        ) {
+                                            if (switching) {
+                                                CircularProgressIndicator(
+                                                    color = IronObsidian,
+                                                    strokeWidth = 2.dp,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            } else {
+                                                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    if (activeUser != null) "SWITCH GOOGLE ACCOUNT" else "CONNECT GOOGLE ACCOUNT",
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { signOutUser(credentialManager, scope, onSignedOut) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("sign_out_btn")
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = CoralPulse)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = when {
+                                                profile?.userId == "guest" && !googleReady ->
+                                                    "RETURN TO WELCOME SCREEN"
+                                                profile?.userId == "guest" -> "EXIT GUEST MODE / SIGN IN"
+                                                else -> "SIGN OUT"
+                                            },
+                                            color = CoralPulse
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

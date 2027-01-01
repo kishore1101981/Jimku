@@ -73,7 +73,6 @@ import com.example.R
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.ThorThunderAppSymbol
 import com.example.ui.components.TripleTapDetector
-import com.example.ui.components.attemptAutoSignIn
 import com.example.ui.components.isGoogleSignInConfigured
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.FrostedBorder
@@ -123,17 +122,8 @@ fun AuthScreen(
         label = "logo_scale"
     )
 
-    LaunchedEffect(googleSignInReady) {
-        if (googleSignInReady) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = onAuthSuccess,
-                onUnauthenticated = {},
-                scope = scope
-            )
-        }
-    }
+    // Intentionally do not silently auto-select a cached Google account on the sign-in screen
+    // so users can always choose which Google account to connect or switch accounts.
 
     val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_anime_arnold_icon) else null
 
@@ -337,6 +327,15 @@ fun AuthScreen(
                         },
                         onAuthError = { msg -> errorMessage = msg },
                         modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Text(
+                        text = "Opens Google account picker so you can select or add any account.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FrostedWhite.copy(alpha = 0.78f),
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(Modifier.height(10.dp))

@@ -538,6 +538,10 @@ private fun IronCoreAppContent(
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                         onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                         onPreviewOpeningVideo = { showSplash = true },
+                        onAccountSwitched = {
+                            currentUser = firebaseAuth?.currentUser
+                            guestMode = false
+                        },
                         onSignedOut = {
                             currentUser = firebaseAuth?.currentUser
                             guestMode = false
@@ -554,6 +558,10 @@ private fun IronCoreAppContent(
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                     onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                     onPreviewOpeningVideo = { showSplash = true },
+                    onAccountSwitched = {
+                        currentUser = firebaseAuth?.currentUser
+                        guestMode = false
+                    },
                     onExitGuest = { guestMode = false }
                 )
             }
@@ -827,6 +835,7 @@ private fun IronCoreAuthenticatedShell(
     onOpenSecretOwnerMenu: () -> Unit,
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
+    onAccountSwitched: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -901,6 +910,7 @@ private fun IronCoreAuthenticatedShell(
         onCheckForUpgrade = onCheckForUpgrade,
         onOpenDiagnostics = onOpenDiagnostics,
         onPreviewOpeningVideo = onPreviewOpeningVideo,
+        onAccountSwitched = onAccountSwitched,
         onSignedOut = onSignedOut
     )
 }
@@ -914,6 +924,7 @@ private fun IronCoreGuestShell(
     onOpenSecretOwnerMenu: () -> Unit,
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
+    onAccountSwitched: () -> Unit = {},
     onExitGuest: () -> Unit
 ) {
     val vm: GuestIronCoreViewModel = viewModel(
@@ -985,6 +996,7 @@ private fun IronCoreGuestShell(
         onCheckForUpgrade = onCheckForUpgrade,
         onOpenDiagnostics = onOpenDiagnostics,
         onPreviewOpeningVideo = onPreviewOpeningVideo,
+        onAccountSwitched = onAccountSwitched,
         onSignedOut = onExitGuest
     )
 }
@@ -1035,6 +1047,7 @@ private fun IronCoreDashboardScaffold(
     onUnlockPro: () -> Unit,
     onToggleReminder: (Boolean) -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
+    onAccountSwitched: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1490,6 +1503,7 @@ private fun IronCoreDashboardScaffold(
                         wearSyncStatus = wearSyncStatus,
                         onOpenAppUpdates = onOpenAppUpdates,
                         onOpenDiagnostics = onOpenDiagnostics,
+                        onAccountSwitched = onAccountSwitched,
                         onSignedOut = onSignedOut
                     )
                         }
@@ -1529,6 +1543,8 @@ private fun IronCoreDashboardScaffold(
                     showAppMenu = false
                 },
                 onPreviewOpeningVideo = onPreviewOpeningVideo,
+                onAccountSwitched = onAccountSwitched,
+                onSignedOut = onSignedOut,
                 onDismiss = { showAppMenu = false }
             )
         }

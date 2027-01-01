@@ -117,37 +117,8 @@ fun attemptAutoSignIn(
     }
     if (auth.currentUser != null) {
         onAuthSuccess()
-        return
-    }
-    val activity = context.findActivity() ?: run {
+    } else {
         onUnauthenticated()
-        return
-    }
-    val clientId = resolveDefaultWebClientId(context) ?: run {
-        onUnauthenticated()
-        return
-    }
-    val googleIdOption = GetGoogleIdOption.Builder()
-        .setFilterByAuthorizedAccounts(true)
-        .setServerClientId(clientId)
-        .setAutoSelectEnabled(true)
-        .build()
-    val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
-    scope.launch {
-        try {
-            val cred = credentialManager.getCredential(activity, request).credential
-            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
-            } else {
-                onUnauthenticated()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            onUnauthenticated()
-        }
     }
 }
 
@@ -157,7 +128,8 @@ fun onGoogleSignInClicked(
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
-    onAuthCancelled: () -> Unit = {}
+    onAuthCancelled: () -> Unit = {},
+    forceAccountPicker: Boolean = true
 ) {
     val activity = context.findActivity() ?: run {
         onAuthError("Unable to open Google Sign-In from this screen. Please restart the app and try again.")
@@ -174,6 +146,13 @@ fun onGoogleSignInClicked(
     val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
     scope.launch {
         try {
+            if (forceAccountPicker) {
+                try {
+                    credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                } catch (_: Exception) {
+                    // Best-effort clear so Play Services displays the account chooser
+                }
+            }
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
@@ -233,6 +212,81 @@ fun onGoogleSignInClicked(
                 if (detail.isNotBlank()) "Google Sign-In error: $detail"
                 else "Google Sign-In couldn't complete. Please ensure a Google account is added on this device and try again."
             )
+        }
+    }
+}
+
+fun switchGoogleAccount(
+    context: Context,
+    credentialManager: CredentialManager,
+    scope: CoroutineScope,
+    onAccountSwitched: () -> Unit,
+    onCancelled: () -> Unit = {},
+    onError: (String) -> Unit
+) {
+    val activity = context.findActivity() ?: run {
+        onError("Unable to open Google account picker from this screen.")
+        return
+    }
+    val clientId = resolveDefaultWebClientId(context)
+    val auth = com.example.data.safeFirebaseAuth(context)
+    if (clientId == null || auth == null) {
+        onError("Google Sign-In isn't configured in this build.")
+        return
+    }
+    val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+    val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
+    scope.launch {
+        try {
+            try {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            } catch (_: Exception) {
+                // Best-effort clear so the full account chooser is shown
+            }
+            val cred = credentialManager.getCredential(activity, request).credential
+            if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                if (result.user != null || auth.currentUser != null) {
+                    onAccountSwitched()
+                } else {
+                    onError("Could not finish switching Google account. Please try again.")
+                }
+            } else {
+                onError("Could not verify the selected Google account.")
+            }
+        } catch (e: GetCredentialCancellationException) {
+            val rawMsg = e.message.orEmpty()
+            val lower = rawMsg.lowercase()
+            val isPlayError = lower.contains("reauth") ||
+                lower.contains("developer") ||
+                lower.contains("console") ||
+                lower.contains("config") ||
+                lower.contains("blocked") ||
+                lower.contains("failed") ||
+                lower.contains("16:") ||
+                lower.contains("10:") ||
+                lower.contains("28436")
+            if (isPlayError) {
+                val sha1 = com.example.data.AppDiagnostics.readSigningSha1(context)
+                onError(
+                    "Google Sign-In failed ($rawMsg).\n" +
+                        "Installed APK SHA-1: $sha1\n" +
+                        "Add this SHA-1 in Firebase Console → Project Settings → Your Android app, then retry."
+                )
+            } else {
+                onCancelled()
+            }
+        } catch (e: NoCredentialException) {
+            onError("No Google accounts found on this device. Add one in Android Settings first.")
+        } catch (e: GetCredentialException) {
+            val detail = e.message?.take(120).orEmpty()
+            onError(if (detail.isNotBlank()) "Could not switch account: $detail" else "Could not switch Google account.")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val detail = e.message?.take(120).orEmpty()
+            onError(if (detail.isNotBlank()) "Account switch error: $detail" else "Could not switch Google account.")
         }
     }
 }
