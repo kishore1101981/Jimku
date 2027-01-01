@@ -259,10 +259,14 @@ object GitHubReleaseChecker {
                 for (i in 0 until assetsArray.length()) {
                     val asset = assetsArray.optJSONObject(i) ?: continue
                     val name = asset.optString("name").trim()
+                    val contentType = asset.optString("content_type").trim()
                     val dlUrl = asset.optString("browser_download_url").trim()
-                    if (name.endsWith(".apk", ignoreCase = true) &&
-                        dlUrl.startsWith("https://github.com/")
-                    ) {
+                    val isApkAsset = name.endsWith(".apk", ignoreCase = true) ||
+                        contentType.equals("application/vnd.android.package-archive", ignoreCase = true)
+                    val isTrustedHost = dlUrl.startsWith("https://github.com/") ||
+                        dlUrl.startsWith("https://objects.githubusercontent.com/") ||
+                        dlUrl.startsWith("https://release-assets.githubusercontent.com/")
+                    if (isApkAsset && isTrustedHost) {
                         apkFileName = name
                         apkDownloadUrl = dlUrl
                         apkSizeBytes = asset.optLong("size", 0L).coerceAtLeast(0L)
@@ -615,8 +619,12 @@ class JimkuAppUpdateController(private val context: Context) {
 
     companion object {
         fun openReleasePage(context: Context, releaseUrl: String): Boolean {
-            if (!releaseUrl.startsWith("https://github.com/")) return false
+            val trusted = releaseUrl.startsWith("https://github.com/") ||
+                releaseUrl.startsWith("https://objects.githubusercontent.com/") ||
+                releaseUrl.startsWith("https://release-assets.githubusercontent.com/")
+            if (!trusted) return false
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(releaseUrl)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             return try {
@@ -627,16 +635,49 @@ class JimkuAppUpdateController(private val context: Context) {
             }
         }
 
-        fun openDirectApkDownload(context: Context, apkDownloadUrl: String?, fallbackReleaseUrl: String): Boolean {
-            val targetUrl = if (!apkDownloadUrl.isNullOrBlank() &&
-                apkDownloadUrl.startsWith("https://github.com/") &&
-                apkDownloadUrl.contains(".apk", ignoreCase = true)
-            ) {
-                apkDownloadUrl
-            } else {
-                fallbackReleaseUrl
+        private fun resolveDefaultBrowserPackage(context: Context): String? {
+            return try {
+                val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                }
+                val resolved = context.packageManager.resolveActivity(probe, 0)
+                val pkg = resolved?.activityInfo?.packageName
+                // Avoid Android resolver chooser or GitHub app intercepting direct APK links
+                if (pkg.isNullOrBlank() || pkg == "android" || pkg.contains("github", ignoreCase = true)) {
+                    null
+                } else {
+                    pkg
+                }
+            } catch (_: Exception) {
+                null
             }
-            return openReleasePage(context, targetUrl)
+        }
+
+        fun openDirectApkDownload(context: Context, apkDownloadUrl: String?, fallbackReleaseUrl: String): Boolean {
+            val hasDirectApk = !apkDownloadUrl.isNullOrBlank() &&
+                (apkDownloadUrl.startsWith("https://github.com/") ||
+                    apkDownloadUrl.startsWith("https://objects.githubusercontent.com/") ||
+                    apkDownloadUrl.startsWith("https://release-assets.githubusercontent.com/")) &&
+                apkDownloadUrl.contains(".apk", ignoreCase = true)
+
+            if (hasDirectApk) {
+                val browserPkg = resolveDefaultBrowserPackage(context)
+                if (browserPkg != null) {
+                    val directIntent = Intent(Intent.ACTION_VIEW, Uri.parse(apkDownloadUrl)).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                        setPackage(browserPkg)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    try {
+                        context.startActivity(directIntent)
+                        return true
+                    } catch (_: ActivityNotFoundException) {
+                        // Fall through to generic handler
+                    }
+                }
+                return openReleasePage(context, apkDownloadUrl!!)
+            }
+            return openReleasePage(context, fallbackReleaseUrl)
         }
 
         fun openReleasesHome(context: Context, repo: String): Boolean {

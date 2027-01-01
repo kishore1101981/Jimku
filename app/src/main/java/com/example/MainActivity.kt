@@ -304,10 +304,10 @@ private fun IronCoreAppContent(
                     apkDownloadUrl = s.apkDownloadUrl,
                     fallbackReleaseUrl = s.releaseUrl
                 )
-                installStatusNotice = if (opened) {
-                    "Download opened for ${s.tagName} in your browser. Once finished, tap the downloaded file to install it over your current app."
-                } else {
-                    "Could not open your browser to download ${s.tagName}. Please check that a web browser is enabled on this device."
+                installStatusNotice = when {
+                    !opened -> "Could not open your browser to download ${s.tagName}. Please check that a web browser is enabled on this device."
+                    !s.apkDownloadUrl.isNullOrBlank() -> "Direct APK download started for ${s.tagName} in your browser (skipping the release page). Tap the finished download notification to install."
+                    else -> "No APK file is attached to ${s.tagName} yet — opened the release page instead."
                 }
             }
             else -> {
@@ -330,10 +330,10 @@ private fun IronCoreAppContent(
                             githubRepoOverride = repo,
                             usePlayStore = false
                         )
-                        installStatusNotice = if (opened) {
-                            "Download opened for ${release.tagName} in your browser. Once finished, tap the downloaded file to install it over your current app."
-                        } else {
-                            "Could not open your browser to download ${release.tagName}. Please check that a web browser is enabled on this device."
+                        installStatusNotice = when {
+                            !opened -> "Could not open your browser to download ${release.tagName}. Please check that a web browser is enabled on this device."
+                            !release.apkDownloadUrl.isNullOrBlank() -> "Direct APK download started for ${release.tagName} in your browser (skipping the release page). Tap the finished download notification to install."
+                            else -> "No APK file is attached to ${release.tagName} yet — opened the release page instead."
                         }
                     } else {
                         updateController.checkForUpdate(
