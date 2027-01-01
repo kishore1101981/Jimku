@@ -450,6 +450,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                         onOpenDiagnostics = { showDiagnosticsSheet = true },
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                         onTriggerMeaningEasterEgg = openMeaningEasterEgg,
+                        onPreviewOpeningVideo = { showSplash = true },
                         onSignedOut = {
                             currentUser = firebaseAuth?.currentUser
                             guestMode = false
@@ -465,6 +466,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     onOpenDiagnostics = { showDiagnosticsSheet = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                     onTriggerMeaningEasterEgg = openMeaningEasterEgg,
+                    onPreviewOpeningVideo = { showSplash = true },
                     onExitGuest = { guestMode = false }
                 )
             }
@@ -697,6 +699,7 @@ private fun IronCoreAuthenticatedShell(
     onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
     onTriggerMeaningEasterEgg: () -> Unit,
+    onPreviewOpeningVideo: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -770,6 +773,7 @@ private fun IronCoreAuthenticatedShell(
         onOpenAppUpdates = onOpenAppUpdates,
         onCheckForUpgrade = onCheckForUpgrade,
         onOpenDiagnostics = onOpenDiagnostics,
+        onPreviewOpeningVideo = onPreviewOpeningVideo,
         onSignedOut = onSignedOut
     )
 }
@@ -782,6 +786,7 @@ private fun IronCoreGuestShell(
     onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
     onTriggerMeaningEasterEgg: () -> Unit,
+    onPreviewOpeningVideo: () -> Unit = {},
     onExitGuest: () -> Unit
 ) {
     val vm: GuestIronCoreViewModel = viewModel(
@@ -852,6 +857,7 @@ private fun IronCoreGuestShell(
         onOpenAppUpdates = onOpenAppUpdates,
         onCheckForUpgrade = onCheckForUpgrade,
         onOpenDiagnostics = onOpenDiagnostics,
+        onPreviewOpeningVideo = onPreviewOpeningVideo,
         onSignedOut = onExitGuest
     )
 }
@@ -863,6 +869,7 @@ private fun IronCoreDashboardScaffold(
     onCheckForUpgrade: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onTriggerMeaningEasterEgg: () -> Unit,
+    onPreviewOpeningVideo: () -> Unit = {},
     snackbarHostState: SnackbarHostState,
     profile: UserProfile?,
     prs: List<PersonalRecord>,
@@ -1420,6 +1427,7 @@ private fun IronCoreDashboardScaffold(
                     selectedTab = 0
                     showAppMenu = false
                 },
+                onPreviewOpeningVideo = onPreviewOpeningVideo,
                 onDismiss = { showAppMenu = false }
             )
         }

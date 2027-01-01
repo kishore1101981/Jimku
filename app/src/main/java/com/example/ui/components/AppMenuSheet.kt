@@ -1,6 +1,11 @@
 package com.example.ui.components
 
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,7 +30,10 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,6 +43,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -48,14 +59,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.AppUpdateUiState
+import com.example.data.IntroVideoManager
 import com.example.data.UserProfile
 import com.example.data.WearSyncStatus
 import com.example.ui.theme.CoralPulse
@@ -145,6 +162,7 @@ fun AppMenuSheet(
     onExportCsv: () -> Unit,
     onCacheCleared: (String) -> Unit,
     onGoHome: () -> Unit = {},
+    onPreviewOpeningVideo: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -153,6 +171,35 @@ fun AppMenuSheet(
 
     var cacheBytes by remember { mutableLongStateOf(0L) }
     var clearingCache by remember { mutableStateOf(false) }
+
+    val introVideoSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
+    var savingIntroVideo by remember { mutableStateOf(false) }
+    var introVideoStatus by remember { mutableStateOf<String?>(null) }
+    var customVideoThumb by remember { mutableStateOf<Bitmap?>(null) }
+
+    val pickIntroVideoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            savingIntroVideo = true
+            introVideoStatus = null
+            scope.launch {
+                val result = IntroVideoManager.saveCustomVideo(context, uri)
+                savingIntroVideo = false
+                result.onSuccess { saved ->
+                    introVideoStatus = "Opening video updated: ${saved.customVideoLabel}"
+                    onCacheCleared("Opening app video updated!")
+                }.onFailure { err ->
+                    introVideoStatus = err.message ?: "Could not use that video."
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(introVideoSettings.activeCustomPath) {
+        val path = introVideoSettings.activeCustomPath
+        customVideoThumb = if (path != null) IntroVideoManager.loadVideoThumbnail(path) else null
+    }
 
     LaunchedEffect(Unit) {
         cacheBytes = withContext(Dispatchers.IO) { CacheManager.computeCacheSizeBytes(context) }
@@ -258,6 +305,222 @@ fun AppMenuSheet(
                     text = "OPEN HOME PAGE",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
                 )
+            }
+
+            // ---- Opening App Video Customization (Zero-Permission Photo Picker) ----
+            IronCard(borderColor = SteelCyan.copy(alpha = 0.45f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(
+                                imageVector = Icons.Rounded.VideoLibrary,
+                                contentDescription = "Opening app video settings",
+                                tint = SteelCyan,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "OPENING VIDEO",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = SteelCyan,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Custom Opening App Video",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background((if (introVideoSettings.hasCustomVideo) NeonVolt else SteelCyan).copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = if (introVideoSettings.hasCustomVideo) "CUSTOM" else "DEFAULT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (introVideoSettings.hasCustomVideo) NeonVolt else SteelCyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(64.dp)
+                                .height(86.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(IronObsidian)
+                                .border(1.dp, SteelCyan.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val bmp = customVideoThumb
+                            if (introVideoSettings.hasCustomVideo && bmp != null) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Custom opening video preview",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(R.drawable.ex_poster_chest_press),
+                                    contentDescription = "Default opening video preview",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (introVideoSettings.hasCustomVideo) introVideoSettings.customVideoLabel else "Default Jimku Gym Video",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2
+                            )
+                            Text(
+                                text = if (introVideoSettings.hasCustomVideo) {
+                                    val sizeLabel = IntroVideoManager.formatBytes(introVideoSettings.customVideoSizeBytes)
+                                    val durLabel = IntroVideoManager.formatDuration(introVideoSettings.customVideoDurationMs)
+                                    listOfNotNull(sizeLabel, durLabel.takeIf { it.isNotEmpty() }).joinToString(" • ")
+                                } else {
+                                    "Pick any video from your gallery (up to 250 MB) to personalize the app opening."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Also use as background loop",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Replaces the looping video behind Home and app screens",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = introVideoSettings.useCustomForBackdrop,
+                            onCheckedChange = { IntroVideoManager.setUseCustomForBackdrop(context, it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = OnNeonVolt,
+                                checkedTrackColor = NeonVolt
+                            ),
+                            modifier = Modifier.testTag("settings_intro_video_backdrop_toggle")
+                        )
+                    }
+
+                    if (introVideoStatus != null) {
+                        Text(
+                            text = introVideoStatus.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NeonVolt
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                pickIntroVideoLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                )
+                            },
+                            enabled = !savingIntroVideo,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SteelCyan,
+                                contentColor = IronObsidian
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_change_intro_video_btn")
+                        ) {
+                            if (savingIntroVideo) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = IronObsidian
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("SAVING...", fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(Icons.Rounded.VideoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("CHANGE VIDEO", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onPreviewOpeningVideo()
+                            },
+                            enabled = !savingIntroVideo,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("settings_preview_intro_video_btn")
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = "Preview opening video", tint = NeonVolt, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("PREVIEW", color = NeonVolt, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (introVideoSettings.hasCustomVideo) {
+                        OutlinedButton(
+                            onClick = {
+                                IntroVideoManager.resetToDefault(context)
+                                introVideoStatus = "Restored default Jimku Polam opening video."
+                                onCacheCleared("Default opening video restored")
+                            },
+                            enabled = !savingIntroVideo,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("settings_reset_intro_video_btn")
+                        ) {
+                            Icon(Icons.Rounded.Restore, contentDescription = "Reset opening video to default", modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("RESET TO DEFAULT VIDEO", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
 
             // ---- Connected User & Device Details ----

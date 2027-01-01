@@ -64,6 +64,7 @@ import com.example.ui.theme.NeonVolt
 fun RealisticVideoPlayer(
     @RawRes videoResId: Int,
     modifier: Modifier = Modifier,
+    customVideoPath: String? = null,
     @DrawableRes posterResId: Int? = null,
     playing: Boolean = true,
     muted: Boolean = true,
@@ -90,11 +91,19 @@ fun RealisticVideoPlayer(
         return
     }
 
-    var firstFrameRendered by remember(videoResId) { mutableStateOf(false) }
-    var mediaPlayerRef by remember(videoResId) { mutableStateOf<MediaPlayer?>(null) }
+    val effectiveCustomPath = remember(customVideoPath) {
+        customVideoPath?.takeIf { path ->
+            val f = java.io.File(path)
+            f.exists() && f.length() > 0L
+        }
+    }
+    val sourceKey = effectiveCustomPath ?: "res:$videoResId"
+
+    var firstFrameRendered by remember(sourceKey) { mutableStateOf(false) }
+    var mediaPlayerRef by remember(sourceKey) { mutableStateOf<MediaPlayer?>(null) }
     var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
-    var videoWidth by remember(videoResId) { mutableStateOf(720) }
-    var videoHeight by remember(videoResId) { mutableStateOf(1280) }
+    var videoWidth by remember(sourceKey) { mutableStateOf(720) }
+    var videoHeight by remember(sourceKey) { mutableStateOf(1280) }
     var isLifecycleResumed by remember { mutableStateOf(true) }
 
     fun applyCenterCrop(tv: TextureView, vw: Int, vh: Int) {
@@ -207,7 +216,7 @@ fun RealisticVideoPlayer(
         }
     }
 
-    DisposableEffect(videoResId) {
+    DisposableEffect(sourceKey) {
         onDispose {
             try {
                 mediaPlayerRef?.stop()
@@ -222,7 +231,7 @@ fun RealisticVideoPlayer(
     }
 
     Box(modifier = modifier.background(IronObsidian)) {
-        if (posterResId != null) {
+        if (posterResId != null && effectiveCustomPath == null) {
             Image(
                 painter = painterResource(posterResId),
                 contentDescription = null,
@@ -233,68 +242,72 @@ fun RealisticVideoPlayer(
             )
         }
 
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                TextureView(ctx).apply {
-                    textureViewRef = this
-                    isOpaque = false
-                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-                            startRawVideo(
-                                context = ctx,
-                                videoResId = videoResId,
-                                surface = Surface(surface),
-                                muted = muted,
-                                looping = looping,
-                                autoPlay = playing && isLifecycleResumed,
-                                speed = speedMultiplier,
-                                onSizeKnown = { vw, vh ->
-                                    videoWidth = vw
-                                    videoHeight = vh
-                                    applyCenterCrop(this@apply, vw, vh)
-                                },
-                                onReady = { mp ->
-                                    mediaPlayerRef = mp
-                                },
-                                onFirstFrame = {
-                                    firstFrameRendered = true
-                                },
-                                onCompleted = onCompleted
-                            )
-                        }
-
-                        override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
-                            applyCenterCrop(this@apply, videoWidth, videoHeight)
-                        }
-
-                        override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-                            try {
-                                mediaPlayerRef?.release()
-                            } catch (_: Exception) {
+        androidx.compose.runtime.key(sourceKey) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    TextureView(ctx).apply {
+                        textureViewRef = this
+                        isOpaque = false
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                                startVideo(
+                                    context = ctx,
+                                    videoResId = videoResId,
+                                    customVideoPath = effectiveCustomPath,
+                                    surface = Surface(surface),
+                                    muted = muted,
+                                    looping = looping,
+                                    autoPlay = playing && isLifecycleResumed,
+                                    speed = speedMultiplier,
+                                    onSizeKnown = { vw, vh ->
+                                        videoWidth = vw
+                                        videoHeight = vh
+                                        applyCenterCrop(this@apply, vw, vh)
+                                    },
+                                    onReady = { mp ->
+                                        mediaPlayerRef = mp
+                                    },
+                                    onFirstFrame = {
+                                        firstFrameRendered = true
+                                    },
+                                    onCompleted = onCompleted
+                                )
                             }
-                            mediaPlayerRef = null
-                            return true
-                        }
 
-                        override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-                            if (!firstFrameRendered) {
-                                firstFrameRendered = true
+                            override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                                applyCenterCrop(this@apply, videoWidth, videoHeight)
+                            }
+
+                            override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                                try {
+                                    mediaPlayerRef?.release()
+                                } catch (_: Exception) {
+                                }
+                                mediaPlayerRef = null
+                                return true
+                            }
+
+                            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                                if (!firstFrameRendered) {
+                                    firstFrameRendered = true
+                                }
                             }
                         }
                     }
+                },
+                update = { tv ->
+                    applyCenterCrop(tv, videoWidth, videoHeight)
                 }
-            },
-            update = { tv ->
-                applyCenterCrop(tv, videoWidth, videoHeight)
-            }
-        )
+            )
+        }
     }
 }
 
-private fun startRawVideo(
+private fun startVideo(
     context: Context,
     @RawRes videoResId: Int,
+    customVideoPath: String?,
     surface: Surface,
     muted: Boolean,
     looping: Boolean,
@@ -305,13 +318,8 @@ private fun startRawVideo(
     onFirstFrame: () -> Unit,
     onCompleted: (() -> Unit)?
 ) {
-    val afd = try {
-        context.resources.openRawResourceFd(videoResId)
-    } catch (_: Exception) {
-        return
-    } ?: return
-
     val mp = MediaPlayer()
+    var usingCustom = false
     try {
         mp.setAudioAttributes(
             AudioAttributes.Builder()
@@ -319,8 +327,28 @@ private fun startRawVideo(
                 .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                 .build()
         )
-        mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-        afd.close()
+        if (!customVideoPath.isNullOrBlank() && java.io.File(customVideoPath).exists()) {
+            try {
+                mp.setDataSource(customVideoPath)
+                usingCustom = true
+            } catch (_: Exception) {
+                mp.reset()
+                usingCustom = false
+            }
+        }
+        if (!usingCustom) {
+            val afd = try {
+                context.resources.openRawResourceFd(videoResId)
+            } catch (_: Exception) {
+                null
+            }
+            if (afd == null) {
+                try { mp.release() } catch (_: Exception) {}
+                return
+            }
+            mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+        }
         mp.setSurface(surface)
         mp.isLooping = looping
         val vol = if (muted) 0f else 1f
@@ -333,6 +361,26 @@ private fun startRawVideo(
                 onFirstFrame()
             }
             false
+        }
+        mp.setOnErrorListener { _, _, _ ->
+            if (usingCustom) {
+                try { mp.release() } catch (_: Exception) {}
+                startVideo(
+                    context = context,
+                    videoResId = videoResId,
+                    customVideoPath = null,
+                    surface = surface,
+                    muted = muted,
+                    looping = looping,
+                    autoPlay = autoPlay,
+                    speed = speed,
+                    onSizeKnown = onSizeKnown,
+                    onReady = onReady,
+                    onFirstFrame = onFirstFrame,
+                    onCompleted = onCompleted
+                )
+            }
+            true
         }
         mp.setOnCompletionListener {
             onCompleted?.invoke()
@@ -354,8 +402,23 @@ private fun startRawVideo(
         }
         mp.prepareAsync()
     } catch (_: Exception) {
-        try { afd.close() } catch (_: Exception) {}
         try { mp.release() } catch (_: Exception) {}
+        if (usingCustom) {
+            startVideo(
+                context = context,
+                videoResId = videoResId,
+                customVideoPath = null,
+                surface = surface,
+                muted = muted,
+                looping = looping,
+                autoPlay = autoPlay,
+                speed = speed,
+                onSizeKnown = onSizeKnown,
+                onReady = onReady,
+                onFirstFrame = onFirstFrame,
+                onCompleted = onCompleted
+            )
+        }
     }
 }
 

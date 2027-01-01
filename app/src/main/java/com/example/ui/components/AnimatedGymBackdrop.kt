@@ -61,8 +61,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.IntroVideoManager
 import com.example.ui.theme.EmberAmber
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronSurface
@@ -81,9 +83,14 @@ fun AnimatedGymBackdrop(
     overlayStrength: Float = 0.72f,
     playing: Boolean = true
 ) {
+    val context = LocalContext.current
+    val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
+    val customBackdropPath = if (introSettings.useCustomForBackdrop) introSettings.activeCustomPath else null
+
     Box(modifier = modifier.background(IronObsidian)) {
         RealisticVideoPlayer(
             videoResId = ExerciseVideoAssets.openingMontageVideoResId,
+            customVideoPath = customBackdropPath,
             posterResId = R.drawable.ex_poster_chest_press,
             playing = playing,
             muted = true,
@@ -120,6 +127,7 @@ fun IronCoreGlowSplash(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isPreview = LocalInspectionMode.current
+    val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
     val greeting = remember { JimkuMeaningCatalog.randomGreeting() }
     var muted by remember { mutableStateOf(false) }
     var introProgress by remember { mutableFloatStateOf(0f) }
@@ -231,9 +239,10 @@ fun IronCoreGlowSplash(
             .fillMaxSize()
             .background(IronObsidian)
     ) {
-        // Full-screen original quality opening workout video (muted because phonk plays cleanly on top)
+        // Full-screen original quality opening workout video (or user-selected custom video)
         RealisticVideoPlayer(
             videoResId = ExerciseVideoAssets.openingMontageVideoResId,
+            customVideoPath = introSettings.activeCustomPath,
             posterResId = R.drawable.ex_poster_chest_press,
             playing = true,
             muted = true,
