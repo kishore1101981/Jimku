@@ -200,7 +200,17 @@ fun onGoogleSignInClicked(
                 lower.contains("10:") ||
                 lower.contains("28436")
             if (isPlayError) {
-                onAuthError("Google Sign-In failed ($rawMsg). Ensure this app's signing SHA-1 is registered in Firebase and try again.")
+                try {
+                    credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                } catch (_: Exception) {
+                    // Best-effort clear of stale Play Services session
+                }
+                val sha1 = com.example.data.AppDiagnostics.readSigningSha1(context)
+                onAuthError(
+                    "Google Sign-In failed ($rawMsg).\n" +
+                        "Installed APK SHA-1: $sha1\n" +
+                        "Add this SHA-1 in Firebase Console → Project Settings → Your Android app, then retry."
+                )
             } else {
                 onAuthCancelled()
             }

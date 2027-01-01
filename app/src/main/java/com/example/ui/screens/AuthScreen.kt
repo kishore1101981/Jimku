@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Lock
@@ -238,20 +239,31 @@ fun AuthScreen(
                         .testTag("auth_app_name_easter_egg_trigger")
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "HD FORM VIDEOS • AI MACROS • LIVE IRON",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
-                    color = NeonVolt
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(IronObsidian.copy(alpha = 0.62f))
+                        .border(1.dp, FrostedBorder.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "HD FORM VIDEOS • AI MACROS • LIVE IRON",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
+                        color = NeonVolt,
+                        textAlign = TextAlign.Center
+                    )
 
-                Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(8.dp))
 
-                Text(
-                    text = "Built for lifters who own every rep. Realistic HD workout videos, PR vaults, AI meal scanning, and offline-ready cloud sync.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                    Text(
+                        text = "Built for lifters who own every rep. Realistic HD workout videos, PR vaults, AI meal scanning, and offline-ready cloud sync.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White.copy(alpha = 0.92f),
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 Spacer(Modifier.height(24.dp))
 
@@ -270,19 +282,49 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 errorMessage?.let { msg ->
-                    Box(
+                    val sha1Line = Regex("([0-9A-Fa-f]{2}:){19}[0-9A-Fa-f]{2}").find(msg)?.value
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(CoralPulse.copy(alpha = 0.14f))
-                            .border(1.dp, CoralPulse.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                            .padding(12.dp)
+                            .background(IronObsidian.copy(alpha = 0.88f))
+                            .border(1.dp, CoralPulse.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = msg,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = CoralPulse
                         )
+                        if (sha1Line != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("App Signing SHA-1", sha1Line))
+                                    errorMessage = "Copied SHA-1: $sha1Line\nPaste this in Firebase Console → Project Settings → Your Android app, then restart & retry."
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, FrostedBorder),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("auth_copy_sha1_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy app signing SHA-1 fingerprint",
+                                    tint = FrostedWhite,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "COPY SHA-1",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = FrostedWhite
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                 }

@@ -543,7 +543,7 @@ object AppDiagnostics {
     }
 
     @Suppress("DEPRECATION")
-    private fun readSigningSha1(context: Context): String {
+    fun readSigningSha1(context: Context): String {
         return try {
             val pm = context.packageManager
             val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
