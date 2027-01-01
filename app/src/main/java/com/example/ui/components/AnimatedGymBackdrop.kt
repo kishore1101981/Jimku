@@ -340,7 +340,7 @@ fun IronCoreGlowSplash(
     )
 
     val iconPreview = if (isPreview) {
-        painterResource(R.drawable.ic_frosted_gym_icon_1798794750398)
+        painterResource(R.drawable.ic_anime_arnold_icon)
     } else null
 
     Box(

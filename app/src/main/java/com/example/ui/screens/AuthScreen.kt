@@ -135,7 +135,7 @@ fun AuthScreen(
         }
     }
 
-    val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_frosted_gym_icon_1798794750398) else null
+    val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_anime_arnold_icon) else null
 
     Box(modifier = Modifier.fillMaxSize()) {
 

@@ -63,7 +63,7 @@ fun ThorThunderAppSymbol(
 ) {
     val isPreview = LocalInspectionMode.current
     val previewPainter: Painter? = if (isPreview) {
-        painterResource(R.drawable.ic_frosted_gym_icon_1798794750398)
+        painterResource(R.drawable.ic_anime_arnold_icon)
     } else null
 
     val infinite = rememberInfiniteTransition(label = "thor_thunder_symbol")
@@ -198,8 +198,8 @@ fun ThorThunderAppSymbol(
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
-                model = R.drawable.ic_frosted_gym_icon_1798794750398,
-                contentDescription = "Jimku Polam frosted glass lightning emblem",
+                model = R.drawable.ic_anime_arnold_icon,
+                contentDescription = "Jimku Polam anime bodybuilder lightning emblem",
                 placeholder = previewPainter,
                 error = previewPainter,
                 contentScale = ContentScale.Crop,

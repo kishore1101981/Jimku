@@ -162,7 +162,7 @@ fun HomeDashboardScreen(
     )
 
     val heroPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_ironcore_hero_1798691487388) else null
-    val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_frosted_gym_icon_1798794750398) else null
+    val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_anime_arnold_icon) else null
     val badgePreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_badge_trophy_1798691494448) else null
 
     LazyColumn(
