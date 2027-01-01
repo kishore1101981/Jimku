@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -47,6 +48,8 @@ import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -151,6 +154,7 @@ import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
     private var openUpdatesSignal by mutableIntStateOf(0)
+    private var autoStartUpdateSignal by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -161,6 +165,9 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra("open_app_update_sheet", false) == true) {
             openUpdatesSignal++
         }
+        if (intent?.getBooleanExtra(ReminderScheduler.EXTRA_AUTO_START_UPDATE, false) == true) {
+            autoStartUpdateSignal++
+        }
         enableEdgeToEdge()
         setContent {
             IronCoreTheme {
@@ -168,7 +175,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = IronObsidian
                 ) {
-                    IronCoreAppContent(openUpdatesSignal = openUpdatesSignal)
+                    IronCoreAppContent(
+                        openUpdatesSignal = openUpdatesSignal,
+                        autoStartUpdateSignal = autoStartUpdateSignal
+                    )
                 }
             }
         }
@@ -179,6 +189,9 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (intent.getBooleanExtra("open_app_update_sheet", false)) {
             openUpdatesSignal++
+        }
+        if (intent.getBooleanExtra(ReminderScheduler.EXTRA_AUTO_START_UPDATE, false)) {
+            autoStartUpdateSignal++
         }
     }
 }
@@ -198,7 +211,10 @@ private val ironCoreTabs = listOf(
 )
 
 @Composable
-private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
+private fun IronCoreAppContent(
+    openUpdatesSignal: Int = 0,
+    autoStartUpdateSignal: Int = 0
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
@@ -271,9 +287,36 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
         // Play InstallStateUpdatedListener receives progress & completion updates automatically.
     }
 
+    val triggerOneTapAutoInstall: () -> Unit = {
+        showAppUpdateSheet = true
+        when (val s = appUpdateState) {
+            is AppUpdateUiState.ReadyToInstall -> {
+                if (!s.isPreviewAnimation) updateController.completeOneTapInstall()
+            }
+            is AppUpdateUiState.UpdateAvailable -> {
+                updateController.startFlexibleDownload(updateFlowLauncher)
+            }
+            else -> {
+                coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
+                updateController.checkForUpdate(
+                    autoStartFlexible = true,
+                    launcher = updateFlowLauncher,
+                    githubRepoOverride = effectiveGithubRepo,
+                    usePlayStore = true
+                )
+            }
+        }
+    }
+
     LaunchedEffect(openUpdatesSignal) {
         if (openUpdatesSignal > 0) {
             showAppUpdateSheet = true
+        }
+    }
+
+    LaunchedEffect(autoStartUpdateSignal) {
+        if (autoStartUpdateSignal > 0) {
+            triggerOneTapAutoInstall()
         }
     }
 
@@ -551,6 +594,31 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                         )
                     }
                 }
+                if (isRealUpdateReady || isRealUpdateAvailable || gitHubUpdate != null) {
+                    Button(
+                        onClick = {
+                            openBannerTitle = null
+                            openBannerBody = null
+                            triggerOneTapAutoInstall()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeonVolt,
+                            contentColor = OnNeonVolt
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .padding(vertical = 4.dp)
+                            .testTag("banner_install_now_btn")
+                    ) {
+                        Text(
+                            text = "INSTALL NOW",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
                 IconButton(onClick = {
                     openBannerTitle = null
                     openBannerBody = null
@@ -651,6 +719,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 onStartDownload = {
                     updateController.startFlexibleDownload(updateFlowLauncher)
                 },
+                onStartAutoInstall = triggerOneTapAutoInstall,
                 onOneTapInstall = {
                     updateController.completeOneTapInstall()
                 },

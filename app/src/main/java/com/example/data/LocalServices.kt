@@ -259,6 +259,8 @@ object ReminderScheduler {
         }
     }
 
+    const val EXTRA_AUTO_START_UPDATE = "auto_start_app_update"
+
     fun showAppUpdateNotification(
         context: Context,
         title: String,
@@ -277,6 +279,17 @@ object ReminderScheduler {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val installNowIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("open_app_update_sheet", true)
+            putExtra(EXTRA_AUTO_START_UPDATE, true)
+        }
+        val installNowPi = PendingIntent.getActivity(
+            context,
+            21,
+            installNowIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, UPDATES_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
@@ -284,6 +297,7 @@ object ReminderScheduler {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pi)
+            .addAction(R.drawable.ic_launcher_foreground, "INSTALL NOW", installNowPi)
             .setAutoCancel(true)
             .build()
         return try {

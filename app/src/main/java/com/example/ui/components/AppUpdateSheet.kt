@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -61,14 +62,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.AppUpdateUiState
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
@@ -84,24 +86,23 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 private data class GymStageInfo(
     val index: Int,
     val label: String,
     val rangeLabel: String,
     val workoutTitle: String,
-    val accent: Color
+    val accent: Color,
+    @RawRes val videoResId: Int,
+    @DrawableRes val posterResId: Int
 )
 
 private val gymStages = listOf(
-    GymStageInfo(0, "Warm-Up", "0–20%", "Jumping Jacks • Sync Starting", SteelCyan),
-    GymStageInfo(1, "Sprint", "20–40%", "Treadmill Sprint • Fetching Core", EmberAmber),
-    GymStageInfo(2, "Push-Up", "40–60%", "Core Push-Ups • Unpacking Assets", CoralPulse),
-    GymStageInfo(3, "Squat", "60–80%", "Barbell Squats • Loading Modules", VioletSleep),
-    GymStageInfo(4, "Lockout", "80–100%", "Overhead Press • Ready to Install", NeonVolt)
+    GymStageInfo(0, "Warm-Up", "0–20%", "Kettlebell Swing • Sync Starting", SteelCyan, R.raw.ex_vid_kb_swing, R.drawable.ex_poster_kb_swing),
+    GymStageInfo(1, "Cardio", "20–40%", "Treadmill Run • Fetching Core", EmberAmber, R.raw.ex_vid_treadmill, R.drawable.ex_poster_treadmill),
+    GymStageInfo(2, "Press", "40–60%", "Chest Press • Unpacking Assets", CoralPulse, R.raw.ex_vid_chest_press, R.drawable.ex_poster_chest_press),
+    GymStageInfo(3, "Squat", "60–80%", "Barbell Squats • Loading Modules", VioletSleep, R.raw.ex_vid_squat, R.drawable.ex_poster_squat),
+    GymStageInfo(4, "Lockout", "80–100%", "Overhead Press • Ready to Install", NeonVolt, R.raw.ex_vid_shoulder_press, R.drawable.ex_poster_shoulder_press)
 )
 
 private fun stageForProgress(progressPercent: Int): GymStageInfo = when {
@@ -132,6 +133,7 @@ fun AppUpdateSheet(
     onTestNotification: () -> Unit,
     onCheckNow: () -> Unit,
     onStartDownload: () -> Unit,
+    onStartAutoInstall: () -> Unit = onStartDownload,
     onOneTapInstall: () -> Unit,
     onPreviewProgressChanged: (Int) -> Unit,
     onDismiss: () -> Unit
@@ -296,13 +298,13 @@ fun AppUpdateSheet(
                         )
                     }
 
-                    // Live Canvas Animation of Gym Activity synced to download %
-                    GymSyncedUpdateCanvas(
-                        progress = animatedProgress,
-                        accent = activeStage.accent,
+                    // Live Realistic HD Gym Exercise Video synced to download %
+                    RealisticGymUpdateStage(
+                        stage = activeStage,
+                        progressPercent = liveProgressPercent,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(178.dp)
+                            .height(210.dp)
                     )
 
                     // Barbell Plate Progress Bar (0% -> 100%)
@@ -461,13 +463,13 @@ fun AppUpdateSheet(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Automatic Update Queued",
+                            text = "1-Tap Automatic Install Enabled",
                             style = MaterialTheme.typography.labelLarge,
                             color = SteelCyan,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Version ${updateState.tagName} is queued. Manual browser downloads are turned off — Android automatically downloads and offers 1-tap install as soon as the build is available through your automatic update channel.",
+                            text = "Version ${updateState.tagName} detected. Manual browser downloads are turned off — tap Install Now to start the automatic Google Play update flow directly (raw APK self-install is blocked by Android security).",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -475,18 +477,18 @@ fun AppUpdateSheet(
                     Button(
                         onClick = {
                             runningPreview = false
-                            onCheckNow()
+                            onStartAutoInstall()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .testTag("update_check_auto_btn")
+                            .testTag("update_install_now_auto_btn")
                     ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.RocketLaunch, contentDescription = "Install update now", modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("CHECK AUTO-UPDATE STATUS", fontWeight = FontWeight.Bold)
+                        Text("INSTALL NOW (1-TAP)", fontWeight = FontWeight.Bold)
                     }
                 }
                 else -> {
@@ -736,21 +738,12 @@ private fun BarbellProgressTrack(
 }
 
 @Composable
-private fun GymSyncedUpdateCanvas(
-    progress: Float,
-    accent: Color,
+private fun RealisticGymUpdateStage(
+    stage: GymStageInfo,
+    progressPercent: Int,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "gym_update_loop")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "cycle_phase"
-    )
+    val infinite = rememberInfiniteTransition(label = "realistic_update_glow")
     val glowPulse by infinite.animateFloat(
         initialValue = 0.45f,
         targetValue = 1f,
@@ -761,204 +754,113 @@ private fun GymSyncedUpdateCanvas(
         label = "glow_pulse"
     )
 
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val floorY = h * 0.84f
-
-        // Floor energy rail
-        drawLine(
-            color = accent.copy(alpha = 0.35f),
-            start = Offset(w * 0.08f, floorY),
-            end = Offset(w * 0.92f, floorY),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(IronObsidian)
+            .border(
+                width = 2.dp,
+                color = stage.accent.copy(alpha = 0.45f + 0.45f * glowPulse),
+                shape = RoundedCornerShape(18.dp)
+            )
+    ) {
+        RealisticVideoPlayer(
+            videoResId = stage.videoResId,
+            posterResId = stage.posterResId,
+            playing = true,
+            muted = true,
+            looping = true,
+            modifier = Modifier.fillMaxSize()
         )
 
-        // Progress halo ring around athlete
-        val ringR = minOf(w, h) * 0.38f
-        drawCircle(
-            color = accent.copy(alpha = 0.08f * glowPulse),
-            radius = ringR,
-            center = Offset(cx, h * 0.48f)
-        )
-        drawArc(
-            color = accent.copy(alpha = 0.22f),
-            startAngle = -90f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = Offset(cx - ringR, h * 0.48f - ringR),
-            size = Size(ringR * 2f, ringR * 2f),
-            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
-        )
-        drawArc(
-            color = accent,
-            startAngle = -90f,
-            sweepAngle = 360f * progress.coerceIn(0f, 1f),
-            useCenter = false,
-            topLeft = Offset(cx - ringR, h * 0.48f - ringR),
-            size = Size(ringR * 2f, ringR * 2f),
-            style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to IronObsidian.copy(alpha = 0.42f),
+                        0.32f to Color.Transparent,
+                        0.68f to Color.Transparent,
+                        1.0f to IronObsidian.copy(alpha = 0.78f)
+                    )
+                )
         )
 
-        val rep = (sin(phase) + 1f) / 2f
-        val pct = (progress * 100f).toInt()
-        when {
-            pct >= 100 -> drawVictoryLockout(cx, floorY, accent, phase, glowPulse)
-            pct < 20 -> drawJumpingJackAthlete(cx, floorY, accent, rep)
-            pct < 40 -> drawTreadmillRunner(cx, floorY, accent, phase)
-            pct < 60 -> drawPushUpAthlete(cx, floorY, accent, rep)
-            pct < 80 -> drawSquatBarbellAthlete(cx, floorY, accent, rep)
-            else -> drawOverheadPressAthlete(cx, floorY, accent, rep)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(10.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(IronObsidian.copy(alpha = 0.80f))
+                .border(1.dp, stage.accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(stage.accent.copy(alpha = 0.6f + 0.4f * glowPulse))
+            )
+            Text(
+                text = "HD • ${stage.label.uppercase()}",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                ),
+                color = stage.accent
+            )
+        }
+
+        if (progressPercent >= 100) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(NeonVolt)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Update ready",
+                    tint = OnNeonVolt,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "READY",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.ExtraBold),
+                    color = OnNeonVolt
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (progressPercent >= 100) "Update Ready • Tap Install Now" else stage.workoutTitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "$progressPercent%",
+                style = MaterialTheme.typography.labelLarge,
+                color = stage.accent,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
     }
-}
-
-private fun DrawScope.drawJumpingJackAthlete(cx: Float, floorY: Float, accent: Color, rep: Float) {
-    val jumpOffset = rep * 20.dp.toPx()
-    val hipY = floorY - 46.dp.toPx() - jumpOffset
-    val shoulderY = hipY - 34.dp.toPx()
-    val headY = shoulderY - 14.dp.toPx()
-    val limbSpread = 12.dp.toPx() + rep * 26.dp.toPx()
-    val handY = shoulderY + (1f - rep) * 28.dp.toPx() - rep * 32.dp.toPx()
-    val stroke = 5.dp.toPx()
-
-    drawCircle(accent, radius = 10.dp.toPx(), center = Offset(cx, headY))
-    drawLine(Color.White, Offset(cx, shoulderY), Offset(cx, hipY), stroke, StrokeCap.Round)
-    drawLine(accent, Offset(cx, shoulderY + 4.dp.toPx()), Offset(cx - limbSpread, handY), stroke, StrokeCap.Round)
-    drawLine(accent, Offset(cx, shoulderY + 4.dp.toPx()), Offset(cx + limbSpread, handY), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx - limbSpread * 0.7f, floorY - jumpOffset), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx + limbSpread * 0.7f, floorY - jumpOffset), stroke, StrokeCap.Round)
-}
-
-private fun DrawScope.drawTreadmillRunner(cx: Float, floorY: Float, accent: Color, phase: Float) {
-    // Treadmill deck & speed lines
-    drawLine(accent.copy(alpha = 0.7f), Offset(cx - 56.dp.toPx(), floorY - 3.dp.toPx()), Offset(cx + 56.dp.toPx(), floorY - 3.dp.toPx()), 6.dp.toPx(), StrokeCap.Round)
-    for (i in 0..3) {
-        val offset = ((phase / (2f * PI.toFloat()) + i * 0.25f) % 1f) * 90.dp.toPx()
-        val lx = cx + 45.dp.toPx() - offset
-        val ly = floorY - 30.dp.toPx() - i * 16.dp.toPx()
-        drawLine(accent.copy(alpha = 0.3f), Offset(lx - 18.dp.toPx(), ly), Offset(lx, ly), 2.dp.toPx(), StrokeCap.Round)
-    }
-    val swing = sin(phase * 1.4f)
-    val bob = kotlin.math.abs(cos(phase * 1.4f)) * 7.dp.toPx()
-    val hipX = cx
-    val hipY = floorY - 46.dp.toPx() - bob
-    val shoulderX = cx + 10.dp.toPx()
-    val shoulderY = hipY - 30.dp.toPx()
-    val headX = shoulderX + 5.dp.toPx()
-    val headY = shoulderY - 14.dp.toPx()
-    val stroke = 5.dp.toPx()
-
-    drawCircle(accent, radius = 10.dp.toPx(), center = Offset(headX, headY))
-    drawLine(Color.White, Offset(shoulderX, shoulderY), Offset(hipX, hipY), stroke, StrokeCap.Round)
-    // Arms
-    drawLine(accent, Offset(shoulderX, shoulderY), Offset(shoulderX + swing * 20.dp.toPx(), shoulderY + 18.dp.toPx()), stroke, StrokeCap.Round)
-    drawLine(accent, Offset(shoulderX, shoulderY), Offset(shoulderX - swing * 20.dp.toPx(), shoulderY + 18.dp.toPx()), stroke, StrokeCap.Round)
-    // Legs
-    drawLine(Color.White, Offset(hipX, hipY), Offset(hipX + swing * 22.dp.toPx(), floorY - 5.dp.toPx()), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(hipX, hipY), Offset(hipX - swing * 22.dp.toPx(), floorY - 5.dp.toPx()), stroke, StrokeCap.Round)
-}
-
-private fun DrawScope.drawPushUpAthlete(cx: Float, floorY: Float, accent: Color, rep: Float) {
-    val drop = rep * 20.dp.toPx()
-    val footX = cx - 54.dp.toPx()
-    val footY = floorY - 4.dp.toPx()
-    val handX = cx + 36.dp.toPx()
-    val handY = floorY - 4.dp.toPx()
-    val shoulderX = cx + 30.dp.toPx()
-    val shoulderY = floorY - 36.dp.toPx() + drop
-    val hipX = (footX + shoulderX) * 0.48f
-    val hipY = (footY + shoulderY) * 0.50f
-    val headX = shoulderX + 15.dp.toPx()
-    val headY = shoulderY - 8.dp.toPx()
-    val stroke = 5.dp.toPx()
-
-    // Body line & arms
-    drawLine(Color.White, Offset(footX, footY), Offset(hipX, hipY), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(hipX, hipY), Offset(shoulderX, shoulderY), stroke, StrokeCap.Round)
-    drawLine(accent, Offset(shoulderX, shoulderY), Offset(handX, handY), stroke, StrokeCap.Round)
-    drawCircle(accent, radius = 9.dp.toPx(), center = Offset(headX, headY))
-}
-
-private fun DrawScope.drawSquatBarbellAthlete(cx: Float, floorY: Float, accent: Color, rep: Float) {
-    val squatDrop = rep * 26.dp.toPx()
-    val hipY = floorY - 46.dp.toPx() + squatDrop
-    val shoulderY = hipY - 32.dp.toPx()
-    val headY = shoulderY - 14.dp.toPx()
-    val kneeXOffset = 14.dp.toPx() + rep * 12.dp.toPx()
-    val kneeY = (hipY + floorY) * 0.52f
-    val stroke = 5.dp.toPx()
-
-    // Legs
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx - kneeXOffset, kneeY), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx - kneeXOffset, kneeY), Offset(cx - 16.dp.toPx(), floorY), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx + kneeXOffset, kneeY), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx + kneeXOffset, kneeY), Offset(cx + 16.dp.toPx(), floorY), stroke, StrokeCap.Round)
-    // Torso & head
-    drawLine(Color.White, Offset(cx, shoulderY), Offset(cx, hipY), stroke, StrokeCap.Round)
-    drawCircle(accent, radius = 10.dp.toPx(), center = Offset(cx, headY))
-    // Loaded Barbell on shoulders
-    val barY = shoulderY + 4.dp.toPx()
-    drawBarbell(cx, barY, 50.dp.toPx(), accent)
-}
-
-private fun DrawScope.drawOverheadPressAthlete(cx: Float, floorY: Float, accent: Color, rep: Float) {
-    val hipY = floorY - 46.dp.toPx()
-    val shoulderY = hipY - 32.dp.toPx()
-    val headY = shoulderY - 14.dp.toPx()
-    val barY = shoulderY - 6.dp.toPx() - rep * 38.dp.toPx()
-    val stroke = 5.dp.toPx()
-
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx - 15.dp.toPx(), floorY), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx + 15.dp.toPx(), floorY), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx, shoulderY), Offset(cx, hipY), stroke, StrokeCap.Round)
-    drawCircle(accent, radius = 10.dp.toPx(), center = Offset(cx, headY))
-    drawLine(accent, Offset(cx - 8.dp.toPx(), shoulderY), Offset(cx - 26.dp.toPx(), barY), stroke, StrokeCap.Round)
-    drawLine(accent, Offset(cx + 8.dp.toPx(), shoulderY), Offset(cx + 26.dp.toPx(), barY), stroke, StrokeCap.Round)
-    drawBarbell(cx, barY, 56.dp.toPx(), accent)
-}
-
-private fun DrawScope.drawVictoryLockout(cx: Float, floorY: Float, accent: Color, phase: Float, glowPulse: Float) {
-    val bounce = kotlin.math.abs(sin(phase * 1.4f)) * 12.dp.toPx()
-    val hipY = floorY - 46.dp.toPx() - bounce
-    val shoulderY = hipY - 32.dp.toPx()
-    val headY = shoulderY - 14.dp.toPx()
-    val barY = headY - 26.dp.toPx()
-    val stroke = 5.dp.toPx()
-
-    // Victory confetti bursts
-    val colors = listOf(NeonVolt, SteelCyan, EmberAmber, CoralPulse, VioletSleep)
-    for (i in 0..11) {
-        val angle = (i / 12f) * 2f * PI.toFloat() + phase * 0.4f
-        val dist = 50.dp.toPx() + (glowPulse * 18.dp.toPx())
-        val px = cx + cos(angle) * dist
-        val py = shoulderY + sin(angle) * (dist * 0.72f)
-        drawCircle(colors[i % colors.size], radius = 3.5.dp.toPx(), center = Offset(px, py))
-    }
-
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx - 18.dp.toPx(), floorY - bounce), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx, hipY), Offset(cx + 18.dp.toPx(), floorY - bounce), stroke, StrokeCap.Round)
-    drawLine(Color.White, Offset(cx, shoulderY), Offset(cx, hipY), stroke, StrokeCap.Round)
-    drawCircle(accent, radius = 10.dp.toPx(), center = Offset(cx, headY))
-    drawLine(accent, Offset(cx - 8.dp.toPx(), shoulderY), Offset(cx - 28.dp.toPx(), barY), stroke, StrokeCap.Round)
-    drawLine(accent, Offset(cx + 8.dp.toPx(), shoulderY), Offset(cx + 28.dp.toPx(), barY), stroke, StrokeCap.Round)
-    drawBarbell(cx, barY, 60.dp.toPx(), accent)
-}
-
-private fun DrawScope.drawBarbell(cx: Float, y: Float, halfWidth: Float, accent: Color) {
-    drawLine(
-        color = Color.White,
-        start = Offset(cx - halfWidth, y),
-        end = Offset(cx + halfWidth, y),
-        strokeWidth = 4.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    val plateW = 7.dp.toPx()
-    val plateH = 22.dp.toPx()
-    drawRoundRect(accent, Offset(cx - halfWidth + 4.dp.toPx(), y - plateH / 2f), Size(plateW, plateH), CornerRadius(3.dp.toPx()))
-    drawRoundRect(accent, Offset(cx + halfWidth - 4.dp.toPx() - plateW, y - plateH / 2f), Size(plateW, plateH), CornerRadius(3.dp.toPx()))
 }
 
 private fun formatBytesProgress(downloaded: Long, total: Long): String {
