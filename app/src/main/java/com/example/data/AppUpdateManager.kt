@@ -474,7 +474,8 @@ class JimkuAppUpdateController(private val context: Context) {
         autoStartFlexible: Boolean,
         launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
         githubRepoOverride: String? = null,
-        usePlayStore: Boolean = false
+        usePlayStore: Boolean = false,
+        onPlayUnavailable: ((String) -> Unit)? = null
     ) {
         _state.value = AppUpdateUiState.Checking
         // Until the app is published on Google Play, always check GitHub Releases directly.
@@ -485,6 +486,9 @@ class JimkuAppUpdateController(private val context: Context) {
         val task = try {
             playUpdateManager.appUpdateInfo
         } catch (_: Exception) {
+            onPlayUnavailable?.invoke(
+                "Automatic 1-tap install activates once Jimku Polam is installed from Google Play. Android blocks apps from silently self-installing raw APKs outside Play Store."
+            )
             checkGitHubFallback(playConnected = false, githubRepoOverride = githubRepoOverride)
             return
         }
@@ -517,6 +521,9 @@ class JimkuAppUpdateController(private val context: Context) {
                         )
                     }
                     else -> {
+                        onPlayUnavailable?.invoke(
+                            "Google Play doesn't have this new build live yet. Once published to your Play Store track, tapping Install Now will download and install it automatically."
+                        )
                         checkGitHubFallback(playConnected = true, githubRepoOverride = githubRepoOverride)
                     }
                 }
@@ -528,11 +535,17 @@ class JimkuAppUpdateController(private val context: Context) {
                         err.errorCode == InstallErrorCode.ERROR_API_NOT_AVAILABLE
                     )
                 if (isNotPlayOwned) {
+                    onPlayUnavailable?.invoke(
+                        "Automatic 1-tap install activates once Jimku Polam is installed from Google Play. Android blocks apps from silently self-installing raw APKs outside Play Store."
+                    )
                     checkGitHubFallback(playConnected = false, githubRepoOverride = githubRepoOverride)
                 } else {
                     // Still try GitHub Releases even when Play check encounters a transient error
                     val repo = GitHubReleaseChecker.resolveEffectiveRepo(appContext, githubRepoOverride)
                     if (repo.isNotEmpty()) {
+                        onPlayUnavailable?.invoke(
+                            "Could not start the automatic Google Play update flow right now. Please try again later or update once live on Google Play."
+                        )
                         checkGitHubFallback(playConnected = false, githubRepoOverride = githubRepoOverride)
                     } else {
                         _state.value = AppUpdateUiState.Error(

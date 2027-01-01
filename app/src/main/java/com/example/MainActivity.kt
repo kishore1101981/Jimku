@@ -252,6 +252,7 @@ private fun IronCoreAppContent(
     var openNotificationPending by rememberSaveable { mutableStateOf(true) }
     var openBannerTitle by remember { mutableStateOf<String?>(null) }
     var openBannerBody by remember { mutableStateOf<String?>(null) }
+    var installStatusNotice by remember { mutableStateOf<String?>(null) }
     var requestedNotifPermissionThisSession by rememberSaveable { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -289,6 +290,7 @@ private fun IronCoreAppContent(
 
     val triggerOneTapAutoInstall: () -> Unit = {
         showAppUpdateSheet = true
+        installStatusNotice = null
         when (val s = appUpdateState) {
             is AppUpdateUiState.ReadyToInstall -> {
                 if (!s.isPreviewAnimation) updateController.completeOneTapInstall()
@@ -302,7 +304,10 @@ private fun IronCoreAppContent(
                     autoStartFlexible = true,
                     launcher = updateFlowLauncher,
                     githubRepoOverride = effectiveGithubRepo,
-                    usePlayStore = true
+                    usePlayStore = true,
+                    onPlayUnavailable = { reason ->
+                        installStatusNotice = reason
+                    }
                 )
             }
         }
@@ -708,6 +713,7 @@ private fun IronCoreAppContent(
                 },
                 onCheckNow = {
                     openNotificationPending = notifyOnOpenEnabled
+                    installStatusNotice = null
                     coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
                     updateController.checkForUpdate(
                         autoStartFlexible = silentDownloadEnabled,
@@ -726,7 +732,11 @@ private fun IronCoreAppContent(
                 onPreviewProgressChanged = { pct ->
                     updateController.setPreviewProgress(pct)
                 },
-                onDismiss = { showAppUpdateSheet = false }
+                installStatusNotice = installStatusNotice,
+                onDismiss = {
+                    installStatusNotice = null
+                    showAppUpdateSheet = false
+                }
             )
         }
 

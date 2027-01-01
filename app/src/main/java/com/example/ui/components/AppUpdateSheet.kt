@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -39,6 +40,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -136,6 +138,7 @@ fun AppUpdateSheet(
     onStartAutoInstall: () -> Unit = onStartDownload,
     onOneTapInstall: () -> Unit,
     onPreviewProgressChanged: (Int) -> Unit,
+    installStatusNotice: String? = null,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -184,16 +187,20 @@ fun AppUpdateSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -229,13 +236,14 @@ fun AppUpdateSheet(
                         .clip(RoundedCornerShape(10.dp))
                         .background((if (isPreview) EmberAmber else NeonVolt).copy(alpha = 0.18f))
                         .border(1.dp, (if (isPreview) EmberAmber else NeonVolt).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         if (isPreview) "PREVIEW" else "AUTO-UPDATE",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isPreview) EmberAmber else NeonVolt,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
                     )
                 }
             }
@@ -260,10 +268,13 @@ fun AppUpdateSheet(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = if (liveProgressPercent == 100) "100% READY TO INSTALL!" else activeStage.workoutTitle.uppercase(),
                                 style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
@@ -290,12 +301,22 @@ fun AppUpdateSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Text(
-                            text = "${(animatedProgress * 100f).toInt()}%",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = activeStage.accent,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(activeStage.accent.copy(alpha = 0.14f))
+                                .border(1.dp, activeStage.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${(animatedProgress * 100f).toInt()}%",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = activeStage.accent,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
                     }
 
                     // Live Realistic HD Gym Exercise Video synced to download %
@@ -319,7 +340,7 @@ fun AppUpdateSheet(
                     // 5 Milestone Phase Pills
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         gymStages.forEach { stage ->
                             val reached = liveProgressPercent >= (stage.index * 20)
@@ -340,20 +361,23 @@ fun AppUpdateSheet(
                                         if (current) stage.accent else if (reached) stage.accent.copy(alpha = 0.35f) else IronOutline,
                                         RoundedCornerShape(10.dp)
                                     )
-                                    .padding(vertical = 6.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                    .padding(vertical = 7.dp, horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(1.dp)
                             ) {
                                 Text(
                                     text = stage.label,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                     color = if (reached) stage.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = stage.rangeLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
                                     maxLines = 1
                                 )
                             }
@@ -398,17 +422,27 @@ fun AppUpdateSheet(
                 is AppUpdateUiState.Checking -> Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(IronSurfaceHigh)
-                        .padding(14.dp),
+                        .border(1.dp, NeonVolt.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = NeonVolt)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(NeonVolt.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = NeonVolt)
+                    }
                     Text(
                         "Checking for automatic updates...",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White
+                        color = Color.White,
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 else -> Unit
@@ -453,25 +487,18 @@ fun AppUpdateSheet(
                     }
                 }
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SteelCyan.copy(alpha = 0.10f))
-                            .border(1.dp, SteelCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "1-Tap Automatic Install Enabled",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = SteelCyan,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Version ${updateState.tagName} detected. Manual browser downloads are turned off — tap Install Now to start the automatic Google Play update flow directly (raw APK self-install is blocked by Android security).",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    StatusBanner(
+                        icon = Icons.Rounded.AutoMode,
+                        tint = SteelCyan,
+                        title = "1-Tap Automatic Install Enabled",
+                        body = "Version ${updateState.tagName} detected. Manual browser downloads are turned off — tap Install Now to start the automatic Google Play update flow directly (raw APK self-install is blocked by Android security)."
+                    )
+                    if (!installStatusNotice.isNullOrBlank()) {
+                        StatusBanner(
+                            icon = Icons.Rounded.Info,
+                            tint = EmberAmber,
+                            title = "Waiting for Google Play Update Channel",
+                            body = installStatusNotice
                         )
                     }
                     Button(
@@ -530,88 +557,52 @@ fun AppUpdateSheet(
             }
 
             // ---- Automatic Update Settings ----
-            IronCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AutoMode, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Automatic Update Preferences", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                    }
+            IronCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-check on app launch", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                            Text(
-                                "Checks silently for new releases when you open Jimku Polam",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = autoCheckEnabled,
-                            onCheckedChange = onToggleAutoCheck,
-                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
-                            modifier = Modifier.testTag("update_auto_check_toggle")
-                        )
+                        Icon(Icons.Rounded.AutoMode, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(20.dp))
+                        Text("Automatic Update Preferences", style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.Bold)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Silent background download", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                            Text(
-                                "Downloads updates automatically in the background when available",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = silentDownloadEnabled,
-                            onCheckedChange = onToggleSilentDownload,
-                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
-                            modifier = Modifier.testTag("update_silent_download_toggle")
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Notify when opening app", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                            Text("Shows an auto app update notification every time you open Jimku Polam", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = notifyOnOpenEnabled,
-                            onCheckedChange = onToggleNotifyOnOpen,
-                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
-                            modifier = Modifier.testTag("update_notify_on_open_toggle")
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Background update alerts", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                            Text("Checks every 6 hours and pushes a notification when a new build arrives", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = backgroundAlertsEnabled,
-                            onCheckedChange = onToggleBackgroundAlerts,
-                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
-                            modifier = Modifier.testTag("update_background_alerts_toggle")
-                        )
-                    }
+                    HorizontalDivider(color = IronOutline.copy(alpha = 0.45f))
+                    UpdatePreferenceRow(
+                        title = "Auto-check on app launch",
+                        subtitle = "Checks silently for new releases when you open Jimku Polam",
+                        checked = autoCheckEnabled,
+                        onCheckedChange = onToggleAutoCheck,
+                        testTag = "update_auto_check_toggle"
+                    )
+                    UpdatePreferenceRow(
+                        title = "Silent background download",
+                        subtitle = "Downloads updates automatically in the background when available",
+                        checked = silentDownloadEnabled,
+                        onCheckedChange = onToggleSilentDownload,
+                        testTag = "update_silent_download_toggle"
+                    )
+                    UpdatePreferenceRow(
+                        title = "Notify when opening app",
+                        subtitle = "Shows an auto app update notification every time you open Jimku Polam",
+                        checked = notifyOnOpenEnabled,
+                        onCheckedChange = onToggleNotifyOnOpen,
+                        testTag = "update_notify_on_open_toggle"
+                    )
+                    UpdatePreferenceRow(
+                        title = "Background update alerts",
+                        subtitle = "Checks every 6 hours and pushes a notification when a new build arrives",
+                        checked = backgroundAlertsEnabled,
+                        onCheckedChange = onToggleBackgroundAlerts,
+                        testTag = "update_background_alerts_toggle"
+                    )
                     OutlinedButton(
                         onClick = onTestNotification,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -625,7 +616,9 @@ fun AppUpdateSheet(
                         Text(
                             text = "Last checked: ${SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(lastCheckedEpochMs))}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = SteelCyan
+                            color = SteelCyan,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -638,9 +631,42 @@ fun AppUpdateSheet(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 14.dp)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun UpdatePreferenceRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Medium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
+            modifier = Modifier.testTag(testTag)
+        )
     }
 }
 
@@ -657,14 +683,31 @@ private fun StatusBanner(
             .clip(RoundedCornerShape(14.dp))
             .background(tint.copy(alpha = 0.12f))
             .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(tint.copy(alpha = 0.16f))
+                .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = tint, fontWeight = FontWeight.Bold)
-            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 18.sp
+            )
         }
     }
 }
@@ -844,20 +887,23 @@ private fun RealisticGymUpdateStage(
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = if (progressPercent >= 100) "Update Ready • Tap Install Now" else stage.workoutTitle,
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
             )
             Text(
                 text = "$progressPercent%",
                 style = MaterialTheme.typography.labelLarge,
                 color = stage.accent,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
             )
         }
     }
