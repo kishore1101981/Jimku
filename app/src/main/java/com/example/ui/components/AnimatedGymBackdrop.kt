@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
@@ -66,6 +68,9 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.IntroVideoManager
 import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.FrostedSurface
+import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronSurface
 import com.example.ui.theme.NeonVolt
@@ -122,6 +127,7 @@ fun AnimatedGymBackdrop(
 @Composable
 fun IronCoreGlowSplash(
     onFinished: () -> Unit,
+    onExitToLogin: () -> Unit = onFinished,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -231,13 +237,19 @@ fun IronCoreGlowSplash(
     )
 
     val iconPreview = if (isPreview) {
-        painterResource(R.drawable.img_neon_silhouette_1798691489204)
+        painterResource(R.drawable.ic_frosted_gym_icon_1798794750398)
     } else null
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(IronObsidian)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onExitToLogin
+            )
+            .testTag("splash_tap_anywhere_to_login")
     ) {
         // Full-screen original quality opening workout video (or user-selected custom video)
         RealisticVideoPlayer(
@@ -282,8 +294,8 @@ fun IronCoreGlowSplash(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(IronObsidian.copy(alpha = 0.72f))
-                        .border(1.dp, NeonVolt.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .background(FrostedSurface)
+                        .border(1.dp, FrostedBorder, RoundedCornerShape(50))
                         .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
                 ) {
                     Box(
@@ -291,18 +303,18 @@ fun IronCoreGlowSplash(
                             .size(38.dp)
                             .scale(iconScale)
                             .clip(CircleShape)
-                            .background(IronObsidian)
-                            .border(2.dp, NeonVolt.copy(alpha = 0.55f + 0.45f * glowPulse), CircleShape),
+                            .background(FrostedSurface)
+                            .border(1.2.dp, FrostedWhite.copy(alpha = 0.45f + 0.45f * glowPulse), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         AsyncImage(
-                            model = R.drawable.img_neon_silhouette_1798691489204,
-                            contentDescription = "Jimku Polam glowing icon",
+                            model = R.drawable.ic_frosted_gym_icon_1798794750398,
+                            contentDescription = "Jimku Polam frosted icon",
                             placeholder = iconPreview,
                             error = iconPreview,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(34.dp)
+                                .fillMaxSize()
                                 .clip(CircleShape)
                         )
                     }
@@ -433,27 +445,53 @@ fun IronCoreGlowSplash(
                     }
                 }
 
-                // Bottom row: progress bar + Skip button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                // Full-width frosted progress track
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(FrostedWhite.copy(alpha = 0.22f))
                 ) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color.White.copy(alpha = 0.22f))
+                            .fillMaxWidth(fraction = introProgress.coerceIn(0.03f, 1f))
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(
+                                Brush.horizontalGradient(listOf(FrostedWhite.copy(alpha = 0.65f), FrostedWhite))
+                            )
+                    )
+                }
+
+                // Bottom row: Exit to Login hint + Enter button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(FrostedSurface)
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .clickable(onClick = onExitToLogin)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("splash_exit_to_login_btn"),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(fraction = introProgress.coerceIn(0.03f, 1f))
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(
-                                    Brush.horizontalGradient(listOf(SteelCyan, NeonVolt))
-                                )
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Exit opening page to login screen",
+                            tint = FrostedWhite,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "EXIT TO LOGIN",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+                            color = FrostedWhite
                         )
                     }
 
@@ -461,7 +499,7 @@ fun IronCoreGlowSplash(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
-                            .background(NeonVolt)
+                            .background(FrostedWhite)
                             .clickable(onClick = onFinished)
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                             .testTag("splash_skip_btn"),
@@ -469,18 +507,25 @@ fun IronCoreGlowSplash(
                     ) {
                         Text(
                             text = "ENTER",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = OnNeonVolt
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp),
+                            color = IronObsidian
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "Skip opening video and enter app",
-                            tint = OnNeonVolt,
+                            tint = IronObsidian,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 }
+
+                Text(
+                    text = "Tap anywhere on the screen to go to Login",
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp),
+                    color = FrostedWhite.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }

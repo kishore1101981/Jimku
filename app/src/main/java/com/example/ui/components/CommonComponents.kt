@@ -53,6 +53,8 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
@@ -154,15 +156,14 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit = {}
 ) {
     val activity = context.findActivity() ?: run {
-        onAuthCancelled()
+        onAuthError("Unable to open Google Sign-In from this screen. Please restart the app and try again.")
         return
     }
     val clientId = resolveDefaultWebClientId(context)
     val auth = com.example.data.safeFirebaseAuth(context)
     if (clientId == null || auth == null) {
-        // Never show a technical google-services.json error banner to end users.
         Log.w("Auth", "Google Sign-In unavailable in this APK build (missing google-services.json resource).")
-        onAuthCancelled()
+        onAuthError("Google Sign-In isn't configured in this build. Use Guest mode or install the latest release.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -172,19 +173,52 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
+                val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                if (result.user != null || auth.currentUser != null) {
+                    onAuthSuccess()
+                } else {
+                    onAuthError("Google account verified, but sign-in did not complete. Please try again.")
+                }
             } else {
                 onAuthError("Could not verify that Google account. Please try again.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val rawMsg = e.message.orEmpty()
+            val lower = rawMsg.lowercase()
+            Log.w("Auth", "Google Sign-In flow cancelled or failed: $rawMsg", e)
+            val isPlayError = lower.contains("reauth") ||
+                lower.contains("developer") ||
+                lower.contains("console") ||
+                lower.contains("config") ||
+                lower.contains("blocked") ||
+                lower.contains("failed") ||
+                lower.contains("16:") ||
+                lower.contains("10:") ||
+                lower.contains("28436")
+            if (isPlayError) {
+                onAuthError("Google Sign-In failed ($rawMsg). Ensure this app's signing SHA-1 is registered in Firebase and try again.")
+            } else {
+                onAuthCancelled()
+            }
+        } catch (e: NoCredentialException) {
+            Log.w("Auth", "No Google credentials found: ${e.message}", e)
+            onAuthError("No Google account found on this device. Add a Google account in Settings or continue as Guest.")
+        } catch (e: GetCredentialException) {
+            val detail = e.message?.take(120).orEmpty()
+            Log.e("Auth", "Credential Manager error: $detail", e)
+            onAuthError(
+                if (detail.isNotBlank()) "Google Sign-In failed: $detail"
+                else "Google Sign-In couldn't complete. Please try again or continue as Guest."
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val detail = e.message?.take(120).orEmpty()
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError("Google Sign-In couldn't complete. Please ensure a Google account is added on this device and try again.")
+            onAuthError(
+                if (detail.isNotBlank()) "Google Sign-In error: $detail"
+                else "Google Sign-In couldn't complete. Please ensure a Google account is added on this device and try again."
+            )
         }
     }
 }

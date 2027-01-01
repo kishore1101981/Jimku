@@ -50,6 +50,9 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.FrostedSurface
+import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronSurface
 import com.example.ui.theme.NeonVolt
@@ -175,8 +178,8 @@ fun JimkuMeaningEasterEggDialog(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                NeonVolt.copy(alpha = 0.5f * glowAlpha),
-                                NeonVolt.copy(alpha = 0.15f * glowAlpha),
+                                FrostedWhite.copy(alpha = 0.38f * glowAlpha),
+                                FrostedWhite.copy(alpha = 0.10f * glowAlpha),
                                 Color.Transparent
                             )
                         )
@@ -187,13 +190,13 @@ fun JimkuMeaningEasterEggDialog(
                         .size(72.dp)
                         .scale(iconScale)
                         .clip(CircleShape)
-                        .background(IronObsidian)
-                        .border(2.dp, NeonVolt.copy(alpha = 0.5f + 0.5f * glowAlpha), CircleShape),
+                        .background(FrostedSurface)
+                        .border(1.5.dp, FrostedBorder.copy(alpha = 0.45f + 0.4f * glowAlpha), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     AsyncImage(
-                        model = R.drawable.img_neon_silhouette_1798691489204,
-                        contentDescription = "Jimku Polam glowing icon",
+                        model = R.drawable.ic_frosted_gym_icon_1798794750398,
+                        contentDescription = "Jimku Polam frosted icon",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()

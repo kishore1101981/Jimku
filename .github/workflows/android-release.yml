@@ -108,12 +108,12 @@ jobs:
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
-          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f app/google-services.json ]; then
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             if printf '%s' "$GOOGLE_SERVICES_JSON" | python3 -c "import json,sys; json.load(sys.stdin)" 2>/dev/null; then
               printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
               echo "Loaded valid app/google-services.json from GOOGLE_SERVICES_JSON secret."
             else
-              echo "::warning::GOOGLE_SERVICES_JSON secret is not valid JSON — skipping it so Google Sign-In will be disabled in this APK. Paste the full contents of app/google-services.json."
+              echo "::warning::GOOGLE_SERVICES_JSON secret is not valid JSON — keeping bundled app/google-services.json if present."
               echo "### Invalid \`GOOGLE_SERVICES_JSON\` Secret" >> "$GITHUB_STEP_SUMMARY"
               echo "Paste the full JSON contents of \`app/google-services.json\` into the \`GOOGLE_SERVICES_JSON\` secret (not a filename or key)." >> "$GITHUB_STEP_SUMMARY"
             fi

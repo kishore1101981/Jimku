@@ -291,13 +291,13 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, UPDATES_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_frosted)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pi)
-            .addAction(R.drawable.ic_launcher_foreground, "INSTALL NOW", installNowPi)
+            .addAction(R.drawable.ic_notification_frosted, "INSTALL NOW", installNowPi)
             .setAutoCancel(true)
             .build()
         return try {
@@ -466,7 +466,7 @@ object ReminderScheduler {
             "Open Jimku Polam to keep your daily streak alive. \"${quote.quote}\" — ${quote.author}"
         }
         val notification = NotificationCompat.Builder(context, INACTIVITY_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_frosted)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -569,7 +569,7 @@ class ReminderReceiver : BroadcastReceiver() {
         )
         val quote = ExerciseCatalog.quotes[Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % ExerciseCatalog.quotes.size]
         val notification = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification_frosted)
             .setContentTitle("Time to Hit the Iron")
             .setContentText("\"${quote.quote}\" — ${quote.author}")
             .setStyle(NotificationCompat.BigTextStyle().bigText("\"${quote.quote}\" — ${quote.author}"))

@@ -137,6 +137,8 @@ import com.example.ui.screens.ExercisesScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.MealsScannerScreen
 import com.example.ui.screens.RoutinesWorkoutScreen
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronCoreTheme
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronSurface
@@ -643,7 +645,15 @@ private fun IronCoreAppContent(
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(450))
         ) {
-            IronCoreGlowSplash(onFinished = { showSplash = false })
+            IronCoreGlowSplash(
+                onFinished = { showSplash = false },
+                onExitToLogin = {
+                    showSplash = false
+                    if (currentUser == null) {
+                        guestMode = false
+                    }
+                }
+            )
         }
 
         if (showAppUpdateSheet) {
@@ -1023,15 +1033,15 @@ private fun IronCoreDashboardScaffold(
     val syncManager = remember(context) {
         WearOsSyncManager(
             context = context.applicationContext,
-            onWatchMetricsReceived = { watchSteps, watchHr ->
+            onWatchMetricsReceived = { watchSteps, watchHr, watchSleep, watchCalories ->
                 val curr = latestHealthState.value
                 saveHealthState.value(
                     curr?.weightKg ?: 75.0,
                     watchSteps ?: (curr?.steps ?: 0L),
                     curr?.waterMl ?: 0L,
                     watchHr ?: (curr?.heartRateBpm ?: 68L),
-                    curr?.sleepHours ?: 7.0,
-                    curr?.caloriesBurned ?: 0L
+                    watchSleep ?: (curr?.sleepHours ?: 7.0),
+                    watchCalories ?: (curr?.caloriesBurned ?: 0L)
                 )
             },
             onTaskSynced = { summary, delivered, nodeName ->
@@ -1237,7 +1247,7 @@ private fun IronCoreDashboardScaffold(
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             colors = listOf(
-                                                NeonVolt.copy(alpha = 0.45f),
+                                                FrostedWhite.copy(alpha = 0.35f),
                                                 androidx.compose.ui.graphics.Color.Transparent
                                             )
                                         )
@@ -1245,13 +1255,13 @@ private fun IronCoreDashboardScaffold(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .size(32.dp)
                                         .clip(CircleShape)
-                                        .border(1.5.dp, NeonVolt, CircleShape)
+                                        .border(1.2.dp, FrostedBorder, CircleShape)
                                 ) {
                                     AsyncImage(
-                                        model = R.drawable.img_neon_silhouette_1798691489204,
-                                        contentDescription = "Jimku Polam glowing icon",
+                                        model = R.drawable.ic_frosted_gym_icon_1798794750398,
+                                        contentDescription = "Jimku Polam frosted glass icon",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -1327,6 +1337,7 @@ private fun IronCoreDashboardScaffold(
                             onSaveHealth(w, s, wa, hr, sl, burn)
                             syncTaskToWatch("HEALTH", "Health log saved", "$s steps • $hr bpm", notifyUser = true)
                         },
+                        watchMetricsSynced = wearSyncStatus.lastWatchMetricsMs > 0L || wearSyncStatus.connectedNodeCount > 0,
                         onOpenScanner = { selectedTab = 3 },
                         onStartQuickRoutine = { area ->
                             val starter = ExerciseCatalog.starterRoutines.firstOrNull { it.focusArea == area }

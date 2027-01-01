@@ -28,3 +28,8 @@ val VioletSleep = Color(0xFFB388FF)
 val TextPrimary = Color(0xFFF3F6F8)
 val TextSecondary = Color(0xFFA0ADB8)
 val TextMuted = Color(0xFF6B7985)
+
+val FrostedWhite = Color(0xFFF4F4EE)
+val FrostedBorder = Color(0x66F4F4EE)
+val FrostedSurface = Color(0xB3222927)
+

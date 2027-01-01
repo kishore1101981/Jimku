@@ -74,6 +74,9 @@ import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.attemptAutoSignIn
 import com.example.ui.components.isGoogleSignInConfigured
 import com.example.ui.theme.CoralPulse
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.FrostedSurface
+import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurfaceContainer
@@ -130,7 +133,7 @@ fun AuthScreen(
         }
     }
 
-    val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.img_neon_silhouette_1798691489204) else null
+    val logoPreview = if (LocalInspectionMode.current) painterResource(R.drawable.ic_frosted_gym_icon_1798794750398) else null
 
     Box(modifier = Modifier.fillMaxSize()) {
 
@@ -209,8 +212,8 @@ fun AuthScreen(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    NeonVolt.copy(alpha = 0.42f * glowAlpha),
-                                    NeonVolt.copy(alpha = 0.12f * glowAlpha),
+                                    FrostedWhite.copy(alpha = 0.34f * glowAlpha),
+                                    FrostedWhite.copy(alpha = 0.08f * glowAlpha),
                                     Color.Transparent
                                 )
                             )
@@ -218,11 +221,11 @@ fun AuthScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(118.dp)
+                            .size(120.dp)
                             .scale(logoScale)
                             .clip(CircleShape)
-                            .background(IronObsidian)
-                            .border(2.dp, NeonVolt.copy(alpha = 0.45f + 0.55f * glowAlpha), CircleShape)
+                            .background(FrostedSurface)
+                            .border(1.5.dp, FrostedBorder.copy(alpha = 0.45f + 0.45f * glowAlpha), CircleShape)
                             .clickable {
                                 if (logoTripleTap.onTap()) {
                                     onOpenSecretOwnerMenu()
@@ -232,13 +235,13 @@ fun AuthScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         AsyncImage(
-                            model = R.drawable.img_neon_silhouette_1798691489204,
-                            contentDescription = "Jimku Polam neon green silhouette logo",
+                            model = R.drawable.ic_frosted_gym_icon_1798794750398,
+                            contentDescription = "Jimku Polam frosted glass gym logo",
                             placeholder = logoPreview,
                             error = logoPreview,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(110.dp)
+                                .fillMaxSize()
                                 .clip(CircleShape)
                         )
                     }

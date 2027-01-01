@@ -41,6 +41,7 @@ data class WearSyncStatus(
     val connectedNodeNames: List<String> = emptyList(),
     val syncing: Boolean = false,
     val lastSyncTimeMs: Long = 0L,
+    val lastWatchMetricsMs: Long = 0L,
     val statusMessage: String = "Checking Wear OS connection…",
     val recentEvents: List<WearSyncEvent> = emptyList()
 )
@@ -59,12 +60,19 @@ object WearSyncPaths {
     // Incoming paths written by the paired Wear OS companion app
     const val WATCH_STEPS_IN = "/ironcore/watch/steps"
     const val WATCH_HEART_RATE_IN = "/ironcore/watch/heart_rate"
+    const val WATCH_SLEEP_IN = "/ironcore/watch/sleep"
+    const val WATCH_CALORIES_IN = "/ironcore/watch/calories"
     const val WATCH_WORKOUT_IN = "/ironcore/watch/workout"
 }
 
 class WearOsSyncManager(
     context: Context,
-    private val onWatchMetricsReceived: (steps: Long?, heartRateBpm: Long?) -> Unit = { _, _ -> },
+    private val onWatchMetricsReceived: (
+        steps: Long?,
+        heartRateBpm: Long?,
+        sleepHours: Double?,
+        caloriesBurned: Long?
+    ) -> Unit = { _, _, _, _ -> },
     private val onTaskSynced: (summary: String, delivered: Boolean, nodeName: String?) -> Unit = { _, _, _ -> }
 ) : DataClient.OnDataChangedListener {
 
@@ -169,27 +177,40 @@ class WearOsSyncManager(
                 val uriPath = event.dataItem.uri.path ?: return@forEach
                 val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
                 when (uriPath) {
-                    WearSyncPaths.WATCH_STEPS_IN -> {
+                    WearSyncPaths.WATCH_STEPS_IN,
+                    WearSyncPaths.WATCH_HEART_RATE_IN,
+                    WearSyncPaths.WATCH_SLEEP_IN,
+                    WearSyncPaths.WATCH_CALORIES_IN -> {
                         val watchSteps = dataMap.getLong("steps", -1L).takeIf { it >= 0L }
                         val hr = dataMap.getLong("heart_rate_bpm", -1L).takeIf { it > 0L }
-                        if (watchSteps != null || hr != null) {
-                            onWatchMetricsReceived(watchSteps, hr)
+                            ?: dataMap.getLong("resting_hr_bpm", -1L).takeIf { it > 0L }
+                        val sleep = dataMap.getDouble("sleep_hours", -1.0).takeIf { it > 0.0 }
+                        val calories = dataMap.getLong("calories_burned", -1L).takeIf { it >= 0L }
+                            ?: dataMap.getLong("active_calories", -1L).takeIf { it >= 0L }
+                        if (watchSteps != null || hr != null || sleep != null || calories != null) {
+                            _status.value = _status.value.copy(lastWatchMetricsMs = System.currentTimeMillis())
+                            onWatchMetricsReceived(watchSteps, hr, sleep, calories)
+                            val parts = buildList {
+                                watchSteps?.let { add("$it steps") }
+                                hr?.let { add("$it bpm") }
+                                sleep?.let { add("%.1fh sleep".format(it)) }
+                                calories?.let { add("$it kcal") }
+                            }
                             recordEvent(
                                 type = "WATCH_IN",
-                                summary = "From watch: ${watchSteps?.let { "$it steps" } ?: ""}${hr?.let { " • $it bpm" } ?: ""}".trim(),
+                                summary = "From watch: ${parts.joinToString(" • ")}",
                                 delivered = true
                             )
                         }
                     }
-                    WearSyncPaths.WATCH_HEART_RATE_IN -> {
-                        val hr = dataMap.getLong("heart_rate_bpm", -1L).takeIf { it > 0L }
-                        if (hr != null) {
-                            onWatchMetricsReceived(null, hr)
-                            recordEvent("WATCH_IN", "From watch: HR $hr bpm", delivered = true)
-                        }
-                    }
                     WearSyncPaths.WATCH_WORKOUT_IN -> {
                         val title = dataMap.getString("routine_name") ?: "Watch workout"
+                        val calories = dataMap.getLong("calories_burned", -1L).takeIf { it > 0L }
+                        val hr = dataMap.getLong("heart_rate_bpm", -1L).takeIf { it > 0L }
+                        if (calories != null || hr != null) {
+                            _status.value = _status.value.copy(lastWatchMetricsMs = System.currentTimeMillis())
+                            onWatchMetricsReceived(null, hr, null, calories)
+                        }
                         recordEvent("WATCH_IN", "From watch: $title synced", delivered = true)
                     }
                 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimalist open 270-degree circular arc (frosted glass widget style) -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M8.1,18.7 A7.8,7.8 0 1,1 15.9,18.7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.1" />
+    <!-- Vertical dumbbell core emblem -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.7,7.7 L14.3,7.7 A0.9,0.9 0 0,1 14.3,9.5 L9.7,9.5 A0.9,0.9 0 0,1 9.7,7.7 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.1,9.3 L12.9,9.3 L12.9,14.7 L11.1,14.7 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9.7,14.5 L14.3,14.5 A0.9,0.9 0 0,1 14.3,16.3 L9.7,16.3 A0.9,0.9 0 0,1 9.7,14.5 Z" />
+</vector>
