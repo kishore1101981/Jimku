@@ -56,19 +56,28 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
-        versionTag = "v3.7",
-        buildLabel = "Build 19",
+        versionTag = "v3.8",
+        buildLabel = "Build 20",
         dateLabel = "Latest",
-        title = "Anime Icon, In-App Updates & Group Challenge Sharing",
+        title = "In-App Updates, Challenge Sharing & What's New",
         highlights = listOf(
-            "New anime-style classic bodybuilder launcher icon and in-app lightning emblem across all screens.",
             "App updates now download directly inside the app with live progress — no more jumping to GitHub pages.",
-            "Google Sign-In now opens the account picker every time, plus a new Switch Account button in Settings.",
             "Group challenges now create a shareable invite link you can copy or send through any installed app.",
             "Streamlined dashboard by removing smartwatch sync options and watch-only health fields.",
             "Replaced technical diagnostics with this clean What's New and Previous Updates timeline."
         ),
         isCurrent = true
+    ),
+    ReleaseNoteEntry(
+        versionTag = "v3.7",
+        buildLabel = "Build 19",
+        dateLabel = "Previous",
+        title = "Anime Bodybuilder Icon & Account Switcher",
+        highlights = listOf(
+            "New anime-style classic bodybuilder launcher icon and in-app lightning emblem across all screens.",
+            "Removed old monochrome themed icon override so all phone launchers show the new artwork.",
+            "Google Sign-In now opens the account picker every time, plus a Switch Account button in Settings."
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v3.6",
