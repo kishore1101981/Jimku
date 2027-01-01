@@ -298,16 +298,22 @@ private fun IronCoreAppContent(
             is AppUpdateUiState.ReadyToInstall -> {
                 if (!s.isPreviewAnimation) updateController.completeOneTapInstall()
             }
+            is AppUpdateUiState.DownloadedToDevice -> {
+                val opened = JimkuAppUpdateController.openDownloadsFolder(context)
+                if (!opened) {
+                    installStatusNotice = "Could not open Downloads automatically. Open your Files app → Downloads → ${s.fileName} to install."
+                }
+            }
             is AppUpdateUiState.GitHubUpdateAvailable -> {
-                val opened = JimkuAppUpdateController.openDirectApkDownload(
-                    context = context,
+                val started = updateController.startInAppApkDownload(
                     apkDownloadUrl = s.apkDownloadUrl,
-                    fallbackReleaseUrl = s.releaseUrl
+                    apkFileName = s.apkFileName,
+                    tagName = s.tagName
                 )
-                installStatusNotice = when {
-                    !opened -> "Could not open your browser to download ${s.tagName}. Please check that a web browser is enabled on this device."
-                    !s.apkDownloadUrl.isNullOrBlank() -> "Direct APK download started for ${s.tagName} in your browser (skipping the release page). Tap the finished download notification to install."
-                    else -> "No APK file is attached to ${s.tagName} yet — opened the release page instead."
+                installStatusNotice = if (started) {
+                    "Downloading ${s.tagName} right inside the app into your Downloads folder."
+                } else {
+                    "Could not start in-app download for ${s.tagName}. Check that an APK is attached to this release."
                 }
             }
             else -> {
@@ -319,21 +325,15 @@ private fun IronCoreAppContent(
                         com.example.data.GitHubReleaseChecker.fetchLatestRelease(repo)
                     } else null
                     if (release != null && release.isNewer) {
-                        val opened = JimkuAppUpdateController.openDirectApkDownload(
-                            context = context,
+                        val started = updateController.startInAppApkDownload(
                             apkDownloadUrl = release.apkDownloadUrl,
-                            fallbackReleaseUrl = release.releaseUrl
+                            apkFileName = release.apkFileName,
+                            tagName = release.tagName
                         )
-                        updateController.checkForUpdate(
-                            autoStartFlexible = false,
-                            launcher = updateFlowLauncher,
-                            githubRepoOverride = repo,
-                            usePlayStore = false
-                        )
-                        installStatusNotice = when {
-                            !opened -> "Could not open your browser to download ${release.tagName}. Please check that a web browser is enabled on this device."
-                            !release.apkDownloadUrl.isNullOrBlank() -> "Direct APK download started for ${release.tagName} in your browser (skipping the release page). Tap the finished download notification to install."
-                            else -> "No APK file is attached to ${release.tagName} yet — opened the release page instead."
+                        installStatusNotice = if (started) {
+                            "Downloading ${release.tagName} right inside the app into your Downloads folder."
+                        } else {
+                            "Could not start in-app download for ${release.tagName}. Check that an APK is attached to this release."
                         }
                     } else {
                         updateController.checkForUpdate(
@@ -783,7 +783,15 @@ private fun IronCoreAppContent(
                 },
                 onStartAutoInstall = triggerDirectUpdateDownload,
                 onOneTapInstall = {
-                    updateController.completeOneTapInstall()
+                    val cur = appUpdateState
+                    if (cur is AppUpdateUiState.DownloadedToDevice) {
+                        val opened = JimkuAppUpdateController.openDownloadsFolder(context)
+                        if (!opened) {
+                            installStatusNotice = "Open your Files app → Downloads → ${cur.fileName} to install."
+                        }
+                    } else {
+                        updateController.completeOneTapInstall()
+                    }
                 },
                 onPreviewProgressChanged = { pct ->
                     updateController.setPreviewProgress(pct)
@@ -815,10 +823,9 @@ private fun IronCoreAppContent(
         }
 
         if (showSecretOwnerMenu) {
-            val watchBrand = WatchCatalog.byId(selectedWatchId).brand
             SecretOwnerSettingsSheet(
                 currentUserName = currentUser?.displayName ?: "Athlete",
-                currentWatchBrand = watchBrand,
+                currentWatchBrand = "Phone",
                 onDismiss = { showSecretOwnerMenu = false }
             )
         }
@@ -1051,19 +1058,13 @@ private fun IronCoreDashboardScaffold(
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
-    val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
-    val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
-    val autoSyncEnabled by watchPrefs.autoSyncEnabled.collectAsStateWithLifecycle(initialValue = true)
     val usageSnapshot by AppUsageTracker.snapshot.collectAsStateWithLifecycle()
     val telemetryRepo = remember(context) { OwnerTelemetryRepository(context.applicationContext) }
-    val latestHealthState = rememberUpdatedState(healthLogs.firstOrNull())
-    val saveHealthState = rememberUpdatedState(onSaveHealth)
 
     // Sync minimal non-clinical usage telemetry to Firestore for verified owner analytics
     LaunchedEffect(
         profile?.userId,
         profile?.displayName,
-        selectedWatchId,
         usageSnapshot.daysUsed,
         usageSnapshot.totalOpens,
         usageSnapshot.recentActivities.size
@@ -1071,119 +1072,15 @@ private fun IronCoreDashboardScaffold(
         if (safeFirebaseAuth(context)?.currentUser != null) {
             telemetryRepo.syncMyUsageToCloud(
                 displayName = profile?.displayName ?: "Athlete",
-                watchBrand = WatchCatalog.byId(selectedWatchId).brand,
+                watchBrand = "Phone",
                 snapshot = usageSnapshot
             )
         }
     }
 
     val coroutineScope = rememberCoroutineScope()
-    val latestAutoSyncState = rememberUpdatedState(autoSyncEnabled)
-    var lastMajorSyncToastMs by remember { mutableStateOf(0L) }
-
-    val syncManager = remember(context) {
-        WearOsSyncManager(
-            context = context.applicationContext,
-            onWatchMetricsReceived = { watchSteps, watchHr, watchSleep, watchCalories ->
-                val curr = latestHealthState.value
-                saveHealthState.value(
-                    curr?.weightKg ?: 75.0,
-                    watchSteps ?: (curr?.steps ?: 0L),
-                    curr?.waterMl ?: 0L,
-                    watchHr ?: (curr?.heartRateBpm ?: 68L),
-                    watchSleep ?: (curr?.sleepHours ?: 7.0),
-                    watchCalories ?: (curr?.caloriesBurned ?: 0L)
-                )
-            },
-            onTaskSynced = { summary, delivered, nodeName ->
-                val now = System.currentTimeMillis()
-                if (delivered && latestAutoSyncState.value && (now - lastMajorSyncToastMs) > 2500L) {
-                    lastMajorSyncToastMs = now
-                    coroutineScope.launch {
-                        val target = nodeName ?: "paired watch"
-                        snackbarHostState.showSnackbar("Synced to $target: $summary")
-                    }
-                }
-            }
-        )
-    }
-    val wearSyncStatus by syncManager.status.collectAsStateWithLifecycle()
-
-    fun syncTaskToWatch(
-        taskType: String,
-        title: String,
-        detail: String,
-        notifyUser: Boolean = false
-    ) {
-        if (autoSyncEnabled) {
-            syncManager.syncTaskCompleted(
-                taskType = taskType,
-                title = title,
-                detail = detail,
-                watchId = selectedWatchId,
-                notifyCallback = notifyUser
-            )
-        }
-    }
-
-    DisposableEffect(syncManager) {
-        syncManager.startListening()
-        onDispose { syncManager.stopListening() }
-    }
-
-    // Auto-sync daily steps, water, HR, sleep, and calories to Wear OS whenever updated
-    val latestDaily = healthLogs.firstOrNull()
-    LaunchedEffect(
-        autoSyncEnabled,
-        selectedWatchId,
-        latestDaily?.steps,
-        latestDaily?.waterMl,
-        latestDaily?.heartRateBpm,
-        latestDaily?.sleepHours,
-        latestDaily?.caloriesBurned
-    ) {
-        if (autoSyncEnabled && latestDaily != null) {
-            syncManager.syncDailyMetrics(
-                steps = latestDaily.steps,
-                waterMl = latestDaily.waterMl,
-                heartRateBpm = latestDaily.heartRateBpm,
-                sleepHours = latestDaily.sleepHours,
-                caloriesBurned = latestDaily.caloriesBurned,
-                weightKg = latestDaily.weightKg,
-                watchId = selectedWatchId
-            )
-        }
-    }
-
-    // Auto-sync newly completed workout logs
-    val latestWorkout = workoutLogs.firstOrNull()
-    LaunchedEffect(autoSyncEnabled, latestWorkout?.id) {
-        if (autoSyncEnabled && latestWorkout != null) {
-            syncManager.syncCompletedWorkout(latestWorkout)
-        }
-    }
-
-    // Auto-sync active workout session (throttled to set changes or every 10s)
-    val activeDoneSets = activeWorkout?.sets?.count { it.done } ?: 0
-    val activeTickBucket = (activeWorkout?.elapsedSeconds ?: 0L) / 10L
-    LaunchedEffect(autoSyncEnabled, activeWorkout?.routineName, activeDoneSets, activeWorkout?.resting, activeTickBucket) {
-        val aw = activeWorkout
-        if (autoSyncEnabled && aw != null) {
-            syncManager.syncActiveWorkout(
-                routineName = aw.routineName,
-                focusArea = aw.focusArea.wireName,
-                elapsedSeconds = aw.elapsedSeconds,
-                setsCompleted = activeDoneSets,
-                totalSets = aw.sets.size,
-                resting = aw.resting,
-                restRemainingSeconds = aw.restRemainingSeconds
-            )
-        }
-    }
-
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var socialInitialTab by rememberSaveable { mutableIntStateOf(0) }
-    var showWatchSheet by rememberSaveable { mutableStateOf(false) }
     var showAppMenu by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -1353,24 +1250,17 @@ private fun IronCoreDashboardScaffold(
                         meals = meals,
                         workoutLogs = workoutLogs,
                         prs = prs,
-                        onQuickWater = { ml ->
-                            onQuickWater(ml)
-                            syncTaskToWatch("HYDRATION", "Water logged", "+${ml}ml", notifyUser = false)
-                        },
-                        onSaveHealth = { w, s, wa, hr, sl, burn ->
-                            onSaveHealth(w, s, wa, hr, sl, burn)
-                            syncTaskToWatch("HEALTH", "Health log saved", "$s steps • $hr bpm", notifyUser = true)
-                        },
-                        watchMetricsSynced = wearSyncStatus.lastWatchMetricsMs > 0L || wearSyncStatus.connectedNodeCount > 0,
+                        onQuickWater = onQuickWater,
+                        onSaveHealth = onSaveHealth,
+                        watchMetricsSynced = false,
                         onOpenScanner = { selectedTab = 3 },
                         onStartQuickRoutine = { area ->
                             val starter = ExerciseCatalog.starterRoutines.firstOrNull { it.focusArea == area }
                                 ?: ExerciseCatalog.starterRoutines.first()
                             onStartWorkout(starter.name, starter.focusArea, starter.exerciseIds, starter.restSeconds)
-                            syncTaskToWatch("WORKOUT", "Started ${starter.name}", starter.focusArea.label, notifyUser = false)
                             selectedTab = 2
                         },
-                        onOpenWearPreview = { showWatchSheet = true },
+                        onOpenWearPreview = {},
                         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
                         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
                         appUpdateState = appUpdateState,
@@ -1381,20 +1271,9 @@ private fun IronCoreDashboardScaffold(
                         onLogPr = { ex, value, unit, reps, note ->
                             AppUsageTracker.logActivity(context, "PR", "${ex.name} • $value $unit x $reps")
                             onLogPr(ex.id, ex.name, ex.focusArea, value, unit, reps, note)
-                            syncTaskToWatch("PR", "New PR: ${ex.name}", "$value $unit × $reps", notifyUser = true)
                         },
                         onExerciseCompleted = { ex ->
                             AppUsageTracker.logActivity(context, "EXERCISE", "Completed ${ex.name}")
-                            if (autoSyncEnabled) {
-                                syncManager.syncExerciseCompleted(
-                                    exerciseId = ex.id,
-                                    exerciseName = ex.name,
-                                    category = ex.category.name,
-                                    focusArea = ex.focusArea.wireName,
-                                    setsCompleted = ex.defaultSets,
-                                    repsLabel = ex.defaultReps
-                                )
-                            }
                         }
                     )
 
@@ -1406,21 +1285,9 @@ private fun IronCoreDashboardScaffold(
                         onStartWorkout = { name, area, ids, rest ->
                             AppUsageTracker.logActivity(context, "WORKOUT", "Started $name")
                             onStartWorkout(name, area, ids, rest)
-                            syncTaskToWatch("WORKOUT", "Started $name", area.label, notifyUser = false)
                         },
                         onToggleWorkoutTimer = onToggleWorkoutTimer,
-                        onToggleSetDone = { idx ->
-                            val setBefore = activeWorkout?.sets?.getOrNull(idx)
-                            onToggleSetDone(idx)
-                            if (setBefore != null && !setBefore.done) {
-                                syncTaskToWatch(
-                                    taskType = "SET",
-                                    title = "Set done: ${setBefore.exerciseName}",
-                                    detail = "Set ${setBefore.setNumber} • ${setBefore.weightKg}kg × ${setBefore.reps}",
-                                    notifyUser = false
-                                )
-                            }
-                        },
+                        onToggleSetDone = onToggleSetDone,
                         onUpdateSet = onUpdateSet,
                         onAdjustRest = onAdjustRest,
                         onCancelWorkout = onCancelWorkout,
@@ -1428,29 +1295,15 @@ private fun IronCoreDashboardScaffold(
                             AppUsageTracker.logActivity(context, "WORKOUT", "Finished ${activeWorkout?.routineName ?: "session"}")
                             onFinishWorkout(n, post)
                         },
-                        onCreateRoutine = { n, a, l, ids, r ->
-                            onCreateRoutine(n, a, l, ids, r)
-                            syncTaskToWatch("ROUTINE", "Routine created: $n", "${ids.size} exercises", notifyUser = true)
-                        },
+                        onCreateRoutine = onCreateRoutine,
                         onDeleteRoutine = onDeleteRoutine,
                         onAddPr = { exId, exName, a, v, u, r, n ->
                             AppUsageTracker.logActivity(context, "PR", "$exName • $v $u x $r")
                             onLogPr(exId, exName, a, v, u, r, n)
-                            syncTaskToWatch("PR", "New PR: $exName", "$v $u × $r", notifyUser = true)
                         },
                         onDeletePr = onDeletePr,
-                        onExerciseCompleted = { exId, exName, area, setsDone, repsLbl ->
+                        onExerciseCompleted = { _, exName, _, _, _ ->
                             AppUsageTracker.logActivity(context, "EXERCISE", "Completed $exName")
-                            if (autoSyncEnabled) {
-                                syncManager.syncExerciseCompleted(
-                                    exerciseId = exId,
-                                    exerciseName = exName,
-                                    category = "WORKOUT",
-                                    focusArea = area.wireName,
-                                    setsCompleted = setsDone,
-                                    repsLabel = repsLbl
-                                )
-                            }
                         }
                     )
 
@@ -1462,7 +1315,6 @@ private fun IronCoreDashboardScaffold(
                         onSaveMeal = { n, cal, p, c, f, fib, ai, note ->
                             AppUsageTracker.logActivity(context, "MEAL", "$n • $cal kcal")
                             onSaveMeal(n, cal, p, c, f, fib, ai, note)
-                            syncTaskToWatch("MEAL", "Meal logged: $n", "$cal kcal • ${p.toInt()}g P", notifyUser = true)
                         },
                         onDeleteMeal = onDeleteMeal
                     )
@@ -1477,30 +1329,15 @@ private fun IronCoreDashboardScaffold(
                         prs = prs,
                         healthLogs = healthLogs,
                         meals = meals,
-                        onCreatePost = { r, a, c ->
-                            onCreatePost(r, a, c)
-                            syncTaskToWatch("COMMUNITY", "Workout shared", "$r • ${a.label}", notifyUser = false)
-                        },
+                        onCreatePost = onCreatePost,
                         onToggleLike = onToggleLike,
                         onDeletePost = onDeletePost,
-                        onCreateChallenge = { t, d, g, a, days ->
-                            onCreateChallenge(t, d, g, a, days)
-                            syncTaskToWatch("CHALLENGE", "Challenge created: $t", "$days days", notifyUser = true)
-                        },
-                        onJoinChallenge = { chId ->
-                            val title = challenges.firstOrNull { it.id == chId }?.title ?: "Challenge"
-                            onJoinChallenge(chId)
-                            syncTaskToWatch("CHALLENGE", "Challenge joined", title, notifyUser = true)
-                        },
-                        onAddProgressPhoto = { file, lbl, w, day ->
-                            onAddProgressPhoto(file, lbl, w, day)
-                            syncTaskToWatch("VAULT", "Progress check-in", "$lbl • Day $day", notifyUser = true)
-                        },
+                        onCreateChallenge = onCreateChallenge,
+                        onJoinChallenge = onJoinChallenge,
+                        onAddProgressPhoto = onAddProgressPhoto,
                         onUnlockProCoffee = onUnlockPro,
                         onToggleReminder = onToggleReminder,
-                        onOpenWatchHub = { showWatchSheet = true },
                         appUpdateState = appUpdateState,
-                        wearSyncStatus = wearSyncStatus,
                         onOpenAppUpdates = onOpenAppUpdates,
                         onOpenDiagnostics = onOpenDiagnostics,
                         onAccountSwitched = onAccountSwitched,
@@ -1512,18 +1349,14 @@ private fun IronCoreDashboardScaffold(
             }
         }
 
-
-
         if (showAppMenu) {
             AppMenuSheet(
                 appUpdateState = appUpdateState,
                 profile = profile,
-                wearSyncStatus = wearSyncStatus,
-                selectedWatchBrand = WatchCatalog.byId(selectedWatchId).brand,
                 onCheckForUpgrade = onCheckForUpgrade,
                 onOpenUpgradePage = onOpenAppUpdates,
                 onOpenDiagnostics = onOpenDiagnostics,
-                onOpenWatchHub = { showWatchSheet = true },
+                onOpenWatchHub = {},
                 onExportCsv = {
                     ReportExporter.shareCsvAndReport(
                         context = context,
@@ -1546,78 +1379,6 @@ private fun IronCoreDashboardScaffold(
                 onAccountSwitched = onAccountSwitched,
                 onSignedOut = onSignedOut,
                 onDismiss = { showAppMenu = false }
-            )
-        }
-
-        if (showWatchSheet) {
-            val latestHealth = healthLogs.firstOrNull()
-            val liveTimer = activeWorkout?.let {
-                "%02d:%02d".format(it.elapsedSeconds / 60, it.elapsedSeconds % 60)
-            } ?: "00:00"
-            val completedSets = activeWorkout?.sets?.count { it.done } ?: 0
-            WatchCompanionSheet(
-                heartRateBpm = latestHealth?.heartRateBpm ?: 68L,
-                steps = latestHealth?.steps ?: 0L,
-                waterMl = latestHealth?.waterMl ?: 0L,
-                timerText = liveTimer,
-                setsCompleted = completedSets,
-                syncStatus = wearSyncStatus,
-                onSyncNow = {
-                    val h = latestHealth
-                    syncManager.syncDailyMetrics(
-                        steps = h?.steps ?: 0L,
-                        waterMl = h?.waterMl ?: 0L,
-                        heartRateBpm = h?.heartRateBpm ?: 68L,
-                        sleepHours = h?.sleepHours ?: 7.0,
-                        caloriesBurned = h?.caloriesBurned ?: 0L,
-                        weightKg = h?.weightKg ?: 75.0,
-                        watchId = selectedWatchId
-                    )
-                    activeWorkout?.let { aw ->
-                        syncManager.syncActiveWorkout(
-                            routineName = aw.routineName,
-                            focusArea = aw.focusArea.wireName,
-                            elapsedSeconds = aw.elapsedSeconds,
-                            setsCompleted = completedSets,
-                            totalSets = aw.sets.size,
-                            resting = aw.resting,
-                            restRemainingSeconds = aw.restRemainingSeconds
-                        )
-                    }
-                    latestWorkout?.let { syncManager.syncCompletedWorkout(it) }
-                    AppUsageTracker.logActivity(context, "WATCH", "Synced with ${WatchCatalog.byId(selectedWatchId).brand}")
-                },
-                onLogCycling = { distKm, mins, avgHr, kcal ->
-                    val h = latestHealth
-                    onSaveHealth(
-                        h?.weightKg ?: 75.0,
-                        h?.steps ?: 0L,
-                        h?.waterMl ?: 0L,
-                        avgHr,
-                        h?.sleepHours ?: 7.0,
-                        (h?.caloriesBurned ?: 0L) + kcal
-                    )
-                    syncManager.syncCyclingSession(
-                        distanceKm = distKm,
-                        durationMinutes = mins,
-                        avgHeartRate = avgHr,
-                        caloriesBurned = kcal
-                    )
-                    AppUsageTracker.logActivity(context, "CYCLING", "${"%.1f".format(distKm)} km in ${mins}m")
-                },
-                onQuickWater = { onQuickWater(250L) },
-                onExportCsv = {
-                    ReportExporter.shareCsvAndReport(
-                        context = context,
-                        displayName = profile?.displayName ?: "Athlete",
-                        workouts = workoutLogs,
-                        prs = prs,
-                        healthLogs = healthLogs,
-                        meals = meals,
-                        asTrainerSummary = false
-                    )
-                },
-                onDismiss = { showWatchSheet = false }
             )
         }
     }

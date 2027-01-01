@@ -32,10 +32,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -81,8 +79,6 @@ import com.example.data.IronCoreRepository
 import com.example.data.MealLog
 import com.example.data.PersonalRecord
 import com.example.data.UserProfile
-import com.example.data.WatchCatalog
-import com.example.data.WatchPreferences
 import com.example.data.WorkoutLog
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -128,9 +124,6 @@ fun HomeDashboardScreen(
     watchMetricsSynced: Boolean = false
 ) {
     val context = LocalContext.current
-    val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
-    val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
-    val selectedWatch = WatchCatalog.byId(selectedWatchId)
     val todayKey = remember { IronCoreRepository.todayDateKey() }
     val todayLog = healthLogs.firstOrNull { it.dateKey == todayKey } ?: healthLogs.firstOrNull()
     val todayMeals = meals.filter { it.dateKey == todayKey }
@@ -257,25 +250,6 @@ fun HomeDashboardScreen(
                                         color = EmberAmber
                                     )
                                 }
-                                Row(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(selectedWatch.accent.copy(alpha = 0.16f))
-                                        .clickable { onOpenWearPreview() }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                                        .testTag("home_watch_hub_btn"),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Rounded.Watch, contentDescription = "Open Smartwatch Hub", tint = selectedWatch.accent, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = selectedWatch.brand,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = selectedWatch.accent,
-                                        maxLines = 1
-                                    )
-                                }
                             }
                         }
 
@@ -397,63 +371,11 @@ fun HomeDashboardScreen(
             }
         }
 
-        // ---- 2x2 Metrics Grid: Steps, Heart Rate, Sleep, Calories Burned ----
+        // ---- Daily Steps Metric ----
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricPill("Steps", "${todayLog?.steps ?: 0}", NeonVolt, Icons.Rounded.DirectionsWalk, Modifier.weight(1f))
-                MetricPill(
-                    "Resting HR",
-                    if (todayLog != null && todayLog.heartRateBpm > 0L) "${todayLog.heartRateBpm} bpm" else "—",
-                    CoralPulse,
-                    Icons.Rounded.Favorite,
-                    Modifier.weight(1f)
-                )
-            }
-        }
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricPill(
-                    "Sleep",
-                    if (todayLog != null && todayLog.sleepHours > 0.0) "${"%.1f".format(todayLog.sleepHours)} h" else "—",
-                    VioletSleep,
-                    Icons.Rounded.Bedtime,
-                    Modifier.weight(1f)
-                )
-                MetricPill(
-                    "Calories",
-                    if (todayLog != null && todayLog.caloriesBurned > 0L) "${todayLog.caloriesBurned} kcal" else "—",
-                    EmberAmber,
-                    Icons.Rounded.LocalFireDepartment,
-                    Modifier.weight(1f)
-                )
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(FrostedSurface)
-                    .border(1.dp, FrostedBorder, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = if (watchMetricsSynced) Icons.Rounded.Watch else Icons.Rounded.Lock,
-                    contentDescription = "Smartwatch auto-synced metrics",
-                    tint = FrostedWhite,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = if (watchMetricsSynced) {
-                        "Resting HR, Sleep & Calories synced from ${selectedWatch.brand} (read-only)."
-                    } else {
-                        "Resting HR, Sleep & Calories auto-fetch from ${selectedWatch.brand} once synced (read-only)."
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = FrostedWhite.copy(alpha = 0.85f)
-                )
+                MetricPill("Weight", "${"%.1f".format(weightKg)} kg", SteelCyan, Icons.Rounded.MonitorWeight, Modifier.weight(1f))
             }
         }
 
@@ -603,8 +525,6 @@ fun HomeDashboardScreen(
     if (showEditHealthDialog) {
         EditHealthMetricsDialog(
             initial = todayLog,
-            watchBrand = selectedWatch.brand,
-            watchMetricsSynced = watchMetricsSynced,
             onDismiss = { showEditHealthDialog = false },
             onSave = { w, s, wa, hr, sl, burn ->
                 onSaveHealth(w, s, wa, hr, sl, burn)
@@ -624,8 +544,6 @@ fun HomeDashboardScreen(
 @Composable
 private fun EditHealthMetricsDialog(
     initial: HealthDailyLog?,
-    watchBrand: String,
-    watchMetricsSynced: Boolean,
     onDismiss: () -> Unit,
     onSave: (Double, Long, Long, Long, Double, Long) -> Unit
 ) {
@@ -636,14 +554,6 @@ private fun EditHealthMetricsDialog(
     val syncedHr = initial?.heartRateBpm ?: 0L
     val syncedSleep = initial?.sleepHours ?: 0.0
     val syncedCalories = initial?.caloriesBurned ?: 0L
-    val hrDisplay = if (syncedHr > 0L) "$syncedHr bpm" else "Not synced yet"
-    val sleepDisplay = if (syncedSleep > 0.0) "${"%.1f".format(syncedSleep)} hrs" else "Not synced yet"
-    val calDisplay = if (syncedCalories > 0L) "$syncedCalories kcal" else "Not synced yet"
-    val watchNote = if (watchMetricsSynced) {
-        "Synced from $watchBrand • Read-only"
-    } else {
-        "Auto-fetched from $watchBrand when synced • Read-only"
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -653,57 +563,6 @@ private fun EditHealthMetricsDialog(
                 OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(steps, { steps = it }, label = { Text("Steps") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(water, { water = it }, label = { Text("Water (ml)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(
-                    value = hrDisplay,
-                    onValueChange = {},
-                    readOnly = true,
-                    enabled = false,
-                    label = { Text("Resting HR (Smartwatch)") },
-                    supportingText = { Text(watchNote) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Read-only smartwatch metric",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.testTag("health_resting_hr_readonly")
-                )
-                OutlinedTextField(
-                    value = sleepDisplay,
-                    onValueChange = {},
-                    readOnly = true,
-                    enabled = false,
-                    label = { Text("Sleep Hours (Smartwatch)") },
-                    supportingText = { Text(watchNote) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Read-only smartwatch metric",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.testTag("health_sleep_readonly")
-                )
-                OutlinedTextField(
-                    value = calDisplay,
-                    onValueChange = {},
-                    readOnly = true,
-                    enabled = false,
-                    label = { Text("Calories Burned (Smartwatch)") },
-                    supportingText = { Text(watchNote) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Read-only smartwatch metric",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.testTag("health_calories_readonly")
-                )
             }
         },
         confirmButton = {

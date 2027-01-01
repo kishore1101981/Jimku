@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.Watch
 import androidx.credentials.CredentialManager
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -800,10 +799,7 @@ fun AppMenuSheet(
 
             // ---- Connected User & Device Details ----
             ConnectedUserInfoCard(profile = profile)
-            ConnectedDeviceDetailsCard(
-                wearSyncStatus = wearSyncStatus,
-                selectedWatchBrand = selectedWatchBrand
-            )
+            ConnectedDeviceDetailsCard()
 
             // ---- Separate App Upgrade & Update Check Section ----
             IronCard(borderColor = upgradeAccent.copy(alpha = if (hasNewUpdate) 0.75f else 0.4f)) {
@@ -1021,33 +1017,16 @@ fun AppMenuSheet(
                             .testTag("menu_app_diagnostics_row"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Info, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("App Health & Diagnostics", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                            Text("What's New & Previous Updates", style = MaterialTheme.typography.bodyLarge, color = Color.White)
                             Text(
-                                "Check Sign-In, Firebase, network, storage & SHA-1",
+                                "See latest features and release history",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .clickable {
-                                onDismiss()
-                                onOpenWatchHub()
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                            .testTag("menu_watch_hub_row"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Watch, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text("Smartwatch & Wear OS Hub", style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
                     }
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
                     Row(

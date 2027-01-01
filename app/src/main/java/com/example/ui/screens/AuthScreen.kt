@@ -155,14 +155,14 @@ fun AuthScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.HealthAndSafety,
-                        contentDescription = "Open App Health & Diagnostics",
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "Open What's New and previous updates",
                         tint = NeonVolt,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "Health",
+                        text = "What's New",
                         style = MaterialTheme.typography.labelSmall,
                         color = NeonVolt,
                         fontWeight = FontWeight.Bold
@@ -421,7 +421,7 @@ fun AuthScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Offline mode ready — all workouts, macros & watch sync work locally.",
+                            text = "Offline mode ready — all workouts, macros & PR logs work locally.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center

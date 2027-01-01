@@ -340,21 +340,10 @@ fun ConnectedUserInfoCard(
 
 @Composable
 fun ConnectedDeviceDetailsCard(
-    wearSyncStatus: WearSyncStatus,
-    selectedWatchBrand: String,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val device = remember(context) { readLiveDeviceDetails(context) }
-    val watchConnected = wearSyncStatus.connectedNodeCount > 0
-    val watchColor = if (watchConnected) NeonVolt else SteelCyan
-    val lastSyncLabel = remember(wearSyncStatus.lastSyncTimeMs) {
-        if (wearSyncStatus.lastSyncTimeMs > 0L) {
-            SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(wearSyncStatus.lastSyncTimeMs))
-        } else {
-            "Not synced yet"
-        }
-    }
 
     IronCard(
         borderColor = SteelCyan.copy(alpha = 0.42f),
@@ -374,13 +363,13 @@ fun ConnectedDeviceDetailsCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Devices,
-                        contentDescription = "Connected devices",
+                        contentDescription = "Connected device",
                         tint = SteelCyan,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "CONNECTED DEVICE DETAILS",
+                        text = "DEVICE DETAILS",
                         style = MaterialTheme.typography.labelSmall,
                         color = SteelCyan,
                         fontWeight = FontWeight.Bold
@@ -431,64 +420,6 @@ fun ConnectedDeviceDetailsCard(
                         valueColor = if (device.networkText.contains("Connected") || device.networkText == "Online") SteelCyan else EmberAmber,
                         icon = Icons.Rounded.Wifi
                     )
-                }
-            }
-
-            // Connected Smartwatch / Wear OS Device
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(IronObsidian.copy(alpha = 0.85f))
-                    .border(1.dp, watchColor.copy(alpha = if (watchConnected) 0.55f else 0.25f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Watch,
-                                contentDescription = null,
-                                tint = watchColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Wear OS Companion",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(watchColor.copy(alpha = 0.16f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = if (watchConnected) "${wearSyncStatus.connectedNodeCount} PAIRED" else "NOT PAIRED",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = watchColor,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    DetailKVRow("Watch Profile", selectedWatchBrand)
-                    DetailKVRow(
-                        "Connected Name",
-                        if (wearSyncStatus.connectedNodeNames.isNotEmpty()) {
-                            wearSyncStatus.connectedNodeNames.joinToString(", ")
-                        } else {
-                            "No watch connected"
-                        },
-                        valueColor = if (watchConnected) NeonVolt else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    DetailKVRow("Last Sync", lastSyncLabel)
                 }
             }
         }

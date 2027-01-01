@@ -1,9 +1,11 @@
 package com.example.data
 
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -25,6 +27,8 @@ import com.google.android.play.core.install.model.UpdateAvailability
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -158,6 +162,12 @@ sealed interface AppUpdateUiState {
     data class ReadyToInstall(
         val availableVersionCode: Int?,
         val isPreviewAnimation: Boolean = false
+    ) : AppUpdateUiState
+
+    data class DownloadedToDevice(
+        val fileName: String,
+        val tagName: String,
+        val sizeBytes: Long
     ) : AppUpdateUiState
 
     data object Installing : AppUpdateUiState
@@ -334,6 +344,7 @@ class JimkuAppUpdateController(private val context: Context) {
     private val playUpdateManager: AppUpdateManager = AppUpdateManagerFactory.create(appContext)
     private var pendingUpdateInfo: AppUpdateInfo? = null
     private var listenerRegistered = false
+    private var downloadPollJob: Job? = null
 
     private val _state = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val state: StateFlow<AppUpdateUiState> = _state.asStateFlow()
@@ -613,11 +624,136 @@ class JimkuAppUpdateController(private val context: Context) {
         }
     }
 
+    fun startInAppApkDownload(
+        apkDownloadUrl: String?,
+        apkFileName: String?,
+        tagName: String
+    ): Boolean {
+        val url = apkDownloadUrl?.trim().orEmpty()
+        val isTrusted = url.startsWith("https://github.com/") ||
+            url.startsWith("https://objects.githubusercontent.com/") ||
+            url.startsWith("https://release-assets.githubusercontent.com/")
+        if (url.isEmpty() || !isTrusted) {
+            _state.value = AppUpdateUiState.Error(
+                message = "Release $tagName does not have an attached APK file yet. Check back shortly after the build finishes."
+            )
+            return false
+        }
+        val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: run {
+            _state.value = AppUpdateUiState.Error(
+                message = "Download service is unavailable on this device."
+            )
+            return false
+        }
+        val safeName = apkFileName
+            ?.trim()
+            ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            ?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+            ?: "jimku-polam-${tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk"
+
+        return try {
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle("Jimku Polam $tagName")
+                setDescription("Downloading update in background...")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(false)
+            }
+            val downloadId = dm.enqueue(request)
+            _state.value = AppUpdateUiState.Downloading(
+                progressPercent = 2,
+                bytesDownloaded = 0L,
+                totalBytes = 0L,
+                isPreviewAnimation = false
+            )
+            downloadPollJob?.cancel()
+            downloadPollJob = scope.launch(Dispatchers.IO) {
+                var finished = false
+                while (!finished) {
+                    val query = DownloadManager.Query().setFilterById(downloadId)
+                    val cursor = try { dm.query(query) } catch (_: Exception) { null }
+                    if (cursor == null) {
+                        delay(500L)
+                        continue
+                    }
+                    cursor.use { c ->
+                        if (c.moveToFirst()) {
+                            val statusIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                            val soFarIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                            val totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                            val status = if (statusIdx >= 0) c.getInt(statusIdx) else DownloadManager.STATUS_PENDING
+                            val soFar = if (soFarIdx >= 0) c.getLong(soFarIdx).coerceAtLeast(0L) else 0L
+                            val total = if (totalIdx >= 0) c.getLong(totalIdx).coerceAtLeast(0L) else 0L
+                            when (status) {
+                                DownloadManager.STATUS_SUCCESSFUL -> {
+                                    finished = true
+                                    _state.value = AppUpdateUiState.DownloadedToDevice(
+                                        fileName = safeName,
+                                        tagName = tagName,
+                                        sizeBytes = if (total > 0L) total else soFar
+                                    )
+                                }
+                                DownloadManager.STATUS_FAILED -> {
+                                    finished = true
+                                    _state.value = AppUpdateUiState.Error(
+                                        message = "Download failed for $tagName. Check your internet connection and tap Check Again."
+                                    )
+                                }
+                                DownloadManager.STATUS_RUNNING -> {
+                                    val pct = if (total > 0L) ((soFar * 100L) / total).toInt().coerceIn(2, 99) else 15
+                                    _state.value = AppUpdateUiState.Downloading(
+                                        progressPercent = pct,
+                                        bytesDownloaded = soFar,
+                                        totalBytes = total,
+                                        isPreviewAnimation = false
+                                    )
+                                }
+                                else -> {
+                                    _state.value = AppUpdateUiState.Downloading(
+                                        progressPercent = 4,
+                                        bytesDownloaded = soFar,
+                                        totalBytes = total,
+                                        isPreviewAnimation = false
+                                    )
+                                }
+                            }
+                        } else {
+                            finished = true
+                            _state.value = AppUpdateUiState.Error(
+                                message = "Download was canceled."
+                            )
+                        }
+                    }
+                    if (!finished) delay(350L)
+                }
+            }
+            true
+        } catch (e: Exception) {
+            _state.value = AppUpdateUiState.Error(
+                message = "Could not start in-app download (${e.message?.take(60) ?: "unknown error"})."
+            )
+            false
+        }
+    }
+
     fun resetToIdle() {
+        downloadPollJob?.cancel()
         _state.value = AppUpdateUiState.Idle
     }
 
     companion object {
+        fun openDownloadsFolder(context: Context): Boolean {
+            val intent = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            return try {
+                context.startActivity(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
         fun openReleasePage(context: Context, releaseUrl: String): Boolean {
             val trusted = releaseUrl.startsWith("https://github.com/") ||
                 releaseUrl.startsWith("https://objects.githubusercontent.com/") ||

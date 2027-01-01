@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -107,9 +106,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.data.AppUpdateUiState
 import com.example.data.UserProfile
-import com.example.data.WatchCatalog
-import com.example.data.WatchPreferences
-import com.example.data.WearSyncStatus
 import com.example.data.WorkoutLog
 import com.example.ui.components.CacheManager
 import com.example.ui.components.ConnectedDeviceDetailsCard
@@ -117,7 +113,6 @@ import com.example.ui.components.ConnectedUserInfoCard
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.IronCard
-import com.example.ui.components.WearOsPreviewDial
 import com.example.ui.components.sampleExerciseForFocus
 import com.example.ui.components.signOutUser
 import com.example.ui.theme.CoralPulse
@@ -154,7 +149,6 @@ fun CommunityVaultScreen(
     onToggleReminder: (Boolean) -> Unit,
     onOpenWatchHub: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
-    wearSyncStatus: WearSyncStatus = WearSyncStatus(),
     onOpenAppUpdates: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
@@ -167,6 +161,7 @@ fun CommunityVaultScreen(
     var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
     var showCreatePost by remember { mutableStateOf(false) }
     var showCreateChallenge by remember { mutableStateOf(false) }
+    var shareChallengeDraft by remember { mutableStateOf<ShareChallengeInfo?>(null) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -361,13 +356,43 @@ fun CommunityVaultScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("${ch.participantsCount} athletes • Target: ${ch.targetLabel}", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
-                                        Button(
-                                            onClick = { onJoinChallenge(ch.id) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
-                                            modifier = Modifier.height(48.dp)
-                                        ) {
-                                            Text("JOIN")
+                                        Text(
+                                            text = "${ch.participantsCount} athletes • Target: ${ch.targetLabel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = NeonVolt,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    shareChallengeDraft = ShareChallengeInfo(
+                                                        id = ch.id,
+                                                        title = ch.title,
+                                                        description = ch.description,
+                                                        targetLabel = ch.targetLabel,
+                                                        focusLabel = FocusArea.fromWire(ch.focusArea).label,
+                                                        durationDays = ch.durationDays.toInt()
+                                                    )
+                                                },
+                                                modifier = Modifier
+                                                    .height(48.dp)
+                                                    .testTag("challenge_share_btn_${ch.id}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Share,
+                                                    contentDescription = "Share challenge invite link",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Share")
+                                            }
+                                            Button(
+                                                onClick = { onJoinChallenge(ch.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                                modifier = Modifier.height(48.dp)
+                                            ) {
+                                                Text("JOIN")
+                                            }
                                         }
                                     }
                                 }
@@ -387,15 +412,9 @@ fun CommunityVaultScreen(
                     ) {
                         // ---- Connected User & Device Details ----
                         item {
-                            val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
-                            val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
-                            val selectedWatch = WatchCatalog.byId(selectedWatchId)
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 ConnectedUserInfoCard(profile = profile)
-                                ConnectedDeviceDetailsCard(
-                                    wearSyncStatus = wearSyncStatus,
-                                    selectedWatchBrand = selectedWatch.brand
-                                )
+                                ConnectedDeviceDetailsCard()
                             }
                         }
 
@@ -562,63 +581,7 @@ fun CommunityVaultScreen(
                             }
                         }
 
-                        // ---- Wear OS & Smartwatch Companion Hub ----
-                        item {
-                            val watchPrefs = remember(context) { WatchPreferences(context.applicationContext) }
-                            val selectedWatchId by watchPrefs.selectedWatchId.collectAsStateWithLifecycle(initialValue = "samsung")
-                            val selectedWatch = WatchCatalog.byId(selectedWatchId)
-                            IronCard(borderColor = selectedWatch.accent.copy(alpha = 0.4f)) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onOpenWatchHub() }
-                                        .padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        WearOsPreviewDial(heartRate = latestHr, timerText = "24:10", setsCompleted = 9)
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Rounded.Watch, contentDescription = null, tint = selectedWatch.accent, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(6.dp))
-                                                Text("SMARTWATCH HUB", style = MaterialTheme.typography.labelSmall, color = selectedWatch.accent)
-                                            }
-                                            Spacer(Modifier.height(4.dp))
-                                            Text(
-                                                "${selectedWatch.brand} • ${selectedWatch.osLabel}",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = Color.White
-                                            )
-                                            Spacer(Modifier.height(4.dp))
-                                            Text(
-                                                "Select your watch to mirror live workouts, timers, and metrics or view the Wear OS multi-APK setup guide.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    Button(
-                                        onClick = onOpenWatchHub,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = selectedWatch.accent,
-                                            contentColor = IronObsidian
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("vault_open_watch_hub_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.Watch, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("OPEN WATCH HUB", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                                    }
-                                }
-                            }
-                        }
+                        // ---- (Watch Hub removed as requested) ----
 
                         // ---- App Updates & Background Sync (Google Play In-App Updates) ----
                         item {
@@ -724,7 +687,7 @@ fun CommunityVaultScreen(
                             }
                         }
 
-                        // ---- App Health & Diagnostics ----
+                        // ---- What's New & Previous Updates ----
                         item {
                             IronCard(borderColor = NeonVolt.copy(alpha = 0.42f)) {
                                 Column(
@@ -739,19 +702,19 @@ fun CommunityVaultScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.HealthAndSafety,
-                                            contentDescription = "App Health & Diagnostics",
+                                            imageVector = Icons.Rounded.SystemUpdate,
+                                            contentDescription = "What's New and previous updates",
                                             tint = NeonVolt,
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("DIAGNOSTICS & HEALTH", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
-                                            Text("App Health Checker", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                            Text("RELEASE NOTES", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                                            Text("What's New & Previous Updates", style = MaterialTheme.typography.titleMedium, color = Color.White)
                                         }
                                     }
                                     Text(
-                                        text = "Verify Google Sign-In, Firebase, signing SHA-1, network, update server, storage, memory, notifications, and Wear OS link.",
+                                        text = "View highlights from the latest release and browse changes from earlier versions of Jimku Polam.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -763,10 +726,10 @@ fun CommunityVaultScreen(
                                             .height(48.dp)
                                             .testTag("settings_open_diagnostics_btn")
                                     ) {
-                                        Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            "RUN APP HEALTH CHECK",
+                                            "VIEW WHAT'S NEW",
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                         )
                                     }
@@ -1018,7 +981,23 @@ fun CommunityVaultScreen(
             onSave = { title, desc, target, area, days ->
                 onCreateChallenge(title, desc, target, area, days)
                 showCreateChallenge = false
+                val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(28)
+                shareChallengeDraft = ShareChallengeInfo(
+                    id = slug.ifBlank { "group-${System.currentTimeMillis()}" },
+                    title = title,
+                    description = desc,
+                    targetLabel = target,
+                    focusLabel = area.label,
+                    durationDays = days
+                )
             }
+        )
+    }
+
+    shareChallengeDraft?.let { draft ->
+        ChallengeShareDialog(
+            info = draft,
+            onDismiss = { shareChallengeDraft = null }
         )
     }
 
@@ -1028,6 +1007,116 @@ fun CommunityVaultScreen(
             onDismiss = { sampleExercise = null }
         )
     }
+}
+
+private data class ShareChallengeInfo(
+    val id: String,
+    val title: String,
+    val description: String,
+    val targetLabel: String,
+    val focusLabel: String,
+    val durationDays: Int
+) {
+    val shareLink: String
+        get() = "https://jimkupolam.app/challenge/${Uri.encode(id)}"
+
+    fun formattedInviteMessage(): String =
+        "Join my Jimku Polam Group Challenge!\n\n" +
+            "Challenge: $title\n" +
+            "Focus: $focusLabel • $durationDays days\n" +
+            "Goal: $targetLabel\n" +
+            "$description\n\n" +
+            "Open invite link: $shareLink"
+}
+
+@Composable
+private fun ChallengeShareDialog(
+    info: ShareChallengeInfo,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Share Group Challenge") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = info.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${info.focusLabel} • ${info.durationDays} days • Target: ${info.targetLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NeonVolt
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(IronObsidian)
+                        .border(1.dp, SteelCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = info.shareLink,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SteelCyan
+                    )
+                }
+                if (copied) {
+                    Text(
+                        text = "Invite link copied to clipboard!",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NeonVolt
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Challenge Invite Link", info.shareLink))
+                        copied = true
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("challenge_copy_link_btn")
+                ) {
+                    Text("COPY INVITE LINK", fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Join my Jimku Polam Challenge: ${info.title}")
+                        putExtra(android.content.Intent.EXTRA_TEXT, info.formattedInviteMessage())
+                    }
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent.createChooser(sendIntent, "Share Challenge Invite")
+                        )
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("challenge_share_via_apps_btn")
+            ) {
+                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("SHARE VIA APPS", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Done") }
+        }
+    )
 }
 
 @Composable

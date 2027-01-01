@@ -158,6 +158,7 @@ fun AppUpdateSheet(
     val liveProgressPercent = when (updateState) {
         is AppUpdateUiState.Downloading -> updateState.progressPercent.coerceIn(0, 100)
         is AppUpdateUiState.ReadyToInstall -> 100
+        is AppUpdateUiState.DownloadedToDevice -> 100
         is AppUpdateUiState.Installing -> 100
         is AppUpdateUiState.Checking -> 8
         else -> 0
@@ -485,18 +486,52 @@ fun AppUpdateSheet(
                         Text("SILENT BACKGROUND DOWNLOAD", fontWeight = FontWeight.Bold)
                     }
                 }
+                is AppUpdateUiState.DownloadedToDevice -> {
+                    val sizeMb = if (updateState.sizeBytes > 0L) {
+                        String.format(Locale.US, " (%.1f MB)", updateState.sizeBytes / (1024.0 * 1024.0))
+                    } else ""
+                    StatusBanner(
+                        icon = Icons.Rounded.CheckCircle,
+                        tint = NeonVolt,
+                        title = "${updateState.tagName} Downloaded$sizeMb",
+                        body = "Saved to your phone's Downloads folder as ${updateState.fileName}. Open Downloads and tap the file to finish updating."
+                    )
+                    Button(
+                        onClick = {
+                            runningPreview = false
+                            onOneTapInstall()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("update_open_downloads_btn")
+                    ) {
+                        Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("OPEN DOWNLOADS TO INSTALL", fontWeight = FontWeight.Bold)
+                    }
+                }
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
+                    val sizeLabel = if (updateState.apkSizeBytes > 0L) {
+                        String.format(Locale.US, " • %.1f MB", updateState.apkSizeBytes / (1024.0 * 1024.0))
+                    } else ""
                     StatusBanner(
                         icon = Icons.Rounded.CloudDownload,
                         tint = SteelCyan,
-                        title = "Direct Update Ready",
-                        body = "Play Store routing is turned off so every new release installs immediately. Tap Download & Install Update to fetch ${updateState.tagName} in your browser, then open the finished file to update."
+                        title = "${updateState.releaseName.ifBlank { updateState.tagName }}$sizeLabel",
+                        body = if (updateState.releaseNotes.isNotBlank()) {
+                            updateState.releaseNotes
+                        } else {
+                            "New update ${updateState.tagName} is ready. Downloads directly inside the app with live progress."
+                        }
                     )
                     if (!installStatusNotice.isNullOrBlank()) {
                         StatusBanner(
                             icon = if (installStatusNotice.startsWith("Could not")) Icons.Rounded.Info else Icons.Rounded.CheckCircle,
                             tint = if (installStatusNotice.startsWith("Could not")) EmberAmber else NeonVolt,
-                            title = if (installStatusNotice.startsWith("Could not")) "Browser Unavailable" else "Download Opened",
+                            title = if (installStatusNotice.startsWith("Could not")) "Update Notice" else "Downloading In App",
                             body = installStatusNotice
                         )
                     }
@@ -512,9 +547,9 @@ fun AppUpdateSheet(
                             .height(52.dp)
                             .testTag("update_install_now_auto_btn")
                     ) {
-                        Icon(Icons.Rounded.CloudDownload, contentDescription = "Download and install update", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.CloudDownload, contentDescription = "Download update inside app", modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("DOWNLOAD & INSTALL UPDATE", fontWeight = FontWeight.Bold)
+                        Text("DOWNLOAD UPDATE IN APP", fontWeight = FontWeight.Bold)
                     }
                 }
                 else -> {
@@ -624,7 +659,7 @@ fun AppUpdateSheet(
             }
 
             Text(
-                text = "New releases are detected automatically on launch and every 6 hours. Google Play routing is disabled so every new build downloads directly in your browser whenever available.",
+                text = "New releases are checked automatically on launch and every 6 hours. Updates download directly inside this app to your phone's Downloads folder without opening external webpages.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
