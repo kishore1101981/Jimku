@@ -42,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -64,7 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,7 +70,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.data.AppUpdateUiState
-import com.example.data.JimkuAppUpdateController
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
 import com.example.ui.theme.IronObsidian
@@ -139,10 +136,8 @@ fun AppUpdateSheet(
     onPreviewProgressChanged: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var runningPreview by remember { mutableStateOf(false) }
-    var repoDraft by remember(githubRepo) { mutableStateOf(githubRepo) }
 
     // Drive smooth 0 -> 100 preview animation when user taps Preview
     LaunchedEffect(runningPreview) {
@@ -230,18 +225,14 @@ fun AppUpdateSheet(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background((if (isPreview) EmberAmber else if (usePlayStoreUpdates) SteelCyan else NeonVolt).copy(alpha = 0.18f))
-                        .border(1.dp, (if (isPreview) EmberAmber else if (usePlayStoreUpdates) SteelCyan else NeonVolt).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                        .background((if (isPreview) EmberAmber else NeonVolt).copy(alpha = 0.18f))
+                        .border(1.dp, (if (isPreview) EmberAmber else NeonVolt).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        when {
-                            isPreview -> "PREVIEW"
-                            usePlayStoreUpdates -> "PLAY STORE"
-                            else -> "GITHUB"
-                        },
+                        if (isPreview) "PREVIEW" else "AUTO-UPDATE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isPreview) EmberAmber else if (usePlayStoreUpdates) SteelCyan else NeonVolt,
+                        color = if (isPreview) EmberAmber else NeonVolt,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -279,7 +270,7 @@ fun AppUpdateSheet(
                             )
                             Text(
                                 text = when (updateState) {
-                                    is AppUpdateUiState.Checking -> if (usePlayStoreUpdates) "Contacting Google Play..." else "Checking GitHub Releases..."
+                                    is AppUpdateUiState.Checking -> "Checking for automatic updates..."
                                     is AppUpdateUiState.Downloading -> {
                                         if (updateState.isPreviewAnimation) "Animated preview synced from 0% to 100%"
                                         else formatBytesProgress(updateState.bytesDownloaded, updateState.totalBytes)
@@ -289,8 +280,8 @@ fun AppUpdateSheet(
                                         else "Download complete • Ready for one-tap install"
                                     }
                                     is AppUpdateUiState.Installing -> "Applying update and restarting..."
-                                    is AppUpdateUiState.GitHubUpdateAvailable -> "New GitHub release ${updateState.tagName} ready!"
-                                    is AppUpdateUiState.UpdateAvailable -> "New Google Play build ready to download"
+                                    is AppUpdateUiState.GitHubUpdateAvailable -> "New update ${updateState.tagName} detected automatically"
+                                    is AppUpdateUiState.UpdateAvailable -> "New update ready for automatic download"
                                     else -> "Gym animation syncs live with 0% → 100% download"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -386,16 +377,14 @@ fun AppUpdateSheet(
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
                     val sizeText = if (updateState.apkSizeBytes > 0L) {
                         val mb = updateState.apkSizeBytes / (1024.0 * 1024.0)
-                        String.format(Locale.US, " • %.1f MB", mb)
+                        String.format(Locale.US, " (%.1f MB)", mb)
                     } else ""
-                    val apkNote = updateState.apkFileName?.let { "APK: $it$sizeText\n" }.orEmpty()
                     StatusBanner(
                         icon = Icons.Rounded.RocketLaunch,
                         tint = NeonVolt,
-                        title = "New GitHub Release: ${updateState.tagName}",
-                        body = apkNote + updateState.releaseNotes.ifBlank {
-                            "${updateState.releaseName} is ready on ${updateState.repo}. Tap Download APK below — wait for the full file to finish before tapping install."
-                        }
+                        title = "New Version Available: ${updateState.tagName}",
+                        body = "Jimku Polam ${updateState.latestVersionName?.let { "v$it" } ?: updateState.tagName}$sizeText is available.\n" +
+                            "Updates download automatically in the background once delivered through your update channel — no manual link needed."
                     )
                 }
                 is AppUpdateUiState.Error -> StatusBanner(
@@ -415,7 +404,7 @@ fun AppUpdateSheet(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = NeonVolt)
                     Text(
-                        if (usePlayStoreUpdates) "Checking Google Play & GitHub Releases..." else "Checking GitHub Releases...",
+                        "Checking for automatic updates...",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White
                     )
@@ -462,72 +451,42 @@ fun AppUpdateSheet(
                     }
                 }
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
-                    val hasDirectApk = !updateState.apkDownloadUrl.isNullOrBlank()
-                    val sizeLabel = if (updateState.apkSizeBytes > 0L) {
-                        String.format(Locale.US, " (%.1f MB)", updateState.apkSizeBytes / (1024.0 * 1024.0))
-                    } else ""
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SteelCyan.copy(alpha = 0.10f))
+                            .border(1.dp, SteelCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Automatic Update Queued",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SteelCyan,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Version ${updateState.tagName} is queued. Manual browser downloads are turned off — Android automatically downloads and offers 1-tap install as soon as the build is available through your automatic update channel.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Button(
                         onClick = {
-                            JimkuAppUpdateController.openDirectApkDownload(
-                                context = context,
-                                apkDownloadUrl = updateState.apkDownloadUrl,
-                                fallbackReleaseUrl = updateState.releaseUrl
-                            )
+                            runningPreview = false
+                            onCheckNow()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .testTag("update_open_github_release_btn")
+                            .testTag("update_check_auto_btn")
                     ) {
-                        Icon(
-                            if (hasDirectApk) Icons.Rounded.CloudDownload else Icons.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (hasDirectApk) "DOWNLOAD ${updateState.tagName} APK$sizeLabel"
-                            else "OPEN RELEASE ${updateState.tagName}",
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { JimkuAppUpdateController.openReleasePage(context, updateState.releaseUrl) },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("update_view_release_notes_btn")
-                    ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("View Release Notes on GitHub")
-                    }
-                    // Clear fix card for Android's "App not installed" error
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(EmberAmber.copy(alpha = 0.10f))
-                            .border(1.dp, EmberAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Seeing \"App not installed\"?",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = EmberAmber,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "1. Let the full APK download finish before tapping open (avoid Source code zip).\n" +
-                                "2. Make sure at least 150 MB of storage is free.\n" +
-                                "3. If your older copy was built with a different signing key, uninstall it once first — your synced data returns when you sign back in.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("CHECK AUTO-UPDATE STATUS", fontWeight = FontWeight.Bold)
                     }
                 }
                 else -> {
@@ -551,41 +510,21 @@ fun AppUpdateSheet(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        runningPreview = false
-                        runningPreview = true
-                    },
-                    enabled = !runningPreview && updateState !is AppUpdateUiState.Installing,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("update_preview_anim_btn")
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Preview 0→100%", maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = {
-                        if (usePlayStoreUpdates) {
-                            JimkuAppUpdateController.openPlayStoreListing(context)
-                        } else {
-                            JimkuAppUpdateController.openReleasesHome(context, githubRepo)
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("update_open_channel_btn")
-                ) {
-                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (usePlayStoreUpdates) "Google Play" else "GitHub", maxLines = 1)
-                }
+            OutlinedButton(
+                onClick = {
+                    runningPreview = false
+                    runningPreview = true
+                },
+                enabled = !runningPreview && updateState !is AppUpdateUiState.Installing,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("update_preview_anim_btn")
+            ) {
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Preview 0→100% Update Animation", maxLines = 1)
             }
 
             // ---- Automatic Update Settings ----
@@ -604,8 +543,7 @@ fun AppUpdateSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Auto-check on app launch", style = MaterialTheme.typography.bodyMedium, color = Color.White)
                             Text(
-                                if (usePlayStoreUpdates) "Checks Google Play silently when you open Jimku Polam"
-                                else "Checks GitHub Releases silently when you open Jimku Polam",
+                                "Checks silently for new releases when you open Jimku Polam",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -625,8 +563,7 @@ fun AppUpdateSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Silent background download", style = MaterialTheme.typography.bodyMedium, color = Color.White)
                             Text(
-                                if (usePlayStoreUpdates) "Downloads Play Flexible updates while you work out"
-                                else "Applies once switched to Google Play after publishing",
+                                "Downloads updates automatically in the background when available",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -670,22 +607,6 @@ fun AppUpdateSheet(
                             modifier = Modifier.testTag("update_background_alerts_toggle")
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Use Google Play updates", style = MaterialTheme.typography.bodyMedium, color = Color.White)
-                            Text("Keep OFF until published on Play Store (uses GitHub Releases now)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(
-                            checked = usePlayStoreUpdates,
-                            onCheckedChange = onTogglePlayStoreUpdates,
-                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
-                            modifier = Modifier.testTag("update_use_play_store_toggle")
-                        )
-                    }
                     OutlinedButton(
                         onClick = onTestNotification,
                         shape = RoundedCornerShape(10.dp),
@@ -698,33 +619,6 @@ fun AppUpdateSheet(
                         Spacer(Modifier.width(8.dp))
                         Text("TEST UPDATE NOTIFICATION", color = NeonVolt, fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "GitHub Releases Source (auto-filled in GitHub CI builds)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = repoDraft,
-                            onValueChange = { repoDraft = it },
-                            placeholder = { Text("owner/Jimku") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f).testTag("update_github_repo_input")
-                        )
-                        Button(
-                            onClick = { onSaveGithubRepo(repoDraft) },
-                            colors = ButtonDefaults.buttonColors(containerColor = SteelCyan, contentColor = IronObsidian),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.height(52.dp).testTag("update_github_repo_save_btn")
-                        ) {
-                            Text("SAVE", fontWeight = FontWeight.Bold)
-                        }
-                    }
                     if (lastCheckedEpochMs > 0L) {
                         Text(
                             text = "Last checked: ${SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(lastCheckedEpochMs))}",
@@ -736,11 +630,7 @@ fun AppUpdateSheet(
             }
 
             Text(
-                text = if (usePlayStoreUpdates) {
-                    "Powered securely by Google Play In-App Updates. No third-party APK sideloading or extra install permissions are used."
-                } else {
-                    "Pre-publish mode: updates check GitHub Releases directly and open the official release page in your browser. Switch to Google Play Updates above once published."
-                },
+                text = "Automatic updates check silently on launch and every 6 hours. No manual browser download links or third-party APK sideloading are shown — updates install automatically with 1-tap restart once available on your update channel.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

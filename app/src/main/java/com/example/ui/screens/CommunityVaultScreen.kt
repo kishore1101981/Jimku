@@ -749,7 +749,7 @@ fun CommunityVaultScreen(
                                         }
                                     }
                                     Text(
-                                        text = "Verify Google Sign-In, Firebase, signing SHA-1, network, GitHub releases, storage, memory, notifications, and Wear OS link.",
+                                        text = "Verify Google Sign-In, Firebase, signing SHA-1, network, update server, storage, memory, notifications, and Wear OS link.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

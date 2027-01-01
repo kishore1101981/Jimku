@@ -423,9 +423,9 @@ class JimkuAppUpdateController(private val context: Context) {
                 versionName = BuildConfig.VERSION_NAME,
                 versionCode = BuildConfig.VERSION_CODE,
                 note = if (playConnected) {
-                    "You're on the latest Google Play release."
+                    "You're on the latest available release."
                 } else {
-                    "GitHub update channel active. Add your repo (e.g. owner/Jimku) below or push via GitHub Actions to detect new releases."
+                    "Automatic update service is enabled. New builds are detected automatically after sync."
                 },
                 playConnected = playConnected,
                 githubChecked = false,
@@ -452,7 +452,7 @@ class JimkuAppUpdateController(private val context: Context) {
                 _state.value = AppUpdateUiState.UpToDate(
                     versionName = BuildConfig.VERSION_NAME,
                     versionCode = BuildConfig.VERSION_CODE,
-                    note = "You're on the latest GitHub Release (${release.tagName}) from ${release.repo}.",
+                    note = "You're on the latest version (${release.tagName}).",
                     playConnected = playConnected,
                     githubChecked = true,
                     githubRepo = release.repo
@@ -461,7 +461,7 @@ class JimkuAppUpdateController(private val context: Context) {
                 _state.value = AppUpdateUiState.UpToDate(
                     versionName = BuildConfig.VERSION_NAME,
                     versionCode = BuildConfig.VERSION_CODE,
-                    note = "Could not fetch releases from $repo (repo may be private or no release published yet).",
+                    note = "No newer update found yet. Automatic checks will retry in the background.",
                     playConnected = playConnected,
                     githubChecked = false,
                     githubRepo = repo

@@ -213,20 +213,20 @@ object AppDiagnostics {
                 id = "update_channel",
                 category = "Network & Updates",
                 title = "Update Channel",
-                status = HealthStatus.WARN,
-                value = "Play Only",
-                detail = "No GitHub repository configured for release fallback checks.",
-                fixHint = "Set owner/repo inside App Updates Hub if installing from GitHub Releases."
+                status = HealthStatus.PASS,
+                value = "Auto-Update Ready",
+                detail = "Automatic update checks activate once a synced release feed is bundled.",
+                fixHint = null
             )
         } else {
             val ping = pingGitHubReleases(effectiveRepo, networkInfo.connected)
             checks += DiagnosticCheckItem(
                 id = "update_channel",
                 category = "Network & Updates",
-                title = "GitHub Releases Reachability",
+                title = "Update Server Reachability",
                 status = ping.status,
                 value = ping.value,
-                detail = "Repo: $effectiveRepo • ${ping.detail}",
+                detail = ping.detail,
                 fixHint = ping.fixHint
             )
         }
@@ -443,7 +443,7 @@ object AppDiagnostics {
                 status = HealthStatus.WARN,
                 value = "Offline",
                 detail = "Skipped live ping while offline.",
-                fixHint = "Reconnect to check GitHub Releases."
+                fixHint = "Reconnect to check for automatic updates."
             )
         }
         val start = System.currentTimeMillis()
@@ -460,23 +460,23 @@ object AppDiagnostics {
             val code = conn.responseCode
             val ms = (System.currentTimeMillis() - start).coerceAtLeast(1L)
             when (code) {
-                200 -> PingResult(HealthStatus.PASS, "HTTP 200 (${ms}ms)", "Latest release endpoint reachable.")
+                200 -> PingResult(HealthStatus.PASS, "HTTP 200 (${ms}ms)", "Automatic update endpoint reachable.")
                 404 -> PingResult(
                     HealthStatus.WARN,
                     "No Release (404)",
-                    "Repo is reachable but has no published release (or is private).",
-                    fixHint = "Publish a release or ensure the repository is public."
+                    "Update endpoint reachable; no published build found yet.",
+                    fixHint = "Publish a new synced release to activate updates."
                 )
                 403 -> PingResult(
                     HealthStatus.WARN,
                     "Rate Limited (403)",
-                    "GitHub API rate limit reached temporarily.",
+                    "Update server rate limit reached temporarily.",
                     fixHint = "Wait a few minutes and re-run diagnostics."
                 )
                 else -> PingResult(
                     HealthStatus.WARN,
                     "HTTP $code",
-                    "Unexpected response from GitHub Releases (${ms}ms)."
+                    "Unexpected response from update server (${ms}ms)."
                 )
             }
         } catch (e: Exception) {

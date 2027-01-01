@@ -177,13 +177,13 @@ fun AppMenuSheet(
     }
     val upgradeDetail = when (appUpdateState) {
         is AppUpdateUiState.ReadyToInstall -> "New build downloaded and ready for one-tap install."
-        is AppUpdateUiState.GitHubUpdateAvailable -> "${appUpdateState.releaseName} is available on GitHub Releases."
-        is AppUpdateUiState.UpdateAvailable -> "Google Play Build ${appUpdateState.availableVersionCode} is ready."
+        is AppUpdateUiState.GitHubUpdateAvailable -> "Version ${appUpdateState.tagName} detected automatically."
+        is AppUpdateUiState.UpdateAvailable -> "New update Build ${appUpdateState.availableVersionCode} is ready."
         is AppUpdateUiState.Downloading -> "Downloading update (${appUpdateState.progressPercent}%)."
         is AppUpdateUiState.UpToDate -> appUpdateState.note
-        is AppUpdateUiState.Checking -> "Checking GitHub Releases..."
+        is AppUpdateUiState.Checking -> "Checking for automatic updates..."
         is AppUpdateUiState.Error -> appUpdateState.message
-        else -> "Check GitHub Releases for the latest Jimku Polam upgrade."
+        else -> "Automatic updates check silently for the latest version."
     }
 
     ModalBottomSheet(

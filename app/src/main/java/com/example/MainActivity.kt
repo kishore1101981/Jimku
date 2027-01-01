@@ -380,8 +380,8 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                     openNotificationPending = false
                     openBannerTitle = "Jimku Polam v${s.versionName} • Up to Date"
                     openBannerBody = when {
-                        s.githubChecked -> "Checked GitHub (${s.githubRepo}): latest build (${s.versionCode}) installed."
-                        s.playConnected -> "Checked on open: latest Play build (${s.versionCode}) installed."
+                        s.githubChecked -> "Checked automatically: latest build (${s.versionCode}) installed."
+                        s.playConnected -> "Checked on open: latest build (${s.versionCode}) installed."
                         else -> "Build ${s.versionCode} active. Tap to open Update Hub."
                     }
                 }
@@ -390,11 +390,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                 if (openNotificationPending && notifyOnOpenEnabled) {
                     openNotificationPending = false
                     openBannerTitle = "Update Check Paused"
-                    openBannerBody = if (playStoreUpdatesEnabled) {
-                        "Tap to check again or open Google Play."
-                    } else {
-                        "Tap to check GitHub Releases again."
-                    }
+                    openBannerBody = "Tap to check for automatic updates again."
                 }
             }
             else -> Unit
@@ -632,7 +628,7 @@ private fun IronCoreAppContent(openUpdatesSignal: Int = 0) {
                         val sent = ReminderScheduler.showAppUpdateNotification(
                             context = context,
                             title = "New Version Update Available (Test)",
-                            body = "Sample alert: you'll be notified like this whenever a newer version is published on GitHub Releases."
+                            body = "Sample alert: you'll be notified automatically whenever a newer version is ready."
                         )
                         if (sent) {
                             openBannerTitle = "New Version Alert Test Sent!"
