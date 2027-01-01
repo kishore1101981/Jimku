@@ -386,7 +386,7 @@ fun AppMenuSheet(
                                 )
                             } else {
                                 Image(
-                                    painter = painterResource(R.drawable.ex_poster_chest_press),
+                                    painter = painterResource(R.drawable.ex_poster_anime_intro),
                                     contentDescription = "Default opening video preview",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()

@@ -1267,44 +1267,17 @@ private fun IronCoreDashboardScaffold(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clickable(
-                                        indication = null,
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                    ) {
-                                        if (topBarLogoTripleTap.onTap()) {
-                                            onOpenSecretOwnerMenu()
-                                        }
+                            com.example.ui.components.ThorThunderAppSymbol(
+                                iconSize = 40.dp,
+                                auraSize = 54.dp,
+                                compactMode = true,
+                                onClick = {
+                                    if (topBarLogoTripleTap.onTap()) {
+                                        onOpenSecretOwnerMenu()
                                     }
-                                    .testTag("topbar_glowing_logo_trigger"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                androidx.compose.foundation.Canvas(modifier = Modifier.size(40.dp)) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                FrostedWhite.copy(alpha = 0.35f),
-                                                androidx.compose.ui.graphics.Color.Transparent
-                                            )
-                                        )
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .border(1.2.dp, FrostedBorder, CircleShape)
-                                ) {
-                                    AsyncImage(
-                                        model = R.drawable.ic_frosted_gym_icon_1798794750398,
-                                        contentDescription = "Jimku Polam frosted glass icon",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            }
+                                },
+                                modifier = Modifier.testTag("topbar_glowing_logo_trigger")
+                            )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = topBarTitle,

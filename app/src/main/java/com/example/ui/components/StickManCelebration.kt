@@ -334,7 +334,7 @@ private fun CelebrationVideoStage(
     Box(modifier = modifier.background(IronObsidian)) {
         RealisticVideoPlayer(
             videoResId = ExerciseVideoAssets.openingMontageVideoResId,
-            posterResId = R.drawable.ex_poster_chest_press,
+            posterResId = R.drawable.ex_poster_anime_intro,
             playing = true,
             muted = true,
             looping = true,

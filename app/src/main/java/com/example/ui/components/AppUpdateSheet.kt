@@ -100,11 +100,11 @@ private data class GymStageInfo(
 )
 
 private val gymStages = listOf(
-    GymStageInfo(0, "Warm-Up", "0–20%", "Kettlebell Swing • Sync Starting", SteelCyan, R.raw.ex_vid_kb_swing, R.drawable.ex_poster_kb_swing),
-    GymStageInfo(1, "Cardio", "20–40%", "Treadmill Run • Fetching Core", EmberAmber, R.raw.ex_vid_treadmill, R.drawable.ex_poster_treadmill),
-    GymStageInfo(2, "Press", "40–60%", "Chest Press • Unpacking Assets", CoralPulse, R.raw.ex_vid_chest_press, R.drawable.ex_poster_chest_press),
-    GymStageInfo(3, "Squat", "60–80%", "Barbell Squats • Loading Modules", VioletSleep, R.raw.ex_vid_squat, R.drawable.ex_poster_squat),
-    GymStageInfo(4, "Lockout", "80–100%", "Overhead Press • Ready to Install", NeonVolt, R.raw.ex_vid_shoulder_press, R.drawable.ex_poster_shoulder_press)
+    GymStageInfo(0, "Warm-Up", "0–20%", "Incline Press • Sync Starting", SteelCyan, R.raw.ex_vid_incline_press, R.drawable.ex_poster_incline_press),
+    GymStageInfo(1, "Pull", "20–40%", "Lat Pulldown • Fetching Core", EmberAmber, R.raw.ex_vid_lat_pulldown, R.drawable.ex_poster_lat_pulldown),
+    GymStageInfo(2, "Legs", "40–60%", "Dumbbell Lunge • Unpacking Assets", CoralPulse, R.raw.ex_vid_lunge, R.drawable.ex_poster_lunge),
+    GymStageInfo(3, "Curl", "60–80%", "Bicep Curl • Loading Modules", VioletSleep, R.raw.ex_vid_bicep_curl, R.drawable.ex_poster_bicep_curl),
+    GymStageInfo(4, "Lockout", "80–100%", "Shoulder Press • Ready to Install", NeonVolt, R.raw.ex_vid_shoulder_press, R.drawable.ex_poster_shoulder_press)
 )
 
 private fun stageForProgress(progressPercent: Int): GymStageInfo = when {

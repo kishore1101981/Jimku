@@ -70,6 +70,7 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.components.GoogleSignInButton
+import com.example.ui.components.ThorThunderAppSymbol
 import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.attemptAutoSignIn
 import com.example.ui.components.isGoogleSignInConfigured
@@ -204,48 +205,16 @@ fun AuthScreen(
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier.size(164.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    FrostedWhite.copy(alpha = 0.34f * glowAlpha),
-                                    FrostedWhite.copy(alpha = 0.08f * glowAlpha),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(120.dp)
-                            .scale(logoScale)
-                            .clip(CircleShape)
-                            .background(FrostedSurface)
-                            .border(1.5.dp, FrostedBorder.copy(alpha = 0.45f + 0.45f * glowAlpha), CircleShape)
-                            .clickable {
-                                if (logoTripleTap.onTap()) {
-                                    onOpenSecretOwnerMenu()
-                                }
-                            }
-                            .testTag("auth_gym_logo_secret_trigger"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AsyncImage(
-                            model = R.drawable.ic_frosted_gym_icon_1798794750398,
-                            contentDescription = "Jimku Polam frosted glass gym logo",
-                            placeholder = logoPreview,
-                            error = logoPreview,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                        )
-                    }
-                }
+                ThorThunderAppSymbol(
+                    iconSize = 152.dp,
+                    auraSize = 232.dp,
+                    onClick = {
+                        if (logoTripleTap.onTap()) {
+                            onOpenSecretOwnerMenu()
+                        }
+                    },
+                    modifier = Modifier.testTag("auth_gym_logo_secret_trigger")
+                )
 
                 Spacer(Modifier.height(10.dp))
 

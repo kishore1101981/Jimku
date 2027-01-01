@@ -101,7 +101,7 @@ fun AnimatedGymBackdrop(
             RealisticVideoPlayer(
                 videoResId = ExerciseVideoAssets.openingMontageVideoResId,
                 customVideoPath = customBackdropPath,
-                posterResId = R.drawable.ex_poster_chest_press,
+                posterResId = R.drawable.ex_poster_anime_intro,
                 playing = playing,
                 muted = true,
                 looping = true,
@@ -358,7 +358,7 @@ fun IronCoreGlowSplash(
         RealisticVideoPlayer(
             videoResId = ExerciseVideoAssets.openingMontageVideoResId,
             customVideoPath = introSettings.activeCustomPath,
-            posterResId = R.drawable.ex_poster_chest_press,
+            posterResId = R.drawable.ex_poster_anime_intro,
             playing = true,
             muted = true,
             looping = true,
@@ -413,26 +413,11 @@ fun IronCoreGlowSplash(
                         .border(1.dp, FrostedBorder, RoundedCornerShape(50))
                         .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .scale(iconScale)
-                            .clip(CircleShape)
-                            .background(FrostedSurface)
-                            .border(1.2.dp, FrostedWhite.copy(alpha = 0.45f + 0.45f * glowPulse), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AsyncImage(
-                            model = R.drawable.ic_frosted_gym_icon_1798794750398,
-                            contentDescription = "Jimku Polam frosted icon",
-                            placeholder = iconPreview,
-                            error = iconPreview,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                        )
-                    }
+                    ThorThunderAppSymbol(
+                        iconSize = 44.dp,
+                        auraSize = 58.dp,
+                        compactMode = true
+                    )
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
@@ -485,6 +470,21 @@ fun IronCoreGlowSplash(
                         color = if (muted) Color.White else NeonVolt
                     )
                 }
+            }
+
+            // Hero Centerpiece: Large Enlarged App Symbol with Thor Thunder Effects
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                ThorThunderAppSymbol(
+                    iconSize = 132.dp,
+                    auraSize = 216.dp,
+                    onClick = onExitToLogin,
+                    modifier = Modifier.testTag("splash_hero_thor_symbol")
+                )
             }
 
             // Bottom HUD: Random-language meaning card + 16s progress bar + Skip button

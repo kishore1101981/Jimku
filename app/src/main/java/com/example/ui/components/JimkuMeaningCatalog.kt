@@ -169,41 +169,11 @@ fun JimkuMeaningEasterEggDialog(
                 )
             }
 
-            // Glowing icon
-            Box(
-                modifier = Modifier.size(96.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                FrostedWhite.copy(alpha = 0.38f * glowAlpha),
-                                FrostedWhite.copy(alpha = 0.10f * glowAlpha),
-                                Color.Transparent
-                            )
-                        )
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .scale(iconScale)
-                        .clip(CircleShape)
-                        .background(FrostedSurface)
-                        .border(1.5.dp, FrostedBorder.copy(alpha = 0.45f + 0.4f * glowAlpha), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AsyncImage(
-                        model = R.drawable.ic_frosted_gym_icon_1798794750398,
-                        contentDescription = "Jimku Polam frosted icon",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                    )
-                }
-            }
+            // Enlarged glowing emblem with Thor thunder effects
+            ThorThunderAppSymbol(
+                iconSize = 108.dp,
+                auraSize = 166.dp
+            )
 
             Text(
                 text = "\"Jimku Polam\" means",
