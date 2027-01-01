@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Sensors
@@ -84,6 +85,7 @@ import com.example.data.SensorAvailability
 import com.example.data.UserProfile
 import com.example.data.WorkoutLog
 import com.example.ui.components.BmiGaugeBar
+import com.example.ui.components.CameraHeartRateDialog
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.GlassPillTag
@@ -140,6 +142,8 @@ fun HomeDashboardScreen(
     val dayIndex = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
     val dailyQuote = remember(dayIndex) { ExerciseCatalog.quotes[dayIndex % ExerciseCatalog.quotes.size] }
     var showEditHealthDialog by remember { mutableStateOf(false) }
+    var showCameraHrDialog by remember { mutableStateOf(false) }
+    var lastMeasuredCameraHr by remember { mutableLongStateOf(0L) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
 
     // Real phone motion & heart rate sensor tracking (strictly hardware-backed; never typed manually)
@@ -421,10 +425,17 @@ fun HomeDashboardScreen(
                     }
                 }
 
-                // Live Heart Rate Sensor Card (strictly hardware-backed — never simulated)
+                // Heart Rate Card: hardware TYPE_HEART_RATE when present, plus tap-to-capture optical rear-camera pulse
+                val displayHr = when {
+                    liveHr > 0L -> liveHr
+                    lastMeasuredCameraHr > 0L -> lastMeasuredCameraHr
+                    else -> todayLog?.heartRateBpm ?: 0L
+                }
                 IronCard(
                     modifier = Modifier
                         .weight(1f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .clickable { showCameraHrDialog = true }
                         .testTag("live_hr_sensor_card"),
                     containerColor = Color(0x3825303A)
                 ) {
@@ -444,35 +455,55 @@ fun HomeDashboardScreen(
                                     .background(GlassRose.copy(alpha = 0.22f)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.Favorite, contentDescription = "Live heart rate", tint = GlassRose, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = "Measure heart rate",
+                                    tint = GlassRose,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             GlassPillTag(
                                 text = when {
                                     sensorState.hrStatus == SensorAvailability.ACTIVE && liveHr > 0L -> "Live"
-                                    sensorState.hrStatus == SensorAvailability.ACTIVE -> "Waiting"
-                                    sensorState.hrStatus == SensorAvailability.PERMISSION_REQUIRED -> "Allow"
-                                    else -> "No sensor"
+                                    sensorState.hrStatus == SensorAvailability.ACTIVE -> "Scan"
+                                    displayHr > 0L -> "Saved"
+                                    else -> "Measure"
                                 },
                                 containerColor = when {
                                     sensorState.hrStatus == SensorAvailability.ACTIVE && liveHr > 0L -> GlassEmerald
                                     sensorState.hrStatus == SensorAvailability.ACTIVE -> GlassAmber
-                                    sensorState.hrStatus == SensorAvailability.PERMISSION_REQUIRED -> GlassBlue
-                                    else -> GlassPearl
+                                    displayHr > 0L -> GlassEmerald
+                                    else -> GlassBlue
                                 },
-                                contentColor = if (sensorState.hrStatus == SensorAvailability.NO_HARDWARE_SENSOR) OnGlassPearl else Color.White
+                                contentColor = Color.White
                             )
                         }
                         Text(
-                            text = if (liveHr > 0L) "$liveHr bpm" else "—",
+                            text = if (displayHr > 0L) "$displayHr bpm" else "—",
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White
                         )
-                        Text(
-                            text = sensorState.hrSourceLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Fingerprint,
+                                contentDescription = "Tap to capture heart rate",
+                                tint = GlassBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = when {
+                                    liveHr > 0L -> sensorState.hrSourceLabel
+                                    displayHr > 0L -> "Optical • Tap to re-scan"
+                                    else -> "Tap to capture pulse"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -748,6 +779,24 @@ fun HomeDashboardScreen(
         ExerciseSampleDialog(
             exercise = ex,
             onDismiss = { sampleExercise = null }
+        )
+    }
+
+    if (showCameraHrDialog) {
+        CameraHeartRateDialog(
+            onSaveBpm = { measuredBpm ->
+                lastMeasuredCameraHr = measuredBpm
+                onAutoSyncHealth(
+                    weightKg,
+                    maxOf(liveSteps, todayLog?.steps ?: 0L),
+                    todayLog?.waterMl ?: 0L,
+                    measuredBpm,
+                    todayLog?.sleepHours ?: 0.0,
+                    todayLog?.caloriesBurned ?: 0L
+                )
+                showCameraHrDialog = false
+            },
+            onDismiss = { showCameraHrDialog = false }
         )
     }
 }

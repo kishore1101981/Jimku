@@ -61,16 +61,27 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.3",
+        buildLabel = "Build 25",
+        dateLabel = "Latest",
+        title = "Built-In Optical Heart Rate Capture",
+        highlights = listOf(
+            "Tap the Heart Rate card on Home (marked with the fingerprint icon) to capture your live pulse using the rear camera and flash.",
+            "Includes real finger-contact detection, a live PPG waveform graph, automatic saving of measured BPM, and full hardware heart-rate sensor support when available.",
+            "Explains clearly why Android locks the under-display fingerprint scanner to system unlock only and requests camera access only when you scan."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.2",
         buildLabel = "Build 24",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Custom Settings Order & In-App Update File List",
         highlights = listOf(
             "Tap Edit in Settings to move sections up or down in your preferred order — saved automatically across restarts with a one-tap Reset.",
             "Once an update finishes downloading, the Software Update sheet opens automatically and shows the exact latest APK file in Downloads.",
             "Older duplicate Jimku Polam APK downloads are automatically cleaned up so the latest file always sits right at the top of Downloads."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.1",
