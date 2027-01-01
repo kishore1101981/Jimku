@@ -277,6 +277,18 @@ fun IronCoreGlowSplash(
                 )
         )
 
+        // Dedicated full-screen tap overlay ABOVE the TextureView so any tap exits to Login
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onExitToLogin
+                )
+                .testTag("splash_overlay_tap_to_login")
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()

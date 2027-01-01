@@ -249,6 +249,8 @@ fun RealisticVideoPlayer(
                     TextureView(ctx).apply {
                         textureViewRef = this
                         isOpaque = false
+                        isClickable = false
+                        isFocusable = false
                         surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                             override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
                                 startVideo(

@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,9 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.FrostedSurface
+import com.example.ui.theme.FrostedWhite
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurfaceContainer
@@ -328,25 +332,27 @@ fun MetricPill(
 ) {
     IronCard(
         modifier = modifier,
-        borderColor = accent.copy(alpha = 0.28f)
+        borderColor = FrostedBorder,
+        containerColor = FrostedSurface
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.14f)),
+                        .background(FrostedWhite.copy(alpha = 0.08f))
+                        .border(1.dp, FrostedBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
-                        tint = accent,
-                        modifier = Modifier.size(15.dp)
+                        tint = FrostedWhite,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
                 Text(
