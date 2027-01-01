@@ -110,17 +110,26 @@ fun AnimatedGymBackdrop(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Soft smoked-slate frosted veil so glass cards float cleanly over motion
+            // Soft edge vignette on opening pages (center clear for background video) or smoked veil inside workspace
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.0f to Color(0xFF1F2730).copy(alpha = (overlayStrength * 0.92f).coerceIn(0.60f, 0.92f)),
-                            0.42f to Color(0xFF28313A).copy(alpha = (overlayStrength * 0.85f).coerceIn(0.56f, 0.88f)),
-                            0.82f to Color(0xFF151C22).copy(alpha = (overlayStrength * 0.95f).coerceIn(0.72f, 0.94f)),
-                            1.0f to IronObsidian.copy(alpha = 0.96f)
-                        )
+                        if (overlayStrength <= 0.4f) {
+                            Brush.verticalGradient(
+                                0.0f to IronObsidian.copy(alpha = 0.62f),
+                                0.24f to Color.Transparent,
+                                0.74f to Color.Transparent,
+                                1.0f to IronObsidian.copy(alpha = 0.78f)
+                            )
+                        } else {
+                            Brush.verticalGradient(
+                                0.0f to Color(0xFF1F2730).copy(alpha = (overlayStrength * 0.92f).coerceIn(0.60f, 0.92f)),
+                                0.42f to Color(0xFF28313A).copy(alpha = (overlayStrength * 0.85f).coerceIn(0.56f, 0.88f)),
+                                0.82f to Color(0xFF151C22).copy(alpha = (overlayStrength * 0.95f).coerceIn(0.72f, 0.94f)),
+                                1.0f to IronObsidian.copy(alpha = 0.96f)
+                            )
+                        }
                     )
             )
         } else {
@@ -345,17 +354,16 @@ fun IronCoreGlowSplash(
             FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
         }
 
-        // Subtle cinematic gradient for sharp legibility without dulling the realistic footage
+        // Subtle edge gradient for top/bottom text legibility while leaving the middle background video undisturbed
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         0.0f to IronObsidian.copy(alpha = 0.68f),
-                        0.20f to Color.Transparent,
-                        0.58f to Color.Transparent,
-                        0.80f to IronObsidian.copy(alpha = 0.72f),
-                        1.0f to IronObsidian.copy(alpha = 0.95f)
+                        0.26f to Color.Transparent,
+                        0.78f to Color.Transparent,
+                        1.0f to IronObsidian.copy(alpha = 0.80f)
                     )
                 )
         )
@@ -376,202 +384,177 @@ fun IronCoreGlowSplash(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top HUD: Frosted glass emblem + subtle Audio toggle
-            Row(
+            // Top Section: App Icon, Brand & Motto pinned cleanly at top without blocking center video
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x451D2630))
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                        .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ThorThunderAppSymbol(
-                        iconSize = 38.dp,
-                        auraSize = 48.dp,
-                        compactMode = true
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Jimku Polam",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x521D2630))
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp)
+                    ) {
+                        ThorThunderAppSymbol(
+                            iconSize = 46.dp,
+                            auraSize = 58.dp,
+                            compactMode = true,
+                            onClick = onExitToLogin,
+                            modifier = Modifier.testTag("splash_hero_thor_symbol")
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.MusicNote,
-                                contentDescription = null,
-                                tint = FrostedWhite.copy(alpha = 0.72f),
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Spacer(Modifier.width(3.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Column {
                             Text(
-                                text = if (muted) "Voice muted" else "Daily focus",
+                                text = "Jimku Polam",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = FrostedWhite.copy(alpha = 0.72f),
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = if (muted) "Voice muted" else greeting.nativeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FrostedWhite.copy(alpha = 0.80f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    // Video On/Off + Sound Mute/Unmute Pills
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (introSettings.backgroundVideoLoopEnabled) Color(0x521D2630)
+                                    else Color(0x66FFFFFF)
+                                )
+                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                                .clickable {
+                                    IntroVideoManager.setBackgroundVideoLoopEnabled(
+                                        context,
+                                        !introSettings.backgroundVideoLoopEnabled
+                                    )
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
+                                .testTag("splash_video_toggle_btn"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (introSettings.backgroundVideoLoopEnabled) {
+                                    Icons.Rounded.Videocam
+                                } else {
+                                    Icons.Rounded.VideocamOff
+                                },
+                                contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
+                                    "Switch off background video"
+                                } else {
+                                    "Switch on background video"
+                                },
+                                tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = if (introSettings.backgroundVideoLoopEnabled) "Video" else "No Vid",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = FrostedWhite.copy(alpha = 0.72f)
+                                color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x521D2630))
+                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                                .clickable { muted = !muted }
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
+                                .testTag("splash_sound_toggle_btn"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = if (muted) "Unmute intro music" else "Mute intro music",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = if (muted) "Off" else "On",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
                             )
                         }
                     }
                 }
 
-                // Video On/Off + Sound Mute/Unmute Pills
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                if (introSettings.backgroundVideoLoopEnabled) Color(0x451D2630)
-                                else Color(0x66FFFFFF)
-                            )
-                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                            .clickable {
-                                IntroVideoManager.setBackgroundVideoLoopEnabled(
-                                    context,
-                                    !introSettings.backgroundVideoLoopEnabled
-                                )
-                            }
-                            .padding(horizontal = 10.dp, vertical = 10.dp)
-                            .testTag("splash_video_toggle_btn"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (introSettings.backgroundVideoLoopEnabled) {
-                                Icons.Rounded.Videocam
-                            } else {
-                                Icons.Rounded.VideocamOff
-                            },
-                            contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
-                                "Switch off background video"
-                            } else {
-                                "Switch on background video"
-                            },
-                            tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (introSettings.backgroundVideoLoopEnabled) "Video" else "No Vid",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0x451D2630))
-                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                            .clickable { muted = !muted }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .testTag("splash_sound_toggle_btn"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = if (muted) "Unmute intro music" else "Mute intro music",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (muted) "Off" else "On",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-
-            // Hero Centerpiece: Clean frosted glass emblem
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                ThorThunderAppSymbol(
-                    iconSize = 118.dp,
-                    auraSize = 164.dp,
-                    onClick = onExitToLogin,
-                    modifier = Modifier.testTag("splash_hero_thor_symbol")
-                )
-            }
-
-            // Bottom HUD: Glass quote card + subtle progress bar + clean buttons
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+                // Compact Motto Pill at the Top (keeps full center video unobstructed)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0x521B242E))
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(22.dp))
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0x451B242E))
+                        .border(1.dp, FrostedBorder, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                         .testTag("splash_meaning_card"),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        GlassPillTag(
-                            text = greeting.language,
-                            containerColor = com.example.ui.theme.GlassBlue,
-                            contentColor = Color.White
-                        )
-                        Text(
-                            text = "Jimku Polam",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FrostedWhite.copy(alpha = 0.78f)
-                        )
-                    }
-                    Text(
-                        text = greeting.nativeText,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                    if (greeting.transliteration != null) {
-                        Text(
-                            text = "${greeting.transliteration} • ${greeting.englishMeaning}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FrostedWhite.copy(alpha = 0.80f),
-                            textAlign = TextAlign.Center
-                        )
-                    } else if (greeting.language != "English") {
-                        Text(
-                            text = greeting.englishMeaning,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FrostedWhite.copy(alpha = 0.80f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
                     Text(
                         text = "\"$dailyQuote\"",
                         style = MaterialTheme.typography.bodySmall,
-                        color = FrostedWhite.copy(alpha = 0.88f),
+                        color = Color.White,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
+                    Text(
+                        text = if (greeting.transliteration != null) {
+                            "${greeting.language}: ${greeting.transliteration} • ${greeting.englishMeaning}"
+                        } else {
+                            "${greeting.language} • ${greeting.englishMeaning}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FrostedWhite.copy(alpha = 0.78f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
                 }
+            }
 
-                // Subtle frosted progress track
+            // Open center stage so the looping background video plays completely undisturbed
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Bottom HUD: Slim progress bar + clean Skip / Enter controls
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -588,7 +571,6 @@ fun IronCoreGlowSplash(
                     )
                 }
 
-                // Bottom row: Skip to Sign In + Enter
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -598,7 +580,7 @@ fun IronCoreGlowSplash(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0x451D2630))
+                            .background(Color(0x521D2630))
                             .border(1.dp, FrostedBorder, RoundedCornerShape(50))
                             .clickable(onClick = onExitToLogin)
                             .padding(horizontal = 16.dp, vertical = 10.dp)

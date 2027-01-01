@@ -95,171 +95,168 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top glass utility pills
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (introSettings.backgroundVideoLoopEnabled) Color(0x36FFFFFF)
-                            else Color(0xB8FFFFFF)
-                        )
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                        .clickable {
-                            IntroVideoManager.setBackgroundVideoLoopEnabled(
-                                context,
-                                !introSettings.backgroundVideoLoopEnabled
-                            )
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                        .testTag("auth_toggle_bg_video_btn"),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (introSettings.backgroundVideoLoopEnabled) {
-                            Icons.Rounded.Videocam
-                        } else {
-                            Icons.Rounded.VideocamOff
-                        },
-                        contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
-                            "Switch off background video"
-                        } else {
-                            "Switch on background video"
-                        },
-                        tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = if (introSettings.backgroundVideoLoopEnabled) "Video On" else "Video Off",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
-                    )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0x36FFFFFF))
-                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                            .clickable { onOpenDiagnostics() }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                            .testTag("auth_open_diagnostics_btn"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Open What's New and previous updates",
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "What's New",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0x36FFFFFF))
-                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                            .clickable { onOpenAppUpdates() }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                            .testTag("auth_open_app_updates_btn"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SystemUpdate,
-                            contentDescription = "Open App Updates",
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                }
-            }
-
-            // Center frosted-glass hero card matching the reference aesthetic
+            // Top Brand Header (Utility pills + App Icon & Motto anchored at the top)
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ThorThunderAppSymbol(
-                    iconSize = 112.dp,
-                    auraSize = 152.dp,
-                    onClick = {
-                        if (logoTripleTap.onTap()) {
-                            onOpenSecretOwnerMenu()
-                        }
-                    },
-                    modifier = Modifier.testTag("auth_gym_logo_secret_trigger")
-                )
-
-                IronCard(
+                // Top glass utility pills
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = Color(0x4225303A)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (introSettings.backgroundVideoLoopEnabled) Color(0x451D2630)
+                                else Color(0xB8FFFFFF)
+                            )
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .clickable {
+                                IntroVideoManager.setBackgroundVideoLoopEnabled(
+                                    context,
+                                    !introSettings.backgroundVideoLoopEnabled
+                                )
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .testTag("auth_toggle_bg_video_btn"),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Jimku Polam",
-                            style = MaterialTheme.typography.displayMedium,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .clickable(
-                                    indication = null,
-                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                ) {
-                                    if (appNameTripleTap.onTap()) {
-                                        onTriggerMeaningEasterEgg()
-                                    }
-                                }
-                                .testTag("auth_app_name_easter_egg_trigger")
+                        Icon(
+                            imageVector = if (introSettings.backgroundVideoLoopEnabled) {
+                                Icons.Rounded.Videocam
+                            } else {
+                                Icons.Rounded.VideocamOff
+                            },
+                            contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
+                                "Switch off background video"
+                            } else {
+                                "Switch on background video"
+                            },
+                            tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
+                            modifier = Modifier.size(14.dp)
                         )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = if (introSettings.backgroundVideoLoopEnabled) "Video On" else "Video Off",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
+                        )
+                    }
 
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x451D2630))
+                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                                .clickable { onOpenDiagnostics() }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .testTag("auth_open_diagnostics_btn"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            GlassPillTag("Training", GlassBlue, Color.White)
-                            GlassPillTag("Nutrition", GlassEmerald, Color.White)
-                            GlassPillTag("Offline Ready", GlassPearl, OnGlassPearl)
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Open What's New and previous updates",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "What's New",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
                         }
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x451D2630))
+                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                                .clickable { onOpenAppUpdates() }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .testTag("auth_open_app_updates_btn"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = "Open App Updates",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
 
-                        Text(
-                            text = "Focused strength tracking, HD exercise guidance, personal record history, and AI-assisted macro logging in one calm workspace.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.86f),
-                            textAlign = TextAlign.Center
+                // Compact top brand & motto header so the background video stays completely clear in the middle
+                IronCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = Color(0x4519212A)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ThorThunderAppSymbol(
+                            iconSize = 54.dp,
+                            auraSize = 70.dp,
+                            compactMode = true,
+                            onClick = {
+                                if (logoTripleTap.onTap()) {
+                                    onOpenSecretOwnerMenu()
+                                }
+                            },
+                            modifier = Modifier.testTag("auth_gym_logo_secret_trigger")
                         )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "Jimku Polam",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    ) {
+                                        if (appNameTripleTap.onTap()) {
+                                            onTriggerMeaningEasterEgg()
+                                        }
+                                    }
+                                    .testTag("auth_app_name_easter_egg_trigger")
+                            )
+                            Text(
+                                text = "Focused strength tracking, HD form guidance & macro logging in one calm workspace.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.88f)
+                            )
+                        }
                     }
                 }
             }
+
+            // Open center stage so the looping background video runs cleanly undisturbed
+            Spacer(modifier = Modifier.weight(1f))
 
             // Bottom Sign-In Actions
             Column(

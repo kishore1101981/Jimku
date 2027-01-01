@@ -340,6 +340,27 @@ private fun IronCoreAppContent(
         }
     }
 
+    val confirmApkInstallLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        // BroadcastReceiver handles STATUS_SUCCESS / STATUS_FAILURE_ABORTED outcomes cleanly.
+    }
+
+    LaunchedEffect(updateController) {
+        updateController.confirmInstallIntents.collect { confirmIntent ->
+            try {
+                confirmApkInstallLauncher.launch(confirmIntent)
+            } catch (_: Exception) {
+                try {
+                    confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(confirmIntent)
+                } catch (_: Exception) {
+                    installStatusNotice = "Could not open the system installer prompt. Check 'Install unknown apps' in Settings and try again."
+                }
+            }
+        }
+    }
+
     val requestOneTapInstallWithPermCheck: () -> Unit = {
         updateController.clearInstallNotice()
         installStatusNotice = null
@@ -592,7 +613,7 @@ private fun IronCoreAppContent(
         // Full-screen looping realistic workout video running behind the entire app
         AnimatedGymBackdrop(
             modifier = Modifier.fillMaxSize(),
-            overlayStrength = 0.68f,
+            overlayStrength = if (currentUser == null && !guestMode) 0.28f else 0.68f,
             playing = !showSplash
         )
 
@@ -864,12 +885,7 @@ private fun IronCoreAppContent(
                     updateController.startFlexibleDownload(updateFlowLauncher)
                 },
                 onOpenReleaseInBrowser = {
-                    when (val cur = appUpdateState) {
-                        is AppUpdateUiState.GitHubUpdateAvailable -> {
-                            JimkuAppUpdateController.openReleasePage(context, cur.releaseUrl)
-                        }
-                        else -> JimkuAppUpdateController.openReleasesHome(context, effectiveGithubRepo)
-                    }
+                    triggerDirectUpdateDownload()
                 },
                 onOneTapInstall = {
                     requestOneTapInstallWithPermCheck()

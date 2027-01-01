@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -49,6 +50,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val Context.updateDataStore by preferencesDataStore(name = "jimku_update_prefs")
 private const val GITHUB_REPO_PREFS = "jimku_github_update_prefs"
@@ -268,15 +270,17 @@ sealed interface AppUpdateUiState {
 
 data class ApkInstallOutcome(
     val status: Int,
-    val message: String
+    val message: String,
+    val confirmIntent: Intent? = null
 )
 
 object ApkInstallStatusBus {
+    val foregroundCollectorActive = AtomicBoolean(false)
     private val _outcomes = MutableSharedFlow<ApkInstallOutcome>(extraBufferCapacity = 8)
     val outcomes: SharedFlow<ApkInstallOutcome> = _outcomes.asSharedFlow()
 
-    fun emit(status: Int, message: String) {
-        _outcomes.tryEmit(ApkInstallOutcome(status, message))
+    fun emit(status: Int, message: String, confirmIntent: Intent? = null) {
+        _outcomes.tryEmit(ApkInstallOutcome(status, message, confirmIntent))
     }
 }
 
@@ -292,14 +296,23 @@ class ApkInstallStatusReceiver : BroadcastReceiver() {
                     Intent::class.java
                 )
                 if (confirmIntent != null) {
-                    confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    try {
-                        context.startActivity(confirmIntent)
-                    } catch (e: Exception) {
+                    if (ApkInstallStatusBus.foregroundCollectorActive.get()) {
+                        // Launch directly from foreground Activity so Android 12-16 BAL never blocks it
                         ApkInstallStatusBus.emit(
-                            PackageInstaller.STATUS_FAILURE,
-                            e.localizedMessage ?: "Could not launch system package installer."
+                            PackageInstaller.STATUS_PENDING_USER_ACTION,
+                            "Confirm Update to finish installing.",
+                            confirmIntent
                         )
+                    } else {
+                        confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try {
+                            context.startActivity(confirmIntent)
+                        } catch (e: Exception) {
+                            ApkInstallStatusBus.emit(
+                                PackageInstaller.STATUS_FAILURE,
+                                e.localizedMessage ?: "Could not launch system package installer."
+                            )
+                        }
                     }
                 }
             }
@@ -509,6 +522,9 @@ class JimkuAppUpdateController(private val context: Context) {
     private val _installNotice = MutableStateFlow<String?>(null)
     val installNotice: StateFlow<String?> = _installNotice.asStateFlow()
 
+    private val _confirmInstallIntents = MutableSharedFlow<Intent>(extraBufferCapacity = 4)
+    val confirmInstallIntents: SharedFlow<Intent> = _confirmInstallIntents.asSharedFlow()
+
     fun clearInstallNotice() {
         _installNotice.value = null
     }
@@ -702,10 +718,17 @@ class JimkuAppUpdateController(private val context: Context) {
                 // Play Store unavailable on this device
             }
         }
+        ApkInstallStatusBus.foregroundCollectorActive.set(true)
         if (outcomeJob == null) {
             outcomeJob = scope.launch {
                 ApkInstallStatusBus.outcomes.collect { outcome ->
                     when (outcome.status) {
+                        PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                            val confirm = outcome.confirmIntent
+                            if (confirm != null) {
+                                _confirmInstallIntents.tryEmit(confirm)
+                            }
+                        }
                         PackageInstaller.STATUS_SUCCESS -> {
                             clearDownloadedRecord()
                             activeCachedApk = null
@@ -728,7 +751,6 @@ class JimkuAppUpdateController(private val context: Context) {
                             _installNotice.value = outcome.message
                             val cached = activeCachedApk ?: restoreCachedApkIfValid()
                             if (cached != null) {
-                                // Offer clean system installer fallback if session API was blocked by OEM
                                 _state.value = cached
                             } else {
                                 _state.value = AppUpdateUiState.Error(outcome.message)
@@ -742,6 +764,7 @@ class JimkuAppUpdateController(private val context: Context) {
     }
 
     fun stopListening() {
+        ApkInstallStatusBus.foregroundCollectorActive.set(false)
         if (listenerRegistered) {
             try {
                 playUpdateManager.unregisterListener(installStateListener)
@@ -1139,6 +1162,9 @@ class JimkuAppUpdateController(private val context: Context) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     setInstallReason(PackageManager.INSTALL_REASON_USER)
                 }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
             }
             val sessionId = installer.createSession(params)
             session = installer.openSession(sessionId)
@@ -1171,6 +1197,22 @@ class JimkuAppUpdateController(private val context: Context) {
         }
     }
 
+    private fun resolveSystemPackageInstallerPkg(intent: Intent): String? {
+        return try {
+            val matches = appContext.packageManager.queryIntentActivities(intent, 0)
+            matches.firstOrNull {
+                val pkg = it.activityInfo?.packageName.orEmpty()
+                pkg == "com.google.android.packageinstaller" || pkg == "com.android.packageinstaller"
+            }?.activityInfo?.packageName
+                ?: matches.firstOrNull {
+                    val appInfo = it.activityInfo?.applicationInfo
+                    appInfo != null && (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                }?.activityInfo?.packageName
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun launchFileProviderInstaller(apkFile: File): Boolean {
         return try {
             val contentUri = FileProvider.getUriForFile(
@@ -1185,6 +1227,7 @@ class JimkuAppUpdateController(private val context: Context) {
                 putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
                 putExtra(Intent.EXTRA_RETURN_RESULT, true)
             }
+            resolveSystemPackageInstallerPkg(installIntent)?.let { installIntent.setPackage(it) }
             appContext.startActivity(installIntent)
             true
         } catch (_: Exception) {
@@ -1198,6 +1241,7 @@ class JimkuAppUpdateController(private val context: Context) {
                     setDataAndType(contentUri, "application/vnd.android.package-archive")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
+                resolveSystemPackageInstallerPkg(viewIntent)?.let { viewIntent.setPackage(it) }
                 appContext.startActivity(viewIntent)
                 true
             } catch (_: Exception) {

@@ -61,17 +61,28 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.6",
+        buildLabel = "Build 28",
+        dateLabel = "Latest",
+        title = "Direct Foreground Installer & Unobstructed Opening Video",
+        highlights = listOf(
+            "Software updates now launch Android's system Package Installer directly from the active screen with zero file-chooser or browser download detours.",
+            "Removed browser release fallback buttons so updates always prepare into private cache and finish with a single 1-Tap Install button.",
+            "Anchored the Jimku Polam app icon and motto cleanly at the top of the opening splash and sign-in pages so the center background workout video plays undisturbed."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.5",
         buildLabel = "Build 27",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Train-Linked Groups, 1-Tap Package Installer & Opening Video Switch",
         highlights = listOf(
             "Group challenges now connect directly to Train routines — launch any group workout in Train and completed exercises sync automatically across your group.",
             "Moved Software Update to the second section of Settings, with Edit controls to reorder sections anytime.",
             "Updates download silently into private app cache (never Downloads), install with an in-app 1-Tap Package Installer, and auto-clean cached files immediately.",
             "Added a Background Video On/Off switch right on the opening splash and welcome sign-in pages."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.4",

@@ -149,16 +149,27 @@ fun AppUpdateSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var runningPreview by remember { mutableStateOf(false) }
 
-    // Automatically start Google Play Flexible background download when Play Store update is available
+    // Automatically start background download when an update is detected
     var autoTriggeredKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(updateState) {
-        if (updateState is AppUpdateUiState.UpdateAvailable) {
-            val key = "play_${updateState.availableVersionCode}"
-            if (autoTriggeredKey != key) {
-                autoTriggeredKey = key
-                runningPreview = false
-                onStartDownload()
+    LaunchedEffect(updateState, silentDownloadEnabled) {
+        when (updateState) {
+            is AppUpdateUiState.UpdateAvailable -> {
+                val key = "play_${updateState.availableVersionCode}"
+                if (autoTriggeredKey != key) {
+                    autoTriggeredKey = key
+                    runningPreview = false
+                    onStartDownload()
+                }
             }
+            is AppUpdateUiState.GitHubUpdateAvailable -> {
+                val key = "gh_${updateState.tagName}"
+                if (silentDownloadEnabled && autoTriggeredKey != key) {
+                    autoTriggeredKey = key
+                    runningPreview = false
+                    onCheckNow()
+                }
+            }
+            else -> Unit
         }
     }
 
@@ -442,11 +453,11 @@ fun AppUpdateSheet(
                         icon = Icons.Rounded.RocketLaunch,
                         tint = NeonVolt,
                         title = "New Release Ready: ${updateState.tagName}",
-                        body = "Jimku Polam ${updateState.latestVersionName?.let { "v$it" } ?: updateState.tagName} is live. Tap Check for Update to prepare 1-Tap Install."
+                        body = "Jimku Polam ${updateState.latestVersionName?.let { "v$it" } ?: updateState.tagName} is ready to stage into private app cache for direct 1-Tap Install — nothing saves to Downloads."
                     )
                 }
                 is AppUpdateUiState.Error -> StatusBanner(
-                    icon = Icons.Rounded.OpenInNew,
+                    icon = Icons.Rounded.Info,
                     tint = CoralPulse,
                     title = "Update Check Unavailable",
                     body = updateState.message
@@ -556,24 +567,24 @@ fun AppUpdateSheet(
                     Button(
                         onClick = {
                             runningPreview = false
-                            onOpenReleaseInBrowser()
+                            onCheckNow()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = GlassEmerald, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("update_open_release_btn")
+                            .height(54.dp)
+                            .testTag("update_prepare_installer_btn")
                     ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("OPEN RELEASE ${updateState.tagName}", fontWeight = FontWeight.Bold)
+                        Text("PREPARE 1-TAP INSTALL ${updateState.tagName}", fontWeight = FontWeight.ExtraBold)
                     }
                     if (!installStatusNotice.isNullOrBlank()) {
                         StatusBanner(
                             icon = Icons.Rounded.Info,
                             tint = SteelCyan,
-                            title = "Update Info",
+                            title = "Installer Status",
                             body = installStatusNotice
                         )
                     }
