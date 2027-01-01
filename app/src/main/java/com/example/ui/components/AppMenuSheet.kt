@@ -229,11 +229,10 @@ fun AppMenuSheet(
 
     val hasNewUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
         appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
-        appUpdateState is AppUpdateUiState.DownloadedToDevice ||
+        appUpdateState is AppUpdateUiState.CachedApkReady ||
         (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
-
     val upgradeBadgeText = when (appUpdateState) {
-        is AppUpdateUiState.DownloadedToDevice -> "Ready"
+        is AppUpdateUiState.CachedApkReady -> "1-Tap Install"
         is AppUpdateUiState.ReadyToInstall -> "Install Now"
         is AppUpdateUiState.GitHubUpdateAvailable -> appUpdateState.tagName
         is AppUpdateUiState.UpdateAvailable -> "Build ${appUpdateState.availableVersionCode}"
@@ -247,27 +246,27 @@ fun AppMenuSheet(
         else -> SteelCyan
     }
     val upgradeDetail = when (appUpdateState) {
-        is AppUpdateUiState.DownloadedToDevice -> "${appUpdateState.tagName} downloaded (${appUpdateState.fileName}). Tap to install."
-        is AppUpdateUiState.ReadyToInstall -> "New build downloaded and ready for one-tap install."
-        is AppUpdateUiState.GitHubUpdateAvailable -> "Version ${appUpdateState.tagName} detected automatically."
+        is AppUpdateUiState.CachedApkReady -> "${appUpdateState.tagName} is ready in app cache — tap for 1-Tap Install (auto-cleans after install)."
+        is AppUpdateUiState.ReadyToInstall -> "New build ready for 1-tap install & restart."
+        is AppUpdateUiState.GitHubUpdateAvailable -> "Release ${appUpdateState.tagName} detected."
         is AppUpdateUiState.UpdateAvailable -> "New update Build ${appUpdateState.availableVersionCode} is ready."
-        is AppUpdateUiState.Downloading -> "Downloading update (${appUpdateState.progressPercent}%)."
+        is AppUpdateUiState.Downloading -> "Downloading silently to private cache (${appUpdateState.progressPercent}%)."
         is AppUpdateUiState.UpToDate -> appUpdateState.note
         is AppUpdateUiState.Checking -> "Checking for automatic updates..."
         is AppUpdateUiState.Error -> appUpdateState.message
-        else -> "Automatic updates check silently for the latest version."
+        else -> "Auto-checks and downloads to private cache for 1-Tap Install with automatic cleanup."
     }
 
     val defaultSectionOrder = remember {
-        listOf("home", "account", "video", "device", "updates", "cache", "utilities")
+        listOf("home", "updates", "account", "video", "device", "cache", "utilities")
     }
     val sectionLabels = remember {
         mapOf(
             "home" to "Quick Home Access",
+            "updates" to "Software Update",
             "account" to "Google Account",
             "video" to "Opening Video & Backdrop",
             "device" to "Profile & Device Info",
-            "updates" to "Software Update",
             "cache" to "Storage & Cache",
             "utilities" to "What's New & Exports"
         )
@@ -276,10 +275,23 @@ fun AppMenuSheet(
         context.applicationContext.getSharedPreferences("jimku_settings_order_prefs", Context.MODE_PRIVATE)
     }
     var sectionOrder by remember {
+        val migrated = orderPrefs.getBoolean("updates_second_default_v1", false)
         val raw = orderPrefs.getString("section_order", null)
         val parsed = raw?.split(",")?.filter { it in defaultSectionOrder }.orEmpty()
-        val complete = (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
-        mutableStateOf(complete)
+        val initial = if (!migrated) {
+            val base = if (parsed.isEmpty()) defaultSectionOrder else (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
+            val reordered = base.filterNot { it == "updates" }.toMutableList().apply {
+                add(1.coerceAtMost(size), "updates")
+            }
+            orderPrefs.edit()
+                .putString("section_order", reordered.joinToString(","))
+                .putBoolean("updates_second_default_v1", true)
+                .apply()
+            reordered
+        } else {
+            (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
+        }
+        mutableStateOf(initial)
     }
     var editOrderMode by remember { mutableStateOf(false) }
 

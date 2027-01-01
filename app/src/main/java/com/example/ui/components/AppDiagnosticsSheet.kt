@@ -61,16 +61,28 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.5",
+        buildLabel = "Build 27",
+        dateLabel = "Latest",
+        title = "Train-Linked Groups, 1-Tap Package Installer & Opening Video Switch",
+        highlights = listOf(
+            "Group challenges now connect directly to Train routines — launch any group workout in Train and completed exercises sync automatically across your group.",
+            "Moved Software Update to the second section of Settings, with Edit controls to reorder sections anytime.",
+            "Updates download silently into private app cache (never Downloads), install with an in-app 1-Tap Package Installer, and auto-clean cached files immediately.",
+            "Added a Background Video On/Off switch right on the opening splash and welcome sign-in pages."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.4",
         buildLabel = "Build 26",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Group Challenge Trackers & Zero-Clutter Auto Updates",
         highlights = listOf(
             "Group challenges now track shared activities inside each group, showing who completed what and how many tasks remain.",
             "Members receive live app notifications with group name, teammate name, completed task, and remaining count, plus a daily 9:00 AM pending-days reminder.",
             "Updates download automatically in the background with a 1-tap Install button once ready, and older/installed APK files are deleted automatically to keep storage clean."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.3",

@@ -2,8 +2,10 @@ package com.example
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -260,6 +262,7 @@ private fun IronCoreAppContent(
     val updateController = remember(context) { JimkuAppUpdateController(context.applicationContext) }
     val appUpdateState by updateController.state.collectAsStateWithLifecycle()
 
+    val controllerInstallNotice by updateController.installNotice.collectAsStateWithLifecycle()
     var showAppUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
     var showMeaningEasterEgg by rememberSaveable { mutableStateOf(false) }
@@ -274,6 +277,12 @@ private fun IronCoreAppContent(
     var installStatusNotice by remember { mutableStateOf<String?>(null) }
     var requestedNotifPermissionThisSession by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(controllerInstallNotice) {
+        if (!controllerInstallNotice.isNullOrBlank()) {
+            installStatusNotice = controllerInstallNotice
+        }
+    }
+
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -286,6 +295,13 @@ private fun IronCoreAppContent(
                         "Build ${s.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
                     )
                 }
+                is AppUpdateUiState.CachedApkReady -> if (UpdateAlertHistory.claimReadyNotification(context, s.tagName)) {
+                    ReminderScheduler.showAppUpdateNotification(
+                        context,
+                        "Update Ready for 1-Tap Install: ${s.tagName}",
+                        "Downloaded silently to private cache. Tap to 1-tap install now."
+                    )
+                }
                 is AppUpdateUiState.ReadyToInstall -> if (!s.isPreviewAnimation &&
                     UpdateAlertHistory.claimReadyNotification(context, "play_${s.availableVersionCode ?: 0}")
                 ) {
@@ -295,18 +311,11 @@ private fun IronCoreAppContent(
                         "Tap to restart Jimku Polam and apply your new update."
                     )
                 }
-                is AppUpdateUiState.DownloadedToDevice -> if (UpdateAlertHistory.claimReadyNotification(context, s.tagName)) {
-                    ReminderScheduler.showAppUpdateNotification(
-                        context,
-                        "Update Downloaded: ${s.tagName}",
-                        "${s.fileName} is saved in Downloads. Tap to open and install."
-                    )
-                }
                 is AppUpdateUiState.GitHubUpdateAvailable -> if (UpdateAlertHistory.claimUpdateNotification(context, s.tagName)) {
                     ReminderScheduler.showAppUpdateNotification(
                         context,
-                        "New Version Update Available: ${s.tagName}",
-                        "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update now."
+                        "New Release Available: ${s.tagName}",
+                        "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update."
                     )
                 }
                 else -> Unit
@@ -320,63 +329,74 @@ private fun IronCoreAppContent(
         // Play InstallStateUpdatedListener receives progress & completion updates automatically.
     }
 
+    val unknownSourcesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        if (updateController.canRequestPackageInstalls()) {
+            installStatusNotice = null
+            updateController.completeOneTapInstall()
+        } else {
+            installStatusNotice = "Enable 'Allow from this source' for Jimku Polam to finish 1-Tap Install."
+        }
+    }
+
+    val requestOneTapInstallWithPermCheck: () -> Unit = {
+        updateController.clearInstallNotice()
+        installStatusNotice = null
+        updateController.completeOneTapInstall {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                installStatusNotice = "Allow Jimku Polam to install updates once — installation will resume automatically."
+                val settingsIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                )
+                try {
+                    unknownSourcesLauncher.launch(settingsIntent)
+                } catch (_: Exception) {
+                    installStatusNotice = "Open Phone Settings → Apps → Jimku Polam → Install unknown apps and enable it."
+                }
+            }
+        }
+    }
+
     val triggerDirectUpdateDownload: () -> Unit = {
         showAppUpdateSheet = true
         when (val s = appUpdateState) {
-            is AppUpdateUiState.ReadyToInstall -> {
-                if (!s.isPreviewAnimation) updateController.completeOneTapInstall()
+            is AppUpdateUiState.CachedApkReady -> {
+                requestOneTapInstallWithPermCheck()
             }
-            is AppUpdateUiState.DownloadedToDevice -> {
-                val opened = JimkuAppUpdateController.openDownloadsFolder(context)
-                if (!opened) {
-                    installStatusNotice = "Could not open Downloads automatically. Open your Files app → Downloads → ${s.fileName} to install."
-                }
+            is AppUpdateUiState.ReadyToInstall -> {
+                if (!s.isPreviewAnimation) requestOneTapInstallWithPermCheck()
+            }
+            is AppUpdateUiState.UpdateAvailable -> {
+                updateController.startFlexibleDownload(updateFlowLauncher)
             }
             is AppUpdateUiState.GitHubUpdateAvailable -> {
-                val started = updateController.startInAppApkDownload(
-                    apkDownloadUrl = s.apkDownloadUrl,
-                    apkFileName = s.apkFileName,
-                    tagName = s.tagName,
-                    releaseUrl = s.releaseUrl,
-                    bypassExisting = false
-                )
-                installStatusNotice = if (started) {
-                    "Downloading ${s.tagName} right inside the app into your Downloads folder."
-                } else {
-                    "Could not start in-app download for ${s.tagName}. Check that an APK is attached to this release."
+                installStatusNotice = null
+                coroutineScope.launch {
+                    updatePrefs.recordCheckTimestamp()
+                    updateController.checkForUpdate(
+                        autoStartFlexible = silentDownloadEnabled,
+                        launcher = updateFlowLauncher,
+                        githubRepoOverride = effectiveGithubRepo,
+                        usePlayStore = true,
+                        forceCheck = true,
+                        onPlayUnavailable = { notice -> installStatusNotice = notice }
+                    )
                 }
             }
             else -> {
                 installStatusNotice = null
                 coroutineScope.launch {
                     updatePrefs.recordCheckTimestamp()
-                    val repo = effectiveGithubRepo
-                    val release = if (repo.isNotEmpty()) {
-                        com.example.data.GitHubReleaseChecker.fetchLatestRelease(repo)
-                    } else null
-                    if (release != null && release.isNewer) {
-                        val started = updateController.startInAppApkDownload(
-                            apkDownloadUrl = release.apkDownloadUrl,
-                            apkFileName = release.apkFileName,
-                            tagName = release.tagName,
-                            releaseUrl = release.releaseUrl,
-                            bypassExisting = false
-                        )
-                        installStatusNotice = if (started) {
-                            "Downloading ${release.tagName} right inside the app into your Downloads folder."
-                        } else {
-                            "Could not start in-app download for ${release.tagName}. Check that an APK is attached to this release."
-                        }
-                    } else {
-                        updateController.checkForUpdate(
-                            autoStartFlexible = false,
-                            launcher = updateFlowLauncher,
-                            githubRepoOverride = repo,
-                            usePlayStore = false,
-                            autoStartSilentDownload = false,
-                            forceCheck = true
-                        )
-                    }
+                    updateController.checkForUpdate(
+                        autoStartFlexible = silentDownloadEnabled,
+                        launcher = updateFlowLauncher,
+                        githubRepoOverride = effectiveGithubRepo,
+                        usePlayStore = true,
+                        forceCheck = true,
+                        onPlayUnavailable = { notice -> installStatusNotice = notice }
+                    )
                 }
             }
         }
@@ -432,11 +452,10 @@ private fun IronCoreAppContent(
 
     DisposableEffect(updateController) {
         updateController.startListening()
-        updateController.restorePersistedDownloadIfValid()
         onDispose { updateController.stopListening() }
     }
 
-    // Re-check for updates automatically on app open & foreground resume (without wiping active/completed downloads)
+    // Re-check for updates automatically on app open & foreground resume
     val latestAutoCheck by rememberUpdatedState(autoCheckEnabled)
     val latestSilentDownload by rememberUpdatedState(silentDownloadEnabled)
     val latestNotifyOnOpen by rememberUpdatedState(notifyOnOpenEnabled)
@@ -450,11 +469,10 @@ private fun IronCoreAppContent(
                 openNotificationPending = latestNotifyOnOpen
                 coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
                 updateController.checkForUpdate(
-                    autoStartFlexible = false,
+                    autoStartFlexible = latestSilentDownload,
                     launcher = updateFlowLauncher,
                     githubRepoOverride = latestGithubRepo,
-                    usePlayStore = false,
-                    autoStartSilentDownload = true,
+                    usePlayStore = true,
                     forceCheck = false
                 )
             }
@@ -463,7 +481,7 @@ private fun IronCoreAppContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Surface each new release (or completed silent download) ONCE using persistent deduplication
+    // Surface each new release ONCE using persistent deduplication
     LaunchedEffect(appUpdateState, notifyOnOpenEnabled) {
         when (val s = appUpdateState) {
             is AppUpdateUiState.UpdateAvailable -> {
@@ -481,32 +499,31 @@ private fun IronCoreAppContent(
                     showAppUpdateSheet = true
                 }
             }
-            is AppUpdateUiState.GitHubUpdateAvailable -> {
-                openNotificationPending = false
-                openBannerTitle = null
-                openBannerBody = null
-                // Auto-download always runs silently on its own; surface the sheet automatically once ready to 1-tap install.
-                if (UpdateAlertHistory.claimUpdateNotification(context, s.tagName)) {
-                    ReminderScheduler.showAppUpdateNotification(
-                        context = context,
-                        title = "Downloading Update: ${s.tagName}",
-                        body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is downloading automatically. You'll be prompted when ready to install."
-                    )
-                }
-            }
-            is AppUpdateUiState.DownloadedToDevice -> {
+            is AppUpdateUiState.CachedApkReady -> {
                 openNotificationPending = false
                 openBannerTitle = null
                 openBannerBody = null
                 if (UpdateAlertHistory.claimReadyNotification(context, s.tagName)) {
                     ReminderScheduler.showAppUpdateNotification(
                         context = context,
-                        title = "Update Ready to Install: ${s.tagName}",
-                        body = "${s.fileName} finished downloading. Tap to open and install."
+                        title = "Update Ready for 1-Tap Install: ${s.tagName}",
+                        body = "Jimku Polam ${s.versionName?.let { "v$it" } ?: s.tagName} downloaded silently. Tap to 1-tap install."
                     )
                 }
                 if (UpdateAlertHistory.claimReadyPrompt(context, s.tagName)) {
                     showAppUpdateSheet = true
+                }
+            }
+            is AppUpdateUiState.GitHubUpdateAvailable -> {
+                openNotificationPending = false
+                openBannerTitle = null
+                openBannerBody = null
+                if (UpdateAlertHistory.claimUpdateNotification(context, s.tagName)) {
+                    ReminderScheduler.showAppUpdateNotification(
+                        context = context,
+                        title = "New Release Available: ${s.tagName}",
+                        body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is out. Tap to prepare 1-Tap Install."
+                    )
                 }
             }
             is AppUpdateUiState.ReadyToInstall -> {
@@ -583,10 +600,10 @@ private fun IronCoreAppContent(
             openNotificationPending = notifyOnOpenEnabled
             coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
             updateController.checkForUpdate(
-                autoStartFlexible = false,
+                autoStartFlexible = silentDownloadEnabled,
                 launcher = updateFlowLauncher,
                 githubRepoOverride = effectiveGithubRepo,
-                usePlayStore = false
+                usePlayStore = true
             )
         }
 
@@ -766,14 +783,6 @@ private fun IronCoreAppContent(
         }
 
         if (showAppUpdateSheet) {
-            var downloadedApks by remember {
-                mutableStateOf<List<com.example.data.DownloadedApkRecord>>(emptyList())
-            }
-            LaunchedEffect(appUpdateState, showAppUpdateSheet) {
-                downloadedApks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    updateController.listDownloadedJimkuApks()
-                }
-            }
             AppUpdateSheet(
                 updateState = appUpdateState,
                 autoCheckEnabled = autoCheckEnabled,
@@ -783,22 +792,6 @@ private fun IronCoreAppContent(
                 lastCheckedEpochMs = lastCheckedEpochMs,
                 githubRepo = effectiveGithubRepo,
                 usePlayStoreUpdates = playStoreUpdatesEnabled,
-                downloadedApks = downloadedApks,
-                onCleanupDuplicates = {
-                    val keepId = (appUpdateState as? AppUpdateUiState.DownloadedToDevice)?.downloadId
-                        ?: downloadedApks.firstOrNull()?.downloadId
-                        ?: -1L
-                    if (keepId > 0L) {
-                        coroutineScope.launch {
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                updateController.cleanupOlderDuplicateDownloads(keepId)
-                            }
-                            downloadedApks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                updateController.listDownloadedJimkuApks()
-                            }
-                        }
-                    }
-                },
                 onToggleAutoCheck = { enabled ->
                     coroutineScope.launch { updatePrefs.setAutoCheckEnabled(enabled) }
                 },
@@ -833,7 +826,7 @@ private fun IronCoreAppContent(
                             autoStartFlexible = silentDownloadEnabled,
                             launcher = updateFlowLauncher,
                             githubRepoOverride = repo,
-                            usePlayStore = playStoreUpdatesEnabled
+                            usePlayStore = true
                         )
                     }
                 },
@@ -859,46 +852,19 @@ private fun IronCoreAppContent(
                     installStatusNotice = null
                     coroutineScope.launch { updatePrefs.recordCheckTimestamp() }
                     updateController.checkForUpdate(
-                        autoStartFlexible = false,
+                        autoStartFlexible = silentDownloadEnabled,
                         launcher = updateFlowLauncher,
                         githubRepoOverride = effectiveGithubRepo,
-                        usePlayStore = false,
-                        autoStartSilentDownload = true,
-                        forceCheck = true
+                        usePlayStore = true,
+                        forceCheck = true,
+                        onPlayUnavailable = { notice -> installStatusNotice = notice }
                     )
                 },
                 onStartDownload = {
                     updateController.startFlexibleDownload(updateFlowLauncher)
                 },
-                onStartAutoInstall = triggerDirectUpdateDownload,
-                onRedownloadApk = {
-                    when (val cur = appUpdateState) {
-                        is AppUpdateUiState.DownloadedToDevice -> {
-                            val url = cur.apkDownloadUrl
-                            if (!url.isNullOrBlank()) {
-                                updateController.startInAppApkDownload(
-                                    apkDownloadUrl = url,
-                                    apkFileName = cur.fileName,
-                                    tagName = cur.tagName,
-                                    releaseUrl = cur.releaseUrl,
-                                    bypassExisting = true
-                                )
-                            } else {
-                                triggerDirectUpdateDownload()
-                            }
-                        }
-                        else -> triggerDirectUpdateDownload()
-                    }
-                },
                 onOpenReleaseInBrowser = {
                     when (val cur = appUpdateState) {
-                        is AppUpdateUiState.DownloadedToDevice -> {
-                            if (cur.releaseUrl.isNotBlank()) {
-                                JimkuAppUpdateController.openReleasePage(context, cur.releaseUrl)
-                            } else {
-                                JimkuAppUpdateController.openDirectApkDownload(context, cur.apkDownloadUrl, "https://github.com/$effectiveGithubRepo/releases")
-                            }
-                        }
                         is AppUpdateUiState.GitHubUpdateAvailable -> {
                             JimkuAppUpdateController.openReleasePage(context, cur.releaseUrl)
                         }
@@ -906,21 +872,14 @@ private fun IronCoreAppContent(
                     }
                 },
                 onOneTapInstall = {
-                    val cur = appUpdateState
-                    if (cur is AppUpdateUiState.DownloadedToDevice) {
-                        val opened = JimkuAppUpdateController.openDownloadsFolder(context)
-                        if (!opened) {
-                            installStatusNotice = "Open your Files app → Downloads → ${cur.fileName} to install."
-                        }
-                    } else {
-                        updateController.completeOneTapInstall()
-                    }
+                    requestOneTapInstallWithPermCheck()
                 },
                 onPreviewProgressChanged = { pct ->
                     updateController.setPreviewProgress(pct)
                 },
                 installStatusNotice = installStatusNotice,
                 onDismiss = {
+                    updateController.clearInstallNotice()
                     installStatusNotice = null
                     showAppUpdateSheet = false
                 }
@@ -1086,10 +1045,35 @@ private fun IronCoreAuthenticatedShell(
         challengeCompletions = selectedChallengeCompletions,
         challengeEvents = selectedChallengeEvents,
         onSelectChallenge = { vm.selectChallenge(it) },
-        onAddChallengeTask = { chId, gName, title, target, day ->
-            vm.addChallengeTask(chId, gName, title, target, day)
+        onSyncTrainExercise = { exId, exName ->
+            val summaries = GroupChallengeAlertCache.loadJoinedChallenges(context)
+            val candidateIds = (
+                summaries.map { it.id } +
+                    challengesList.filter { it.userId == uid }.map { it.id } +
+                    listOfNotNull(selectedChallengeId)
+                ).distinct()
+            vm.syncCompletedExerciseToGroups(
+                exerciseId = exId,
+                exerciseName = exName,
+                candidateChallengeIds = candidateIds
+            ) { synced ->
+                val byId = summaries.associateBy { it.id }
+                synced.forEach { (chId, left) ->
+                    val prev = byId[chId]
+                    val ch = challengesList.firstOrNull { it.id == chId }
+                    GroupChallengeAlertCache.upsertJoinedChallenge(
+                        context,
+                        JoinedChallengeSummary(
+                            id = chId,
+                            title = prev?.title ?: ch?.title ?: "Group Challenge",
+                            startMs = prev?.startMs ?: ch?.createdAt?.toDate()?.time ?: System.currentTimeMillis(),
+                            durationDays = prev?.durationDays ?: ch?.durationDays ?: 30L,
+                            tasksLeft = left.coerceAtLeast(0L)
+                        )
+                    )
+                }
+            }
         },
-        onDeleteChallengeTask = { chId, taskId -> vm.deleteChallengeTask(chId, taskId) },
         onToggleChallengeTask = { chId, gName, task, markDone ->
             vm.toggleChallengeTask(chId, gName, task, markDone)
             val ch = challengesList.firstOrNull { it.id == chId }
@@ -1158,7 +1142,7 @@ private fun IronCoreAuthenticatedShell(
         onCreatePost = { r, a, c -> vm.createPost(r, a, c) },
         onToggleLike = { vm.toggleLike(it) },
         onDeletePost = { vm.deleteFeedPost(it) },
-        onCreateChallenge = { t, d, g, a, days -> vm.createChallenge(t, d, g, a, days) },
+        onCreateChallenge = { t, d, g, a, days, exIds -> vm.createChallenge(t, d, g, a, days, exIds) },
         onJoinChallenge = { chId, gName, left ->
             vm.joinChallenge(chId, gName, left)
             val ch = challengesList.firstOrNull { it.id == chId }
@@ -1252,10 +1236,7 @@ private fun IronCoreGuestShell(
         challengeCompletions = challengeCompletions.filter { it.challengeId == selectedChallengeId },
         challengeEvents = challengeEvents.filter { it.challengeId == selectedChallengeId },
         onSelectChallenge = { vm.selectedChallengeId.value = it },
-        onAddChallengeTask = { chId, gName, title, target, day ->
-            vm.addChallengeTask(chId, gName, title, target, day)
-        },
-        onDeleteChallengeTask = { _, taskId -> vm.deleteChallengeTask(taskId) },
+        onSyncTrainExercise = { exId, exName -> vm.syncCompletedExerciseToGroups(exId, exName) },
         onToggleChallengeTask = { chId, gName, task, markDone ->
             vm.toggleChallengeTask(chId, gName, task, markDone)
         },
@@ -1287,7 +1268,7 @@ private fun IronCoreGuestShell(
         onCreatePost = { r, a, c -> vm.createPost(r, a, c) },
         onToggleLike = { vm.toggleLike(it) },
         onDeletePost = { vm.deletePost(it) },
-        onCreateChallenge = { t, d, g, a, days -> vm.createChallenge(t, d, g, a, days) },
+        onCreateChallenge = { t, d, g, a, days, exIds -> vm.createChallenge(t, d, g, a, days, exIds) },
         onJoinChallenge = { chId, gName, _ -> vm.joinChallenge(chId, gName) },
         onAddProgressPhoto = { file, lbl, w, day -> vm.addProgressPhoto(file, lbl, w, day) },
         onUnlockPro = { vm.unlockPro() },
@@ -1329,8 +1310,7 @@ private fun IronCoreDashboardScaffold(
     challengeCompletions: List<ChallengeCompletion> = emptyList(),
     challengeEvents: List<ChallengeActivityEvent> = emptyList(),
     onSelectChallenge: (String?) -> Unit = {},
-    onAddChallengeTask: (String, String, String, String, Int) -> Unit = { _, _, _, _, _ -> },
-    onDeleteChallengeTask: (String, String) -> Unit = { _, _ -> },
+    onSyncTrainExercise: (String, String) -> Unit = { _, _ -> },
     onToggleChallengeTask: (String, String, ChallengeTask, Boolean) -> Unit = { _, _, _, _ -> },
     onSendTestGroupReminder: (Challenge) -> Unit = {},
     mealScanState: MealScanUiState,
@@ -1357,7 +1337,7 @@ private fun IronCoreDashboardScaffold(
     onCreatePost: (String, FocusArea, String) -> Unit,
     onToggleLike: (String) -> Unit,
     onDeletePost: (String) -> Unit,
-    onCreateChallenge: (String, String, String, FocusArea, Int) -> Unit,
+    onCreateChallenge: (String, String, String, FocusArea, Int, List<String>) -> Unit,
     onJoinChallenge: (String, String, Long) -> Unit,
     onAddProgressPhoto: (String, String, Double, Int) -> Unit,
     onUnlockPro: () -> Unit,
@@ -1489,7 +1469,7 @@ private fun IronCoreDashboardScaffold(
                 val topBarLogoTripleTap = remember { TripleTapDetector() }
                 val hasUpdateReady = appUpdateState is AppUpdateUiState.UpdateAvailable ||
                     appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
-                    appUpdateState is AppUpdateUiState.DownloadedToDevice ||
+                    appUpdateState is AppUpdateUiState.CachedApkReady ||
                     (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
 
                 Column(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -1594,6 +1574,7 @@ private fun IronCoreDashboardScaffold(
                         },
                         onExerciseCompleted = { ex ->
                             AppUsageTracker.logActivity(context, "EXERCISE", "Completed ${ex.name}")
+                            onSyncTrainExercise(ex.id, ex.name)
                         }
                     )
 
@@ -1612,8 +1593,16 @@ private fun IronCoreDashboardScaffold(
                         onAdjustRest = onAdjustRest,
                         onCancelWorkout = onCancelWorkout,
                         onFinishWorkout = { n, post ->
+                            val completedExercises = activeWorkout?.sets
+                                ?.groupBy { it.exerciseId }
+                                ?.filterValues { list -> list.isNotEmpty() && list.all { it.done } }
+                                ?.mapValues { (_, list) -> list.first().exerciseName }
+                                .orEmpty()
                             AppUsageTracker.logActivity(context, "WORKOUT", "Finished ${activeWorkout?.routineName ?: "session"}")
                             onFinishWorkout(n, post)
+                            completedExercises.forEach { (exId, exName) ->
+                                onSyncTrainExercise(exId, exName)
+                            }
                         },
                         onCreateRoutine = onCreateRoutine,
                         onDeleteRoutine = onDeleteRoutine,
@@ -1622,8 +1611,9 @@ private fun IronCoreDashboardScaffold(
                             onLogPr(exId, exName, a, v, u, r, n)
                         },
                         onDeletePr = onDeletePr,
-                        onExerciseCompleted = { _, exName, _, _, _ ->
+                        onExerciseCompleted = { exId, exName, _, _, _ ->
                             AppUsageTracker.logActivity(context, "EXERCISE", "Completed $exName")
+                            onSyncTrainExercise(exId, exName)
                         }
                     )
 
@@ -1646,6 +1636,7 @@ private fun IronCoreDashboardScaffold(
                         challenges = challenges,
                         photos = photos,
                         workouts = workoutLogs,
+                        routines = routines,
                         prs = prs,
                         healthLogs = healthLogs,
                         meals = meals,
@@ -1660,8 +1651,25 @@ private fun IronCoreDashboardScaffold(
                         challengeCompletions = challengeCompletions,
                         challengeEvents = challengeEvents,
                         onSelectChallenge = onSelectChallenge,
-                        onAddChallengeTask = onAddChallengeTask,
-                        onDeleteChallengeTask = onDeleteChallengeTask,
+                        onStartGroupTrain = { ch, tasks ->
+                            val area = FocusArea.fromWire(ch.focusArea)
+                            val taskExIds = tasks.mapNotNull { t ->
+                                val cleanTitle = t.title.trim()
+                                ExerciseCatalog.exercises.firstOrNull {
+                                    it.name.equals(cleanTitle, ignoreCase = true) ||
+                                        cleanTitle.contains(it.name, ignoreCase = true)
+                                }?.id
+                            }.distinct()
+                            val resolvedIds = taskExIds.ifEmpty {
+                                routines.firstOrNull { FocusArea.fromWire(it.focusArea) == area }?.exerciseIds
+                                    ?: ExerciseCatalog.starterRoutines.firstOrNull { it.focusArea == area }?.exerciseIds
+                                    ?: ExerciseCatalog.starterRoutines.first().exerciseIds
+                            }
+                            AppUsageTracker.logActivity(context, "WORKOUT", "Started ${ch.title} in Train")
+                            onStartWorkout("${ch.title} • Group Train", area, resolvedIds, 60)
+                            onSelectChallenge(null)
+                            selectedTab = 2
+                        },
                         onToggleChallengeTask = onToggleChallengeTask,
                         onSendTestGroupReminder = onSendTestGroupReminder,
                         onAddProgressPhoto = onAddProgressPhoto,

@@ -17,17 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,23 +33,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.Challenge
@@ -61,14 +52,15 @@ import com.example.data.ChallengeCompletion
 import com.example.data.ChallengeParticipant
 import com.example.data.ChallengeTask
 import com.example.data.FocusArea
-import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.FrostedBorder
 import com.example.ui.theme.GlassAmber
 import com.example.ui.theme.GlassBlue
 import com.example.ui.theme.GlassEmerald
 import com.example.ui.theme.GlassPearl
 import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnGlassPearl
+import com.example.ui.theme.OnNeonVolt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,14 +73,12 @@ fun GroupChallengeDetailSheet(
     events: List<ChallengeActivityEvent>,
     onJoin: () -> Unit,
     onShare: () -> Unit,
-    onAddTask: (title: String, targetLabel: String, dayNumber: Int) -> Unit,
-    onDeleteTask: (taskId: String) -> Unit,
+    onStartInTrain: () -> Unit,
     onToggleTask: (task: ChallengeTask, markDone: Boolean) -> Unit,
     onSendTestReminder: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showAddTaskDialog by remember { mutableStateOf(false) }
 
     val isMember = participants.any { it.userId == currentUid } || challenge.userId == currentUid
     val startMs = challenge.createdAt?.toDate()?.time ?: System.currentTimeMillis()
@@ -167,7 +157,7 @@ fun GroupChallengeDetailSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "$myCompletedCount of $totalTasks activities done",
+                            text = "$myCompletedCount of $totalTasks Train exercises done",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold
@@ -233,43 +223,45 @@ fun GroupChallengeDetailSheet(
                 ) {
                     Icon(Icons.Rounded.Group, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Join Group to Track & Add Activities", fontWeight = FontWeight.SemiBold)
+                    Text("Join Group & Train Together", fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Button(
+                    onClick = onStartInTrain,
+                    colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("group_start_train_btn")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Start Group Workout in Train", fontWeight = FontWeight.ExtraBold)
                 }
             }
 
-            // ---- Group Activities Checklist (Add + Complete + Who Did Each) ----
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            // ---- Connected Train Exercises Checklist ----
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Group Activities ($totalTasks)",
+                    text = "Train Exercises ($totalTasks)",
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White
                 )
-                if (isMember) {
-                    OutlinedButton(
-                        onClick = { showAddTaskDialog = true },
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("group_add_activity_btn")
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = GlassBlue)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Add Activity", color = Color.White)
-                    }
-                }
+                Text(
+                    text = "Linked from the Train section. Complete exercises in Train (or tap here) to update group progress and notify members.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             if (tasks.isEmpty()) {
                 IronCard(containerColor = Color(0x2825303A)) {
                     Text(
                         text = if (isMember) {
-                            "No activities yet. Tap Add Activity to create the first task for your group."
+                            "Tap \"Start Group Workout in Train\" above to train with your group."
                         } else {
-                            "Join this group to add activities and track everyone's completions."
+                            "Join this group to connect your Train exercises and see everyone's progress."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -310,9 +302,9 @@ fun GroupChallengeDetailSheet(
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        GlassPillTag("Day ${task.dayNumber}", GlassPearl, OnGlassPearl)
+                                        GlassPillTag("Train #${task.dayNumber}", GlassPearl, OnGlassPearl)
                                         Text(
-                                            text = "by ${task.createdByName}",
+                                            text = "Synced",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -339,19 +331,6 @@ fun GroupChallengeDetailSheet(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (doneNames.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else GlassEmerald
                                     )
-                                }
-                                if (task.createdByUid == currentUid) {
-                                    IconButton(
-                                        onClick = { onDeleteTask(task.id) },
-                                        modifier = Modifier.testTag("group_task_delete_${task.id}")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Delete,
-                                            contentDescription = "Delete activity",
-                                            tint = CoralPulse,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -449,7 +428,7 @@ fun GroupChallengeDetailSheet(
             )
             if (events.isEmpty()) {
                 Text(
-                    text = "Activity notifications will appear here when members join, add tasks, or finish activities.",
+                    text = "Activity notifications will appear here when members join or complete Train exercises.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -459,7 +438,6 @@ fun GroupChallengeDetailSheet(
                         val summary = when (ev.eventType) {
                             "TASK_COMPLETED" -> "${ev.actorName} completed \"${ev.taskTitle}\" • ${ev.tasksLeftCount} left to go"
                             "TASK_UNCOMPLETED" -> "${ev.actorName} unchecked \"${ev.taskTitle}\" • ${ev.tasksLeftCount} left to go"
-                            "TASK_ADDED" -> "${ev.actorName} added activity \"${ev.taskTitle}\""
                             "JOINED" -> "${ev.actorName} joined ${ev.groupName}"
                             else -> "${ev.actorName} updated ${ev.groupName}"
                         }
@@ -499,76 +477,4 @@ fun GroupChallengeDetailSheet(
             Spacer(Modifier.height(12.dp))
         }
     }
-
-    if (showAddTaskDialog) {
-        AddChallengeActivityDialog(
-            suggestedDay = (tasks.maxOfOrNull { it.dayNumber.toInt() } ?: 0) + 1,
-            onDismiss = { showAddTaskDialog = false },
-            onAdd = { title, target, day ->
-                onAddTask(title, target, day)
-                showAddTaskDialog = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun AddChallengeActivityDialog(
-    suggestedDay: Int,
-    onDismiss: () -> Unit,
-    onAdd: (title: String, targetLabel: String, dayNumber: Int) -> Unit
-) {
-    var title by remember { mutableStateOf("") }
-    var target by remember { mutableStateOf("") }
-    var day by remember { mutableStateOf(suggestedDay.coerceIn(1, 365).toString()) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1E2630),
-        title = { Text("Add Group Activity", color = Color.White) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Activity (e.g., 50 Push-ups)") },
-                    singleLine = true,
-                    modifier = Modifier.testTag("group_activity_title_input")
-                )
-                OutlinedTextField(
-                    value = target,
-                    onValueChange = { target = it },
-                    label = { Text("Target / Reps (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.testTag("group_activity_target_input")
-                )
-                OutlinedTextField(
-                    value = day,
-                    onValueChange = { day = it },
-                    label = { Text("Day #") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.testTag("group_activity_day_input")
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (title.trim().length >= 2) {
-                        onAdd(title.trim(), target.trim(), (day.toIntOrNull() ?: suggestedDay).coerceIn(1, 365))
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag("group_activity_save_btn")
-            ) {
-                Text("Add Activity")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White.copy(alpha = 0.8f)) }
-        }
-    )
 }

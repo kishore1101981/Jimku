@@ -463,7 +463,14 @@ class GuestIronCoreViewModel(
         feedPosts.value = feedPosts.value.filterNot { it.id == postId }
     }
 
-    fun createChallenge(title: String, desc: String, target: String, area: FocusArea, days: Int) {
+    fun createChallenge(
+        title: String,
+        desc: String,
+        target: String,
+        area: FocusArea,
+        days: Int,
+        exerciseIds: List<String> = emptyList()
+    ) {
         val id = "guest_ch_${UUID.randomUUID().toString().take(8)}"
         challenges.value = listOf(
             Challenge(
@@ -479,11 +486,27 @@ class GuestIronCoreViewModel(
                 participantsCount = 1L
             )
         ) + challenges.value
+        val resolvedIds = exerciseIds.ifEmpty {
+            ExerciseCatalog.starterRoutines.firstOrNull { it.focusArea == area }?.exerciseIds
+                ?: ExerciseCatalog.starterRoutines.first().exerciseIds
+        }
+        val trainTasks = resolvedIds.mapNotNull { ExerciseCatalog.byId(it) }.mapIndexed { idx, ex ->
+            ChallengeTask(
+                id = "gt_${id}_${idx + 1}",
+                challengeId = id,
+                title = ex.name,
+                targetLabel = "${ex.defaultSets} sets x ${ex.defaultReps} (${ex.focusArea.label})",
+                dayNumber = (idx + 1).toLong(),
+                createdByUid = "guest",
+                createdByName = profile.value.displayName
+            )
+        }
+        challengeTasks.value = challengeTasks.value + trainTasks
         challengeParticipants.value = listOf(
             ChallengeParticipant(id = "guest", userId = "guest", displayName = profile.value.displayName, progressValue = 0L)
         ) + challengeParticipants.value.filterNot { it.userId == "guest" }
         selectedChallengeId.value = id
-        _events.tryEmit("Challenge created locally (sign in to share live)!")
+        _events.tryEmit("Challenge launched from Train routine (sign in to share live)!")
     }
 
     fun joinChallenge(challengeId: String, groupName: String = "Group Challenge") {
@@ -494,35 +517,27 @@ class GuestIronCoreViewModel(
         _events.tryEmit("Joined \"$groupName\" locally! Sign in with Google to notify other members live.")
     }
 
-    fun addChallengeTask(challengeId: String, groupName: String, title: String, targetLabel: String, dayNumber: Int) {
-        val tId = "gt_${UUID.randomUUID().toString().take(8)}"
-        challengeTasks.value = challengeTasks.value + ChallengeTask(
-            id = tId,
-            challengeId = challengeId,
-            title = title,
-            targetLabel = targetLabel,
-            dayNumber = dayNumber.toLong(),
-            createdByUid = "guest",
-            createdByName = profile.value.displayName
-        )
-        challengeEvents.value = listOf(
-            ChallengeActivityEvent(
-                id = "ge_${UUID.randomUUID().toString().take(8)}",
-                challengeId = challengeId,
-                groupName = groupName,
-                eventType = "TASK_ADDED",
-                actorUid = "guest",
-                actorName = profile.value.displayName,
-                taskTitle = title,
-                tasksLeftCount = challengeTasks.value.count { it.challengeId == challengeId }.toLong()
-            )
-        ) + challengeEvents.value
-        _events.tryEmit("Added \"$title\" locally!")
-    }
-
-    fun deleteChallengeTask(taskId: String) {
-        challengeTasks.value = challengeTasks.value.filterNot { it.id == taskId }
-        challengeCompletions.value = challengeCompletions.value.filterNot { it.taskId == taskId }
+    fun syncCompletedExerciseToGroups(exerciseId: String, exerciseName: String) {
+        val catalogName = ExerciseCatalog.byId(exerciseId)?.name.orEmpty()
+        val candidates = listOf(exerciseName.trim(), catalogName.trim())
+            .filter { it.isNotEmpty() }
+            .map { it.lowercase() }
+        if (candidates.isEmpty()) return
+        val myCompletedTaskIds = challengeCompletions.value
+            .filter { it.userId == "guest" }
+            .map { it.taskId }
+            .toSet()
+        val matched = challengeTasks.value.filter { task ->
+            task.id !in myCompletedTaskIds &&
+                candidates.any { cand ->
+                    val t = task.title.trim().lowercase()
+                    t == cand || t.contains(cand) || cand.contains(t)
+                }
+        }
+        matched.forEach { task ->
+            val groupName = challenges.value.firstOrNull { it.id == task.challengeId }?.title ?: "Group Challenge"
+            toggleChallengeTask(task.challengeId, groupName, task, true)
+        }
     }
 
     fun toggleChallengeTask(challengeId: String, groupName: String, task: ChallengeTask, markDone: Boolean) {

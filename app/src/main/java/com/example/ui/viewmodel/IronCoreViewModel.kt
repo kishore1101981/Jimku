@@ -538,7 +538,14 @@ class IronCoreViewModel(
         }
     }
 
-    fun createChallenge(title: String, description: String, targetLabel: String, focusArea: FocusArea, durationDays: Int) {
+    fun createChallenge(
+        title: String,
+        description: String,
+        targetLabel: String,
+        focusArea: FocusArea,
+        durationDays: Int,
+        exerciseIds: List<String> = emptyList()
+    ) {
         val profile = (profileState.value as? DataUiState.Success)?.data
         viewModelScope.launch {
             repository.createChallenge(
@@ -547,11 +554,12 @@ class IronCoreViewModel(
                 description = description,
                 targetLabel = targetLabel,
                 focusArea = focusArea,
-                durationDays = durationDays
+                durationDays = durationDays,
+                exerciseIds = exerciseIds
             ).onSuccess { createdId ->
                 _newlyCreatedChallengeId.tryEmit(createdId)
                 _selectedChallengeId.value = createdId
-                _events.tryEmit("Group challenge launched with starter activities!")
+                _events.tryEmit("Group challenge launched from Train routine!")
             }.onFailure { err ->
                 _events.tryEmit("Challenge error: ${err.localizedMessage ?: "error"}")
             }
@@ -575,34 +583,26 @@ class IronCoreViewModel(
         }
     }
 
-    fun addChallengeTask(challengeId: String, groupName: String, title: String, targetLabel: String, dayNumber: Int) {
+    fun syncCompletedExerciseToGroups(
+        exerciseId: String,
+        exerciseName: String,
+        candidateChallengeIds: Collection<String>,
+        onSynced: (List<Pair<String, Long>>) -> Unit = {}
+    ) {
+        if (candidateChallengeIds.isEmpty()) return
         val profile = (profileState.value as? DataUiState.Success)?.data
-        val uid = profile?.userId.orEmpty()
-        val tasksNow = selectedChallengeTasks.value.size.toLong()
-        val myDoneNow = selectedChallengeCompletions.value.count { it.userId == uid }.toLong()
-        val leftAfter = (tasksNow + 1L - myDoneNow).coerceAtLeast(1L)
+        val userName = profile?.displayName ?: "Iron Athlete"
         viewModelScope.launch {
-            repository.addChallengeTask(
-                challengeId = challengeId,
-                groupName = groupName,
-                actorName = profile?.displayName ?: "Iron Athlete",
-                title = title,
-                targetLabel = targetLabel,
-                dayNumber = dayNumber,
-                tasksLeftAfterAdd = leftAfter
-            ).onSuccess {
-                _events.tryEmit("Added \"$title\" to $groupName!")
-            }.onFailure { err ->
-                _events.tryEmit("Could not add activity: ${err.localizedMessage ?: "error"}")
+            val synced = repository.syncTrainExerciseToJoinedGroups(
+                challengeIds = candidateChallengeIds,
+                exerciseId = exerciseId,
+                exerciseName = exerciseName,
+                userName = userName
+            )
+            if (synced.isNotEmpty()) {
+                onSynced(synced)
+                _events.tryEmit("Synced \"$exerciseName\" to ${synced.size} group challenge${if (synced.size == 1) "" else "s"}!")
             }
-        }
-    }
-
-    fun deleteChallengeTask(challengeId: String, taskId: String) {
-        viewModelScope.launch {
-            repository.deleteChallengeTask(challengeId, taskId)
-                .onSuccess { _events.tryEmit("Activity removed") }
-                .onFailure { err -> _events.tryEmit("Delete failed: ${err.localizedMessage ?: "error"}") }
         }
     }
 

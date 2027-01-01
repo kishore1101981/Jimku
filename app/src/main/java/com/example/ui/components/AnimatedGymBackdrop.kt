@@ -34,6 +34,8 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -328,16 +330,20 @@ fun IronCoreGlowSplash(
             )
             .testTag("splash_tap_anywhere_to_login")
     ) {
-        // Full-screen original quality opening workout video (or user-selected custom video)
-        RealisticVideoPlayer(
-            videoResId = ExerciseVideoAssets.openingMontageVideoResId,
-            customVideoPath = introSettings.activeCustomPath,
-            posterResId = R.drawable.ex_poster_anime_intro,
-            playing = true,
-            muted = true,
-            looping = true,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (introSettings.backgroundVideoLoopEnabled) {
+            // Full-screen original quality opening workout video (or user-selected custom video)
+            RealisticVideoPlayer(
+                videoResId = ExerciseVideoAssets.openingMontageVideoResId,
+                customVideoPath = introSettings.activeCustomPath,
+                posterResId = R.drawable.ex_poster_anime_intro,
+                playing = true,
+                muted = true,
+                looping = true,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
+        }
 
         // Subtle cinematic gradient for sharp legibility without dulling the realistic footage
         Box(
@@ -416,30 +422,76 @@ fun IronCoreGlowSplash(
                     }
                 }
 
-                // Mute / Unmute Audio Pill
+                // Video On/Off + Sound Mute/Unmute Pills
                 Row(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x451D2630))
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                        .clickable { muted = !muted }
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                        .testTag("splash_sound_toggle_btn"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = if (muted) "Unmute intro music" else "Mute intro music",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (muted) "Off" else "On",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White
-                    )
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (introSettings.backgroundVideoLoopEnabled) Color(0x451D2630)
+                                else Color(0x66FFFFFF)
+                            )
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .clickable {
+                                IntroVideoManager.setBackgroundVideoLoopEnabled(
+                                    context,
+                                    !introSettings.backgroundVideoLoopEnabled
+                                )
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                            .testTag("splash_video_toggle_btn"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (introSettings.backgroundVideoLoopEnabled) {
+                                Icons.Rounded.Videocam
+                            } else {
+                                Icons.Rounded.VideocamOff
+                            },
+                            contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
+                                "Switch off background video"
+                            } else {
+                                "Switch on background video"
+                            },
+                            tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (introSettings.backgroundVideoLoopEnabled) "Video" else "No Vid",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x451D2630))
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .clickable { muted = !muted }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("splash_sound_toggle_btn"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = if (muted) "Unmute intro music" else "Mute intro music",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (muted) "Off" else "On",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
+                    }
                 }
             }
 

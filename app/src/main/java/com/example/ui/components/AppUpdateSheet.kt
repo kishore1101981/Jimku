@@ -140,11 +140,7 @@ fun AppUpdateSheet(
     onTestNotification: () -> Unit,
     onCheckNow: () -> Unit,
     onStartDownload: () -> Unit,
-    onStartAutoInstall: () -> Unit = onStartDownload,
-    onRedownloadApk: () -> Unit = onStartAutoInstall,
     onOpenReleaseInBrowser: () -> Unit = {},
-    downloadedApks: List<com.example.data.DownloadedApkRecord> = emptyList(),
-    onCleanupDuplicates: () -> Unit = {},
     onOneTapInstall: () -> Unit,
     onPreviewProgressChanged: (Int) -> Unit,
     installStatusNotice: String? = null,
@@ -153,26 +149,16 @@ fun AppUpdateSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var runningPreview by remember { mutableStateOf(false) }
 
-    // Automatically begin downloading as soon as a newer release is detected (no manual Download button)
-    var autoTriggeredTag by remember { mutableStateOf<String?>(null) }
+    // Automatically start Google Play Flexible background download when Play Store update is available
+    var autoTriggeredKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(updateState) {
-        when (updateState) {
-            is AppUpdateUiState.GitHubUpdateAvailable -> {
-                if (autoTriggeredTag != updateState.tagName && !updateState.apkDownloadUrl.isNullOrBlank()) {
-                    autoTriggeredTag = updateState.tagName
-                    runningPreview = false
-                    onStartAutoInstall()
-                }
+        if (updateState is AppUpdateUiState.UpdateAvailable) {
+            val key = "play_${updateState.availableVersionCode}"
+            if (autoTriggeredKey != key) {
+                autoTriggeredKey = key
+                runningPreview = false
+                onStartDownload()
             }
-            is AppUpdateUiState.UpdateAvailable -> {
-                val key = "play_${updateState.availableVersionCode}"
-                if (autoTriggeredTag != key) {
-                    autoTriggeredTag = key
-                    runningPreview = false
-                    onStartDownload()
-                }
-            }
-            else -> Unit
         }
     }
 
@@ -190,7 +176,7 @@ fun AppUpdateSheet(
     val liveProgressPercent = when (updateState) {
         is AppUpdateUiState.Downloading -> updateState.progressPercent.coerceIn(0, 100)
         is AppUpdateUiState.ReadyToInstall -> 100
-        is AppUpdateUiState.DownloadedToDevice -> 100
+        is AppUpdateUiState.CachedApkReady -> 100
         is AppUpdateUiState.Installing -> 100
         is AppUpdateUiState.Checking -> 8
         else -> 0
@@ -267,17 +253,23 @@ fun AppUpdateSheet(
                 GlassPillTag(
                     text = when {
                         isPreview -> "Preview"
-                        updateState is AppUpdateUiState.DownloadedToDevice -> "Ready"
+                        updateState is AppUpdateUiState.ReadyToInstall ||
+                            updateState is AppUpdateUiState.CachedApkReady -> "Ready"
+                        updateState is AppUpdateUiState.GitHubUpdateAvailable -> "New"
                         else -> "Auto"
                     },
                     containerColor = when {
                         isPreview -> EmberAmber
-                        updateState is AppUpdateUiState.DownloadedToDevice -> GlassEmerald
+                        updateState is AppUpdateUiState.ReadyToInstall ||
+                            updateState is AppUpdateUiState.CachedApkReady ||
+                            updateState is AppUpdateUiState.GitHubUpdateAvailable -> GlassEmerald
                         else -> GlassPearl
                     },
                     contentColor = when {
                         isPreview -> Color.Black
-                        updateState is AppUpdateUiState.DownloadedToDevice -> Color.White
+                        updateState is AppUpdateUiState.ReadyToInstall ||
+                            updateState is AppUpdateUiState.CachedApkReady ||
+                            updateState is AppUpdateUiState.GitHubUpdateAvailable -> Color.White
                         else -> OnGlassPearl
                     }
                 )
@@ -312,12 +304,11 @@ fun AppUpdateSheet(
                         ) {
                             Text(
                                 text = when {
-                                    updateState is AppUpdateUiState.DownloadedToDevice -> "Downloaded • Ready to Install"
                                     liveProgressPercent == 100 -> "Ready to Install"
                                     else -> activeStage.workoutTitle
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (updateState is AppUpdateUiState.DownloadedToDevice) GlassEmerald else activeStage.accent,
+                                color = activeStage.accent,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -327,15 +318,15 @@ fun AppUpdateSheet(
                                         if (updateState.isPreviewAnimation) "Animated preview synced from 0% to 100%"
                                         else formatBytesProgress(updateState.bytesDownloaded, updateState.totalBytes)
                                     }
-                                    is AppUpdateUiState.DownloadedToDevice -> "Ready • Tap Install Update below (older APKs auto-deleted)"
+                                    is AppUpdateUiState.CachedApkReady -> "Downloaded to private cache • Tap 1-Tap Install below"
                                     is AppUpdateUiState.ReadyToInstall -> {
-                                        if (updateState.isPreviewAnimation) "Preview complete • One-tap install flow"
-                                        else "Download complete • Ready for one-tap install"
+                                        if (updateState.isPreviewAnimation) "Preview complete • 1-tap install flow"
+                                        else "Download complete • Tap Install below (1-Tap)"
                                     }
-                                    is AppUpdateUiState.Installing -> "Applying update and restarting..."
-                                    is AppUpdateUiState.GitHubUpdateAvailable -> "Downloading ${updateState.tagName} automatically..."
-                                    is AppUpdateUiState.UpdateAvailable -> "Downloading new update automatically..."
-                                    else -> "Updates download automatically & old APKs are cleaned up"
+                                    is AppUpdateUiState.Installing -> "Running 1-tap package installer..."
+                                    is AppUpdateUiState.GitHubUpdateAvailable -> "New release ${updateState.tagName} detected"
+                                    is AppUpdateUiState.UpdateAvailable -> "Syncing Play update automatically..."
+                                    else -> "Auto-updates to private cache • Auto-cleans after install"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -440,16 +431,18 @@ fun AppUpdateSheet(
                     title = "Downloading Update (Build ${updateState.availableVersionCode})",
                     body = "Downloading automatically in the background. You'll get a 1-tap Install button as soon as it's ready."
                 )
+                is AppUpdateUiState.CachedApkReady -> StatusBanner(
+                    icon = Icons.Rounded.RocketLaunch,
+                    tint = NeonVolt,
+                    title = "Update Ready for 1-Tap Install: ${updateState.tagName}",
+                    body = "Downloaded automatically into private app cache (${formatBytesSimple(updateState.apkSizeBytes)}). Nothing is saved to your Downloads folder and the cache clears right after install."
+                )
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
-                    val sizeText = if (updateState.apkSizeBytes > 0L) {
-                        val mb = updateState.apkSizeBytes / (1024.0 * 1024.0)
-                        String.format(Locale.US, " (%.1f MB)", mb)
-                    } else ""
                     StatusBanner(
                         icon = Icons.Rounded.RocketLaunch,
                         tint = NeonVolt,
-                        title = "Auto-Downloading ${updateState.tagName}$sizeText",
-                        body = "Jimku Polam ${updateState.latestVersionName?.let { "v$it" } ?: updateState.tagName} is downloading on its own. Older APK files are cleaned up automatically."
+                        title = "New Release Ready: ${updateState.tagName}",
+                        body = "Jimku Polam ${updateState.latestVersionName?.let { "v$it" } ?: updateState.tagName} is live. Tap Check for Update to prepare 1-Tap Install."
                     )
                 }
                 is AppUpdateUiState.Error -> StatusBanner(
@@ -489,6 +482,35 @@ fun AppUpdateSheet(
 
             // ---- Primary Actions ----
             when (updateState) {
+                is AppUpdateUiState.CachedApkReady -> {
+                    Button(
+                        onClick = {
+                            runningPreview = false
+                            onOneTapInstall()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("update_one_tap_install_btn")
+                    ) {
+                        Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "1-TAP INSTALL ${updateState.tagName}",
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    if (!installStatusNotice.isNullOrBlank()) {
+                        StatusBanner(
+                            icon = Icons.Rounded.Info,
+                            tint = SteelCyan,
+                            title = "Installer Status",
+                            body = installStatusNotice
+                        )
+                    }
+                }
                 is AppUpdateUiState.ReadyToInstall -> {
                     Button(
                         onClick = {
@@ -530,86 +552,28 @@ fun AppUpdateSheet(
                         )
                     }
                 }
-                is AppUpdateUiState.DownloadedToDevice -> {
-                    val sizeMb = if (updateState.sizeBytes > 0L) {
-                        String.format(Locale.US, " (%.1f MB)", updateState.sizeBytes / (1024.0 * 1024.0))
-                    } else ""
-                    StatusBanner(
-                        icon = Icons.Rounded.CheckCircle,
-                        tint = GlassEmerald,
-                        title = "${updateState.tagName} Ready to Install$sizeMb",
-                        body = "Downloaded automatically. Older APK files are deleted automatically so your storage stays clean."
-                    )
-                    if (downloadedApks.size > 1) {
-                        OutlinedButton(
-                            onClick = onCleanupDuplicates,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("update_cleanup_duplicates_btn")
-                        ) {
-                            Text("Clean Up ${downloadedApks.size - 1} Older APK Copy(s)", maxLines = 1)
-                        }
-                    }
+                is AppUpdateUiState.GitHubUpdateAvailable -> {
                     Button(
                         onClick = {
                             runningPreview = false
-                            onOneTapInstall()
+                            onOpenReleaseInBrowser()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = GlassEmerald, contentColor = Color.White),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("update_open_downloads_btn")
+                            .height(52.dp)
+                            .testTag("update_open_release_btn")
                     ) {
-                        Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Install Update (1-Tap)", fontWeight = FontWeight.Bold)
-                    }
-                    Text(
-                        text = "Latest file: ${updateState.fileName} • Older builds auto-removed on launch & install.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                is AppUpdateUiState.GitHubUpdateAvailable -> {
-                    val sizeLabel = if (updateState.apkSizeBytes > 0L) {
-                        String.format(Locale.US, " • %.1f MB", updateState.apkSizeBytes / (1024.0 * 1024.0))
-                    } else ""
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(IronSurfaceHigh)
-                            .border(1.dp, GlassBlue.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = GlassBlue)
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Downloading ${updateState.tagName}$sizeLabel",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Downloading automatically in the background. Once finished, the 1-tap Install button will appear here.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text("OPEN RELEASE ${updateState.tagName}", fontWeight = FontWeight.Bold)
                     }
                     if (!installStatusNotice.isNullOrBlank()) {
                         StatusBanner(
-                            icon = if (installStatusNotice.startsWith("Could not")) Icons.Rounded.Info else Icons.Rounded.CheckCircle,
-                            tint = if (installStatusNotice.startsWith("Could not")) EmberAmber else GlassEmerald,
-                            title = if (installStatusNotice.startsWith("Could not")) "Update Notice" else "Auto-Download Active",
+                            icon = Icons.Rounded.Info,
+                            tint = SteelCyan,
+                            title = "Update Info",
                             body = installStatusNotice
                         )
                     }
@@ -721,7 +685,7 @@ fun AppUpdateSheet(
             }
 
             Text(
-                text = "New releases download automatically in the background with no extra taps. Once ready, use the 1-tap Install button — older APK files are deleted automatically so storage never fills up.",
+                text = "Auto-cache 1-Tap Installer: updates download silently to private app cache (never Downloads), install in 1 tap, and clean up automatically.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -997,8 +961,14 @@ private fun RealisticGymUpdateStage(
 }
 
 private fun formatBytesProgress(downloaded: Long, total: Long): String {
-    if (total <= 0L) return "Downloading update silently in background..."
+    if (total <= 0L) return "Downloading update silently to cache..."
     val downMb = downloaded / (1024f * 1024f)
     val totMb = total / (1024f * 1024f)
     return "Downloading %.1f MB / %.1f MB".format(downMb, totMb)
+}
+
+private fun formatBytesSimple(bytes: Long): String {
+    if (bytes <= 0L) return "ready"
+    val mb = bytes / (1024f * 1024f)
+    return "%.1f MB".format(mb)
 }

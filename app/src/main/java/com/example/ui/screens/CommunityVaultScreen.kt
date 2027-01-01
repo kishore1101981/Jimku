@@ -111,6 +111,7 @@ import com.example.BuildConfig
 import com.example.data.AppUpdateUiState
 import com.example.data.UserProfile
 import com.example.data.WorkoutLog
+import com.example.data.WorkoutRoutine
 import com.example.ui.components.CacheManager
 import com.example.ui.components.ConnectedDeviceDetailsCard
 import com.example.ui.components.ConnectedUserInfoCard
@@ -148,13 +149,14 @@ fun CommunityVaultScreen(
     challenges: List<Challenge>,
     photos: List<ProgressPhotoMeta>,
     workouts: List<WorkoutLog>,
+    routines: List<WorkoutRoutine> = emptyList(),
     prs: List<PersonalRecord>,
     healthLogs: List<HealthDailyLog>,
     meals: List<MealLog>,
     onCreatePost: (String, FocusArea, String) -> Unit,
     onToggleLike: (String) -> Unit,
     onDeletePost: (String) -> Unit,
-    onCreateChallenge: (String, String, String, FocusArea, Int) -> Unit,
+    onCreateChallenge: (String, String, String, FocusArea, Int, List<String>) -> Unit,
     onJoinChallenge: (challengeId: String, groupName: String, tasksLeft: Long) -> Unit,
     selectedChallengeId: String? = null,
     challengeParticipants: List<ChallengeParticipant> = emptyList(),
@@ -162,8 +164,7 @@ fun CommunityVaultScreen(
     challengeCompletions: List<ChallengeCompletion> = emptyList(),
     challengeEvents: List<ChallengeActivityEvent> = emptyList(),
     onSelectChallenge: (String?) -> Unit = {},
-    onAddChallengeTask: (challengeId: String, groupName: String, title: String, targetLabel: String, dayNumber: Int) -> Unit = { _, _, _, _, _ -> },
-    onDeleteChallengeTask: (challengeId: String, taskId: String) -> Unit = { _, _ -> },
+    onStartGroupTrain: (Challenge, List<ChallengeTask>) -> Unit = { _, _ -> },
     onToggleChallengeTask: (challengeId: String, groupName: String, task: ChallengeTask, markDone: Boolean) -> Unit = { _, _, _, _ -> },
     onSendTestGroupReminder: (Challenge) -> Unit = {},
     onAddProgressPhoto: (String, String, Double, Int) -> Unit,
@@ -913,9 +914,10 @@ fun CommunityVaultScreen(
 
     if (showCreateChallenge) {
         CreateChallengeDialog(
+            customRoutines = routines,
             onDismiss = { showCreateChallenge = false },
-            onSave = { title, desc, target, area, days ->
-                onCreateChallenge(title, desc, target, area, days)
+            onSave = { title, desc, target, area, days, exerciseIds ->
+                onCreateChallenge(title, desc, target, area, days, exerciseIds)
                 showCreateChallenge = false
                 val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(28)
                 shareChallengeDraft = ShareChallengeInfo(
@@ -961,11 +963,8 @@ fun CommunityVaultScreen(
                     durationDays = activeChallenge.durationDays.toInt()
                 )
             },
-            onAddTask = { title, targetLabel, dayNum ->
-                onAddChallengeTask(activeChallenge.id, activeChallenge.title, title, targetLabel, dayNum)
-            },
-            onDeleteTask = { taskId ->
-                onDeleteChallengeTask(activeChallenge.id, taskId)
+            onStartInTrain = {
+                onStartGroupTrain(activeChallenge, challengeTasks)
             },
             onToggleTask = { task, markDone ->
                 onToggleChallengeTask(activeChallenge.id, activeChallenge.title, task, markDone)
@@ -1257,16 +1256,37 @@ private fun CreatePostDialog(
     )
 }
 
+private data class TrainRoutineChoice(
+    val id: String,
+    val name: String,
+    val focusArea: FocusArea,
+    val exerciseIds: List<String>
+)
+
 @Composable
 private fun CreateChallengeDialog(
+    customRoutines: List<WorkoutRoutine>,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, FocusArea, Int) -> Unit
+    onSave: (String, String, String, FocusArea, Int, List<String>) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("20 workouts") }
     var days by remember { mutableStateOf("30") }
     var area by remember { mutableStateOf(FocusArea.FULL_BODY) }
+
+    val routineChoices = remember(customRoutines, area) {
+        val all = customRoutines.map {
+            TrainRoutineChoice(it.id, it.name, FocusArea.fromWire(it.focusArea), it.exerciseIds)
+        } + com.example.data.ExerciseCatalog.starterRoutines.map {
+            TrainRoutineChoice(it.id, it.name, it.focusArea, it.exerciseIds)
+        }
+        all.sortedByDescending { it.focusArea == area }
+    }
+    var selectedRoutineId by remember(area) {
+        mutableStateOf(routineChoices.firstOrNull()?.id ?: "")
+    }
+    val chosenRoutine = routineChoices.firstOrNull { it.id == selectedRoutineId } ?: routineChoices.firstOrNull()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1275,12 +1295,32 @@ private fun CreateChallengeDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("Challenge Title") }, singleLine = true)
                 OutlinedTextField(desc, { desc = it }, label = { Text("Description") }, maxLines = 2)
-                OutlinedTextField(target, { target = it }, label = { Text("Goal (e.g., 3000 push-ups)") }, singleLine = true)
+                OutlinedTextField(target, { target = it }, label = { Text("Goal (e.g., Complete Train Plan)") }, singleLine = true)
                 OutlinedTextField(days, { days = it }, label = { Text("Duration (days)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                Text("Focus Area:", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FocusArea.entries.forEach { a ->
                         FilterChip(selected = area == a, onClick = { area = a }, label = { Text(a.label) })
                     }
+                }
+                Text("Connect Train Routine (Group Activities):", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    routineChoices.forEach { rt ->
+                        FilterChip(
+                            selected = chosenRoutine?.id == rt.id,
+                            onClick = { selectedRoutineId = rt.id },
+                            label = { Text(rt.name) }
+                        )
+                    }
+                }
+                if (chosenRoutine != null) {
+                    val names = chosenRoutine.exerciseIds.mapNotNull { com.example.data.ExerciseCatalog.byId(it)?.name }
+                    Text(
+                        text = "Exercises (${names.size}): ${names.joinToString(", ")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
                 }
             }
         },
@@ -1288,10 +1328,18 @@ private fun CreateChallengeDialog(
             Button(
                 onClick = {
                     if (title.trim().length >= 3 && desc.trim().length >= 3) {
-                        onSave(title, desc, target, area, days.toIntOrNull() ?: 30)
+                        onSave(
+                            title,
+                            desc,
+                            target,
+                            area,
+                            days.toIntOrNull() ?: 30,
+                            chosenRoutine?.exerciseIds.orEmpty()
+                        )
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                modifier = Modifier.height(48.dp)
             ) { Text("Launch") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

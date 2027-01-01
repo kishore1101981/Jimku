@@ -716,49 +716,35 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         )
     }
 
-    private fun starterTasksForFocus(focusArea: FocusArea, defaultTarget: String): List<Triple<String, String, Long>> =
-        when (focusArea) {
-            FocusArea.CHEST -> listOf(
-                Triple("Warm-up Push-ups", "3 sets x 15 reps", 1L),
-                Triple("Bench / Floor Press", defaultTarget.ifBlank { "4 sets x 10 reps" }, 2L),
-                Triple("Incline Push-ups Finisher", "3 sets to form failure", 3L)
-            )
-            FocusArea.ABS -> listOf(
-                Triple("Core Plank Hold", "3 sets x 60 sec", 1L),
-                Triple("Controlled Crunches", "4 sets x 20 reps", 2L),
-                Triple("Hanging / Lying Leg Raises", "3 sets x 15 reps", 3L)
-            )
-            FocusArea.BACK -> listOf(
-                Triple("Pull-ups or Rows", "4 sets x 10 reps", 1L),
-                Triple("Postural Scapular Pulls", "3 sets x 12 reps", 2L),
-                Triple("Deadlift / Hinge Session", defaultTarget.ifBlank { "3 sets x 8 reps" }, 3L)
-            )
-            FocusArea.SHOULDERS -> listOf(
-                Triple("Overhead Press", "4 sets x 10 reps", 1L),
-                Triple("Lateral Raises", "3 sets x 15 reps", 2L),
-                Triple("Face Pulls / Rear Delts", "3 sets x 15 reps", 3L)
-            )
-            FocusArea.ARMS -> listOf(
-                Triple("Strict Bicep Curls", "4 sets x 12 reps", 1L),
-                Triple("Tricep Dips / Extensions", "4 sets x 12 reps", 2L),
-                Triple("Hammer Curl Finisher", "3 sets x 15 reps", 3L)
-            )
-            FocusArea.LEGS -> listOf(
-                Triple("Bodyweight / Barbell Squats", "4 sets x 12 reps", 1L),
-                Triple("Walking Lunges", "3 sets x 20 steps", 2L),
-                Triple("Calf Raises & Mobility", "3 sets x 20 reps", 3L)
-            )
-            FocusArea.CARDIO -> listOf(
-                Triple("Brisk Walk / Jog", "20 minutes steady pace", 1L),
-                Triple("Interval Burpees / Jacks", "4 rounds x 45 sec", 2L),
-                Triple("Step Goal Check-in", defaultTarget.ifBlank { "8,000 steps" }, 3L)
-            )
-            FocusArea.FULL_BODY -> listOf(
-                Triple("Warm-up Mobility & Squats", "3 sets x 15 reps", 1L),
-                Triple("Push-up & Row Superset", "4 sets x 12 reps", 2L),
-                Triple("Core Finisher & Steps", defaultTarget.ifBlank { "20 min active work" }, 3L)
+    private fun starterTasksForFocus(
+        focusArea: FocusArea,
+        exerciseIds: List<String> = emptyList()
+    ): List<Triple<String, String, Long>> {
+        val resolvedIds = exerciseIds.ifEmpty {
+            ExerciseCatalog.starterRoutines.firstOrNull { it.focusArea == focusArea }?.exerciseIds
+                ?: ExerciseCatalog.starterRoutines.first().exerciseIds
+        }
+        val catalogExercises = resolvedIds.mapNotNull { ExerciseCatalog.byId(it) }
+        if (catalogExercises.isNotEmpty()) {
+            return catalogExercises.mapIndexed { idx, ex ->
+                Triple(
+                    ex.name.take(80),
+                    "${ex.defaultSets} sets x ${ex.defaultReps} (${ex.focusArea.label})".take(60),
+                    (idx + 1).toLong()
+                )
+            }
+        }
+        val fallback = ExerciseCatalog.exercises.filter { it.focusArea == focusArea }.ifEmpty {
+            ExerciseCatalog.exercises.take(4)
+        }
+        return fallback.take(4).mapIndexed { idx, ex ->
+            Triple(
+                ex.name.take(80),
+                "${ex.defaultSets} sets x ${ex.defaultReps} (${ex.focusArea.label})".take(60),
+                (idx + 1).toLong()
             )
         }
+    }
 
     fun observeChallengeParticipants(challengeId: String): Flow<List<ChallengeParticipant>> = flow {
         val uid = requireUserId()
@@ -819,7 +805,8 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         description: String,
         targetLabel: String,
         focusArea: FocusArea,
-        durationDays: Int
+        durationDays: Int,
+        exerciseIds: List<String> = emptyList()
     ): Result<String> {
         var path = "challenges"
         return try {
@@ -834,7 +821,7 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
             val chRef = db.collection("challenges").document(chId)
             path = chRef.path
             val partRef = chRef.collection("participants").document(uid)
-            val starterTasks = starterTasksForFocus(focusArea, safeTarget)
+            val starterTasks = starterTasksForFocus(focusArea, exerciseIds)
             val batch = db.batch()
             batch.set(
                 chRef,
@@ -1113,5 +1100,78 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
             handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
+    }
+
+    /**
+     * Automatically marks matching group challenge exercises complete when a member finishes
+     * an exercise inside the Train section, updating group progress & notifying all group members.
+     * Returns pairs of (challengeId, tasksLeftAfter) for every group challenge updated.
+     */
+    suspend fun syncTrainExerciseToJoinedGroups(
+        challengeIds: Collection<String>,
+        exerciseId: String,
+        exerciseName: String,
+        userName: String
+    ): List<Pair<String, Long>> {
+        val uid = auth.currentUser?.uid?.takeIf { it.isNotBlank() } ?: return emptyList()
+        val catalogName = ExerciseCatalog.byId(exerciseId)?.name.orEmpty()
+        val candidateNames = listOf(exerciseName.trim(), catalogName.trim())
+            .filter { it.isNotEmpty() }
+            .map { it.lowercase(Locale.US) }
+        if (candidateNames.isEmpty()) return emptyList()
+
+        val synced = mutableListOf<Pair<String, Long>>()
+        for (chId in challengeIds.distinct()) {
+            if (!isValidDocId(chId)) continue
+            try {
+                val chRef = db.collection("challenges").document(chId)
+                val partSnap = chRef.collection("participants").document(uid).get().await()
+                if (!partSnap.exists()) continue
+                val chSnap = chRef.get().await()
+                val groupName = chSnap.getString("title")?.takeIf { it.isNotBlank() } ?: "Group Challenge"
+
+                val tasks = chRef.collection("tasks").get().await()
+                    .toObjects(ChallengeTask::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                if (tasks.isEmpty()) continue
+
+                val myCompletedIds = chRef.collection("completions")
+                    .whereEqualTo("userId", uid)
+                    .get()
+                    .await()
+                    .documents
+                    .mapNotNull { it.getString("taskId") }
+                    .toSet()
+
+                val matchingTask = tasks.firstOrNull { task ->
+                    if (task.id in myCompletedIds) return@firstOrNull false
+                    val taskNorm = task.title.trim().lowercase(Locale.US)
+                    candidateNames.any { cand ->
+                        taskNorm == cand || taskNorm.contains(cand) || cand.contains(taskNorm)
+                    }
+                } ?: continue
+
+                val totalTasks = tasks.size.toLong()
+                val myDoneBefore = myCompletedIds.size.toLong()
+                val res = toggleChallengeTaskCompletion(
+                    challengeId = chId,
+                    groupName = groupName,
+                    taskId = matchingTask.id,
+                    taskTitle = matchingTask.title,
+                    userName = userName,
+                    markDone = true,
+                    totalTasks = totalTasks,
+                    myCompletedBefore = myDoneBefore
+                )
+                if (res.isSuccess) {
+                    val leftAfter = (totalTasks - (myDoneBefore + 1L)).coerceAtLeast(0L)
+                    synced.add(chId to leftAfter)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Non-fatal sync error on an individual group; continue syncing remaining groups
+            }
+        }
+        return synced
     }
 }

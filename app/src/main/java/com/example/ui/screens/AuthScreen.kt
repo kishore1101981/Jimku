@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,7 +51,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
+import com.example.data.IntroVideoManager
 import com.example.ui.components.GlassPillTag
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.IronCard
@@ -79,6 +83,7 @@ fun AuthScreen(
     val logoTripleTap = remember { TripleTapDetector() }
     val appNameTripleTap = remember { TripleTapDetector() }
     val googleSignInReady = remember(context) { isGoogleSignInConfigured(context) }
+    val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -93,56 +98,102 @@ fun AuthScreen(
             // Top glass utility pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0x36FFFFFF))
+                        .background(
+                            if (introSettings.backgroundVideoLoopEnabled) Color(0x36FFFFFF)
+                            else Color(0xB8FFFFFF)
+                        )
                         .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                        .clickable { onOpenDiagnostics() }
+                        .clickable {
+                            IntroVideoManager.setBackgroundVideoLoopEnabled(
+                                context,
+                                !introSettings.backgroundVideoLoopEnabled
+                            )
+                        }
                         .padding(horizontal = 12.dp, vertical = 7.dp)
-                        .testTag("auth_open_diagnostics_btn"),
+                        .testTag("auth_toggle_bg_video_btn"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = "Open What's New and previous updates",
-                        tint = Color.White,
+                        imageVector = if (introSettings.backgroundVideoLoopEnabled) {
+                            Icons.Rounded.Videocam
+                        } else {
+                            Icons.Rounded.VideocamOff
+                        },
+                        contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
+                            "Switch off background video"
+                        } else {
+                            "Switch on background video"
+                        },
+                        tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "What's New",
+                        text = if (introSettings.backgroundVideoLoopEnabled) "Video On" else "Video Off",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White
+                        color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
                     )
                 }
+
                 Row(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x36FFFFFF))
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                        .clickable { onOpenAppUpdates() }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                        .testTag("auth_open_app_updates_btn"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SystemUpdate,
-                        contentDescription = "Open App Updates",
-                        tint = Color.White,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White
-                    )
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x36FFFFFF))
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .clickable { onOpenDiagnostics() }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .testTag("auth_open_diagnostics_btn"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = "Open What's New and previous updates",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "What's New",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x36FFFFFF))
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .clickable { onOpenAppUpdates() }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .testTag("auth_open_app_updates_btn"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = "Open App Updates",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
+                    }
                 }
             }
 
