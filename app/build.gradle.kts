@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.ironcore.vknqzr"
     minSdk = 24
     targetSdk = 37
-    versionCode = 22
-    versionName = "4.0"
+    versionCode = 23
+    versionName = "4.1"
 
     val rawGithubRepo = (System.getenv("GITHUB_REPOSITORY")
       ?: (project.findProperty("githubRepo") as? String)

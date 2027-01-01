@@ -61,17 +61,31 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.1",
+        buildLabel = "Build 23",
+        dateLabel = "Latest",
+        title = "Reliable Updates, Muscle Sections & Calm Intro Audio",
+        highlights = listOf(
+            "Silent updates now reuse any existing completed APK in Downloads (no more -1/-2/-3 duplicates), stay at 100% Ready to Install across app switches, and notify/open only once per version.",
+            "Added Re-download and Open Release in Browser buttons plus clear Android Package Installer guidance inside Software Update.",
+            "Exercises are now clubbed by muscle group (Chest, Shoulders, Lats, Back, Arms, Squats, Legs, Core & Abs, Cardio) across Exercise Atlas, Active Workouts, and Routine Builder.",
+            "Exercise cards now display exact movement-specific form poses instead of repeating 5 generic thumbnails, with a Form Diagram / Video Clip toggle inside details.",
+            "Replaced the loud phonk intro track with a calm spoken gym motivation cue and quote card.",
+            "Group challenge invites now include the real GitHub APK download link, a join code, and a one-tap Send App APK + Invite button."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.0",
         buildLabel = "Build 22",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Grouped Workout Sets, Unique Form Diagrams & Back Navigation",
         highlights = listOf(
             "Active workouts now group all sets for each exercise into one frosted card with compact set rows inside.",
             "Added 26 distinct biomechanical exercise form diagrams with a Form Diagram / Video Clip toggle in previews.",
             "Added 4 new starter routine mixes: Push Hypertrophy Mix, Pull & Posterior Chain, Upper Body Strength, and Athletic Conditioning.",
             "Pressing the system Back button now returns you to the Home tab instead of exiting the app."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v3.9",

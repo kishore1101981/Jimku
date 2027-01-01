@@ -224,22 +224,25 @@ fun AppMenuSheet(
 
     val hasNewUpdate = appUpdateState is AppUpdateUiState.UpdateAvailable ||
         appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
+        appUpdateState is AppUpdateUiState.DownloadedToDevice ||
         (appUpdateState is AppUpdateUiState.ReadyToInstall && !appUpdateState.isPreviewAnimation)
 
     val upgradeBadgeText = when (appUpdateState) {
-        is AppUpdateUiState.ReadyToInstall -> "INSTALL NOW"
+        is AppUpdateUiState.DownloadedToDevice -> "Ready"
+        is AppUpdateUiState.ReadyToInstall -> "Install Now"
         is AppUpdateUiState.GitHubUpdateAvailable -> appUpdateState.tagName
-        is AppUpdateUiState.UpdateAvailable -> "BUILD ${appUpdateState.availableVersionCode}"
+        is AppUpdateUiState.UpdateAvailable -> "Build ${appUpdateState.availableVersionCode}"
         is AppUpdateUiState.Downloading -> "${appUpdateState.progressPercent}%"
-        is AppUpdateUiState.Checking -> "CHECKING"
-        else -> "UP TO DATE"
+        is AppUpdateUiState.Checking -> "Checking"
+        else -> "Up to Date"
     }
     val upgradeAccent = when {
-        hasNewUpdate -> NeonVolt
+        hasNewUpdate -> com.example.ui.theme.GlassEmerald
         appUpdateState is AppUpdateUiState.Downloading -> EmberAmber
         else -> SteelCyan
     }
     val upgradeDetail = when (appUpdateState) {
+        is AppUpdateUiState.DownloadedToDevice -> "${appUpdateState.tagName} downloaded (${appUpdateState.fileName}). Tap to install."
         is AppUpdateUiState.ReadyToInstall -> "New build downloaded and ready for one-tap install."
         is AppUpdateUiState.GitHubUpdateAvailable -> "Version ${appUpdateState.tagName} detected automatically."
         is AppUpdateUiState.UpdateAvailable -> "New update Build ${appUpdateState.availableVersionCode} is ready."

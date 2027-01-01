@@ -76,11 +76,16 @@ import com.example.R
 import com.example.data.AppUpdateUiState
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
+import com.example.ui.theme.FrostedBorder
+import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.GlassEmerald
+import com.example.ui.theme.GlassPearl
 import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurface
 import com.example.ui.theme.IronSurfaceHigh
 import com.example.ui.theme.NeonVolt
+import com.example.ui.theme.OnGlassPearl
 import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
 import com.example.ui.theme.VioletSleep
@@ -136,6 +141,8 @@ fun AppUpdateSheet(
     onCheckNow: () -> Unit,
     onStartDownload: () -> Unit,
     onStartAutoInstall: () -> Unit = onStartDownload,
+    onRedownloadApk: () -> Unit = onStartAutoInstall,
+    onOpenReleaseInBrowser: () -> Unit = {},
     onOneTapInstall: () -> Unit,
     onPreviewProgressChanged: (Int) -> Unit,
     installStatusNotice: String? = null,
@@ -206,23 +213,23 @@ fun AppUpdateSheet(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(NeonVolt.copy(alpha = 0.16f))
-                            .border(1.dp, NeonVolt.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                            .background(GlassBlue.copy(alpha = 0.16f))
+                            .border(1.dp, GlassBlue.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SystemUpdate,
-                            contentDescription = "App update icon",
-                            tint = NeonVolt,
+                            contentDescription = "Software update icon",
+                            tint = GlassBlue,
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "APP UPDATES",
+                            text = "Software Update",
                             style = MaterialTheme.typography.titleMedium,
-                            color = NeonVolt,
+                            color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -232,21 +239,23 @@ fun AppUpdateSheet(
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background((if (isPreview) EmberAmber else NeonVolt).copy(alpha = 0.18f))
-                        .border(1.dp, (if (isPreview) EmberAmber else NeonVolt).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        if (isPreview) "PREVIEW" else "AUTO-UPDATE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isPreview) EmberAmber else NeonVolt,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
+                GlassPillTag(
+                    text = when {
+                        isPreview -> "Preview"
+                        updateState is AppUpdateUiState.DownloadedToDevice -> "Ready"
+                        else -> "Auto"
+                    },
+                    containerColor = when {
+                        isPreview -> EmberAmber
+                        updateState is AppUpdateUiState.DownloadedToDevice -> GlassEmerald
+                        else -> GlassPearl
+                    },
+                    contentColor = when {
+                        isPreview -> Color.Black
+                        updateState is AppUpdateUiState.DownloadedToDevice -> Color.White
+                        else -> OnGlassPearl
+                    }
+                )
             }
 
             // ---- Animated Gym Activity Synced Progress Stage (0% -> 100%) ----
@@ -277,26 +286,31 @@ fun AppUpdateSheet(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = if (liveProgressPercent == 100) "100% READY TO INSTALL!" else activeStage.workoutTitle.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                                color = activeStage.accent,
+                                text = when {
+                                    updateState is AppUpdateUiState.DownloadedToDevice -> "Downloaded • Ready to Install"
+                                    liveProgressPercent == 100 -> "Ready to Install"
+                                    else -> activeStage.workoutTitle
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (updateState is AppUpdateUiState.DownloadedToDevice) GlassEmerald else activeStage.accent,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = when (updateState) {
-                                    is AppUpdateUiState.Checking -> "Checking for automatic updates..."
+                                    is AppUpdateUiState.Checking -> "Checking for updates..."
                                     is AppUpdateUiState.Downloading -> {
                                         if (updateState.isPreviewAnimation) "Animated preview synced from 0% to 100%"
                                         else formatBytesProgress(updateState.bytesDownloaded, updateState.totalBytes)
                                     }
+                                    is AppUpdateUiState.DownloadedToDevice -> "Saved in Downloads • Tap Open Downloads below to install"
                                     is AppUpdateUiState.ReadyToInstall -> {
                                         if (updateState.isPreviewAnimation) "Preview complete • One-tap install flow"
                                         else "Download complete • Ready for one-tap install"
                                     }
                                     is AppUpdateUiState.Installing -> "Applying update and restarting..."
-                                    is AppUpdateUiState.GitHubUpdateAvailable -> "New update ${updateState.tagName} detected automatically"
-                                    is AppUpdateUiState.UpdateAvailable -> "New update ready for automatic download"
-                                    else -> "Gym animation syncs live with 0% → 100% download"
+                                    is AppUpdateUiState.GitHubUpdateAvailable -> "New update ${updateState.tagName} detected"
+                                    is AppUpdateUiState.UpdateAvailable -> "New update ready for download"
+                                    else -> "Updates download silently when enabled"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -492,16 +506,16 @@ fun AppUpdateSheet(
                     } else ""
                     StatusBanner(
                         icon = Icons.Rounded.CheckCircle,
-                        tint = NeonVolt,
+                        tint = GlassEmerald,
                         title = "${updateState.tagName} Downloaded$sizeMb",
-                        body = "Saved to your phone's Downloads folder as ${updateState.fileName}. Open Downloads and tap the file to finish updating."
+                        body = "Saved to your phone's Downloads folder as ${updateState.fileName}."
                     )
                     Button(
                         onClick = {
                             runningPreview = false
                             onOneTapInstall()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                        colors = ButtonDefaults.buttonColors(containerColor = GlassEmerald, contentColor = Color.White),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -510,7 +524,50 @@ fun AppUpdateSheet(
                     ) {
                         Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("OPEN DOWNLOADS TO INSTALL", fontWeight = FontWeight.Bold)
+                        Text("Open Downloads to Install", fontWeight = FontWeight.Bold)
+                    }
+                    StatusBanner(
+                        icon = Icons.Rounded.Info,
+                        tint = GlassBlue,
+                        title = "If Package Installer returns here",
+                        body = "1) Open your phone's Files app → Downloads and tap ${updateState.fileName} directly, making sure \"Install unknown apps\" is enabled for Files.\n2) If Android says \"App not installed\", uninstall the older build once (Google Sign-In keeps your cloud data synced) and install the new APK."
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                runningPreview = false
+                                onRedownloadApk()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("update_redownload_apk_btn")
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Re-download", maxLines = 1)
+                        }
+                        if (updateState.releaseUrl.isNotBlank() || !updateState.apkDownloadUrl.isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    runningPreview = false
+                                    onOpenReleaseInBrowser()
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("update_open_release_browser_btn")
+                            ) {
+                                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open Browser", maxLines = 1)
+                            }
+                        }
                     }
                 }
                 is AppUpdateUiState.GitHubUpdateAvailable -> {
@@ -519,7 +576,7 @@ fun AppUpdateSheet(
                     } else ""
                     StatusBanner(
                         icon = Icons.Rounded.CloudDownload,
-                        tint = SteelCyan,
+                        tint = GlassBlue,
                         title = "${updateState.releaseName.ifBlank { updateState.tagName }}$sizeLabel",
                         body = if (updateState.releaseNotes.isNotBlank()) {
                             updateState.releaseNotes
@@ -530,8 +587,8 @@ fun AppUpdateSheet(
                     if (!installStatusNotice.isNullOrBlank()) {
                         StatusBanner(
                             icon = if (installStatusNotice.startsWith("Could not")) Icons.Rounded.Info else Icons.Rounded.CheckCircle,
-                            tint = if (installStatusNotice.startsWith("Could not")) EmberAmber else NeonVolt,
-                            title = if (installStatusNotice.startsWith("Could not")) "Update Notice" else "Downloading In App",
+                            tint = if (installStatusNotice.startsWith("Could not")) EmberAmber else GlassEmerald,
+                            title = if (installStatusNotice.startsWith("Could not")) "Update Notice" else "Downloading in App",
                             body = installStatusNotice
                         )
                     }
@@ -540,7 +597,7 @@ fun AppUpdateSheet(
                             runningPreview = false
                             onStartAutoInstall()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                        colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -549,7 +606,22 @@ fun AppUpdateSheet(
                     ) {
                         Icon(Icons.Rounded.CloudDownload, contentDescription = "Download update inside app", modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("DOWNLOAD UPDATE IN APP", fontWeight = FontWeight.Bold)
+                        Text("Download Update in App", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runningPreview = false
+                            onOpenReleaseInBrowser()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("update_open_release_browser_btn")
+                    ) {
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Open Release in Browser")
                     }
                 }
                 else -> {
@@ -559,7 +631,7 @@ fun AppUpdateSheet(
                             onCheckNow()
                         },
                         enabled = updateState !is AppUpdateUiState.Checking && updateState !is AppUpdateUiState.Installing,
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                        colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -568,7 +640,7 @@ fun AppUpdateSheet(
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("CHECK FOR UPDATE", fontWeight = FontWeight.Bold)
+                        Text("Check for Update", fontWeight = FontWeight.Bold)
                     }
                 }
             }

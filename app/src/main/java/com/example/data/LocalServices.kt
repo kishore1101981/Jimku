@@ -501,7 +501,9 @@ class ReminderReceiver : BroadcastReceiver() {
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                             try {
                                 val release = GitHubReleaseChecker.fetchLatestRelease(repo)
-                                if (release != null && release.isNewer) {
+                                if (release != null && release.isNewer &&
+                                    UpdateAlertHistory.claimUpdateNotification(appCtx, release.tagName)
+                                ) {
                                     ReminderScheduler.showAppUpdateNotification(
                                         context = appCtx,
                                         title = "New Version Update Available: ${release.tagName}",

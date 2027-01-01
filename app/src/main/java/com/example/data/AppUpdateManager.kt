@@ -44,6 +44,78 @@ private val Context.updateDataStore by preferencesDataStore(name = "jimku_update
 private const val GITHUB_REPO_PREFS = "jimku_github_update_prefs"
 private const val KEY_GITHUB_REPO = "github_repo_override"
 private const val KEY_PLAY_STORE_UPDATES = "play_store_updates_enabled"
+private const val KEY_LAST_DOWNLOAD_ID = "last_download_id"
+private const val KEY_LAST_DOWNLOAD_TAG = "last_download_tag"
+private const val KEY_LAST_DOWNLOAD_FILE = "last_download_file"
+private const val KEY_LAST_DOWNLOAD_SIZE = "last_download_size"
+private const val KEY_LAST_DOWNLOAD_URL = "last_download_url"
+private const val KEY_LAST_DOWNLOAD_RELEASE_URL = "last_download_release_url"
+private const val KEY_LAST_NOTIFIED_UPDATE_TAG = "last_notified_update_tag"
+private const val KEY_LAST_NOTIFIED_READY_TAG = "last_notified_ready_tag"
+private const val KEY_LAST_PROMPTED_UPDATE_TAG = "last_prompted_update_tag"
+private const val KEY_LAST_PROMPTED_READY_TAG = "last_prompted_ready_tag"
+private const val KEY_LAST_NOTIFIED_PLAY_CODE = "last_notified_play_code"
+private const val KEY_LAST_PROMPTED_PLAY_CODE = "last_prompted_play_code"
+private const val MIN_VALID_APK_BYTES = 500_000L
+
+/**
+ * Persists which release tags have already notified or auto-opened the in-app update sheet
+ * so each new version alerts the user once instead of repeating across resumes or restarts.
+ */
+object UpdateAlertHistory {
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+
+    fun claimUpdateNotification(context: Context, tag: String): Boolean {
+        val clean = tag.trim()
+        if (clean.isEmpty()) return false
+        val p = prefs(context)
+        if (p.getString(KEY_LAST_NOTIFIED_UPDATE_TAG, "") == clean) return false
+        p.edit().putString(KEY_LAST_NOTIFIED_UPDATE_TAG, clean).apply()
+        return true
+    }
+
+    fun claimReadyNotification(context: Context, tag: String): Boolean {
+        val clean = tag.trim()
+        if (clean.isEmpty()) return false
+        val p = prefs(context)
+        if (p.getString(KEY_LAST_NOTIFIED_READY_TAG, "") == clean) return false
+        p.edit().putString(KEY_LAST_NOTIFIED_READY_TAG, clean).apply()
+        return true
+    }
+
+    fun claimUpdatePrompt(context: Context, tag: String): Boolean {
+        val clean = tag.trim()
+        if (clean.isEmpty()) return false
+        val p = prefs(context)
+        if (p.getString(KEY_LAST_PROMPTED_UPDATE_TAG, "") == clean) return false
+        p.edit().putString(KEY_LAST_PROMPTED_UPDATE_TAG, clean).apply()
+        return true
+    }
+
+    fun claimReadyPrompt(context: Context, tag: String): Boolean {
+        val clean = tag.trim()
+        if (clean.isEmpty()) return false
+        val p = prefs(context)
+        if (p.getString(KEY_LAST_PROMPTED_READY_TAG, "") == clean) return false
+        p.edit().putString(KEY_LAST_PROMPTED_READY_TAG, clean).apply()
+        return true
+    }
+
+    fun claimPlayNotification(context: Context, versionCode: Int): Boolean {
+        val p = prefs(context)
+        if (p.getInt(KEY_LAST_NOTIFIED_PLAY_CODE, -1) == versionCode) return false
+        p.edit().putInt(KEY_LAST_NOTIFIED_PLAY_CODE, versionCode).apply()
+        return true
+    }
+
+    fun claimPlayPrompt(context: Context, versionCode: Int): Boolean {
+        val p = prefs(context)
+        if (p.getInt(KEY_LAST_PROMPTED_PLAY_CODE, -1) == versionCode) return false
+        p.edit().putInt(KEY_LAST_PROMPTED_PLAY_CODE, versionCode).apply()
+        return true
+    }
+}
 
 class UpdatePreferences(private val context: Context) {
     private val autoCheckKey = booleanPreferencesKey("auto_check_enabled")
@@ -167,7 +239,10 @@ sealed interface AppUpdateUiState {
     data class DownloadedToDevice(
         val fileName: String,
         val tagName: String,
-        val sizeBytes: Long
+        val sizeBytes: Long,
+        val downloadId: Long = -1L,
+        val apkDownloadUrl: String? = null,
+        val releaseUrl: String = ""
     ) : AppUpdateUiState
 
     data object Installing : AppUpdateUiState
@@ -345,9 +420,150 @@ class JimkuAppUpdateController(private val context: Context) {
     private var pendingUpdateInfo: AppUpdateInfo? = null
     private var listenerRegistered = false
     private var downloadPollJob: Job? = null
+    private var autoStartedTagThisSession: String? = null
+    private val prefs get() = appContext.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val state: StateFlow<AppUpdateUiState> = _state.asStateFlow()
+
+    fun isDownloadOrReadyActive(): Boolean {
+        val current = _state.value
+        return current is AppUpdateUiState.Downloading && !current.isPreviewAnimation ||
+            current is AppUpdateUiState.DownloadedToDevice ||
+            (current is AppUpdateUiState.ReadyToInstall && !current.isPreviewAnimation) ||
+            current is AppUpdateUiState.Installing
+    }
+
+    private fun saveDownloadedRecord(
+        downloadId: Long,
+        tagName: String,
+        fileName: String,
+        sizeBytes: Long,
+        apkDownloadUrl: String?,
+        releaseUrl: String
+    ) {
+        prefs.edit()
+            .putLong(KEY_LAST_DOWNLOAD_ID, downloadId)
+            .putString(KEY_LAST_DOWNLOAD_TAG, tagName)
+            .putString(KEY_LAST_DOWNLOAD_FILE, fileName)
+            .putLong(KEY_LAST_DOWNLOAD_SIZE, sizeBytes)
+            .putString(KEY_LAST_DOWNLOAD_URL, apkDownloadUrl.orEmpty())
+            .putString(KEY_LAST_DOWNLOAD_RELEASE_URL, releaseUrl)
+            .apply()
+    }
+
+    private fun clearDownloadedRecord() {
+        prefs.edit()
+            .remove(KEY_LAST_DOWNLOAD_ID)
+            .remove(KEY_LAST_DOWNLOAD_TAG)
+            .remove(KEY_LAST_DOWNLOAD_FILE)
+            .remove(KEY_LAST_DOWNLOAD_SIZE)
+            .remove(KEY_LAST_DOWNLOAD_URL)
+            .remove(KEY_LAST_DOWNLOAD_RELEASE_URL)
+            .apply()
+    }
+
+    private fun findExistingCompletedDownload(safeName: String, tagName: String): Pair<Long, Long>? {
+        val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return null
+        return try {
+            dm.query(DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_SUCCESSFUL))?.use { c ->
+                val idIdx = c.getColumnIndex(DownloadManager.COLUMN_ID)
+                val titleIdx = c.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                val localUriIdx = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                val totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val soFarIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                val basePrefix = safeName.removeSuffix(".apk")
+                while (c.moveToNext()) {
+                    val id = if (idIdx >= 0) c.getLong(idIdx) else -1L
+                    val title = if (titleIdx >= 0) c.getString(titleIdx).orEmpty() else ""
+                    val localUri = if (localUriIdx >= 0) c.getString(localUriIdx).orEmpty() else ""
+                    val total = if (totalIdx >= 0) c.getLong(totalIdx).coerceAtLeast(0L) else 0L
+                    val soFar = if (soFarIdx >= 0) c.getLong(soFarIdx).coerceAtLeast(0L) else 0L
+                    val bytes = maxOf(total, soFar)
+                    val matchesName = localUri.contains(basePrefix, ignoreCase = true) ||
+                        title.contains(tagName, ignoreCase = true)
+                    if (id > 0L && matchesName && bytes >= MIN_VALID_APK_BYTES) {
+                        return id to bytes
+                    }
+                }
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun queryDownloadSuccessBytes(downloadId: Long): Long? {
+        if (downloadId <= 0L) return null
+        val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return null
+        return try {
+            dm.query(DownloadManager.Query().setFilterById(downloadId))?.use { c ->
+                if (!c.moveToFirst()) return null
+                val statusIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                val status = if (statusIdx >= 0) c.getInt(statusIdx) else DownloadManager.STATUS_FAILED
+                if (status != DownloadManager.STATUS_SUCCESSFUL) return null
+                val totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val soFarIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                val total = if (totalIdx >= 0) c.getLong(totalIdx).coerceAtLeast(0L) else 0L
+                val soFar = if (soFarIdx >= 0) c.getLong(soFarIdx).coerceAtLeast(0L) else 0L
+                val bytes = maxOf(total, soFar)
+                if (bytes >= MIN_VALID_APK_BYTES) bytes else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isTagNewerThanInstalled(tagName: String): Boolean {
+        val buildCodeRegex = Regex("-b(\\d+)", RegexOption.IGNORE_CASE)
+        val semverRegex = Regex("(\\d+(?:\\.\\d+)+)")
+        val remoteCode = buildCodeRegex.find(tagName)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        if (remoteCode != null && remoteCode != BuildConfig.VERSION_CODE) {
+            return remoteCode > BuildConfig.VERSION_CODE
+        }
+        val remoteName = semverRegex.find(tagName)?.groupValues?.getOrNull(1)
+        if (remoteName != null) {
+            val a = remoteName.split(".").mapNotNull { it.toIntOrNull() }
+            val b = BuildConfig.VERSION_NAME.split(".").mapNotNull { it.toIntOrNull() }
+            for (i in 0 until maxOf(a.size, b.size)) {
+                val va = a.getOrElse(i) { 0 }
+                val vb = b.getOrElse(i) { 0 }
+                if (va != vb) return va > vb
+            }
+        }
+        return false
+    }
+
+    /**
+     * Restores a previously completed APK download after process recreation or returning from
+     * Android Package Installer / Downloads, preventing the UI from flashing back to 0%.
+     */
+    fun restorePersistedDownloadIfValid(): Boolean {
+        val savedId = prefs.getLong(KEY_LAST_DOWNLOAD_ID, -1L)
+        val savedTag = prefs.getString(KEY_LAST_DOWNLOAD_TAG, "").orEmpty()
+        val savedFile = prefs.getString(KEY_LAST_DOWNLOAD_FILE, "").orEmpty()
+        if (savedId <= 0L || savedTag.isEmpty() || savedFile.isEmpty()) return false
+        if (!isTagNewerThanInstalled(savedTag)) {
+            clearDownloadedRecord()
+            return false
+        }
+        val validBytes = queryDownloadSuccessBytes(savedId)
+        if (validBytes == null) {
+            clearDownloadedRecord()
+            return false
+        }
+        val savedUrl = prefs.getString(KEY_LAST_DOWNLOAD_URL, "").orEmpty().ifBlank { null }
+        val savedReleaseUrl = prefs.getString(KEY_LAST_DOWNLOAD_RELEASE_URL, "").orEmpty()
+        _state.value = AppUpdateUiState.DownloadedToDevice(
+            fileName = savedFile,
+            tagName = savedTag,
+            sizeBytes = validBytes,
+            downloadId = savedId,
+            apkDownloadUrl = savedUrl,
+            releaseUrl = savedReleaseUrl
+        )
+        return true
+    }
 
     private val installStateListener = InstallStateUpdatedListener { installState ->
         when (installState.installStatus()) {
@@ -430,7 +646,8 @@ class JimkuAppUpdateController(private val context: Context) {
 
     private fun checkGitHubFallback(
         playConnected: Boolean,
-        githubRepoOverride: String?
+        githubRepoOverride: String?,
+        autoStartSilentDownload: Boolean = false
     ) {
         val repo = GitHubReleaseChecker.resolveEffectiveRepo(appContext, githubRepoOverride)
         if (repo.isEmpty()) {
@@ -451,6 +668,42 @@ class JimkuAppUpdateController(private val context: Context) {
         scope.launch {
             val release = GitHubReleaseChecker.fetchLatestRelease(repo)
             if (release != null && release.isNewer) {
+                // Reuse already-downloaded APK for this exact release tag instead of creating -1/-2/-3 duplicates.
+                val safeCandidateName = release.apkFileName
+                    ?.trim()
+                    ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    ?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+                    ?: "jimku-polam-${release.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk"
+                val savedId = prefs.getLong(KEY_LAST_DOWNLOAD_ID, -1L)
+                val savedTag = prefs.getString(KEY_LAST_DOWNLOAD_TAG, "").orEmpty()
+                val savedFile = prefs.getString(KEY_LAST_DOWNLOAD_FILE, "").orEmpty()
+                val existingPair = when {
+                    savedTag == release.tagName && savedId > 0L && savedFile.isNotEmpty() -> {
+                        queryDownloadSuccessBytes(savedId)?.let { savedId to it }
+                    }
+                    else -> findExistingCompletedDownload(safeCandidateName, release.tagName)
+                }
+                if (existingPair != null) {
+                    val (existingId, existingBytes) = existingPair
+                    val resolvedFile = savedFile.ifBlank { safeCandidateName }
+                    saveDownloadedRecord(
+                        downloadId = existingId,
+                        tagName = release.tagName,
+                        fileName = resolvedFile,
+                        sizeBytes = existingBytes,
+                        apkDownloadUrl = release.apkDownloadUrl,
+                        releaseUrl = release.releaseUrl
+                    )
+                    _state.value = AppUpdateUiState.DownloadedToDevice(
+                        fileName = resolvedFile,
+                        tagName = release.tagName,
+                        sizeBytes = existingBytes,
+                        downloadId = existingId,
+                        apkDownloadUrl = release.apkDownloadUrl,
+                        releaseUrl = release.releaseUrl
+                    )
+                    return@launch
+                }
                 _state.value = AppUpdateUiState.GitHubUpdateAvailable(
                     repo = release.repo,
                     tagName = release.tagName,
@@ -463,7 +716,21 @@ class JimkuAppUpdateController(private val context: Context) {
                     apkFileName = release.apkFileName,
                     apkSizeBytes = release.apkSizeBytes
                 )
+                if (autoStartSilentDownload &&
+                    !release.apkDownloadUrl.isNullOrBlank() &&
+                    autoStartedTagThisSession != release.tagName
+                ) {
+                    autoStartedTagThisSession = release.tagName
+                    startInAppApkDownload(
+                        apkDownloadUrl = release.apkDownloadUrl,
+                        apkFileName = release.apkFileName,
+                        tagName = release.tagName,
+                        releaseUrl = release.releaseUrl,
+                        bypassExisting = false
+                    )
+                }
             } else if (release != null) {
+                clearDownloadedRecord()
                 _state.value = AppUpdateUiState.UpToDate(
                     versionName = BuildConfig.VERSION_NAME,
                     versionCode = BuildConfig.VERSION_CODE,
@@ -490,12 +757,25 @@ class JimkuAppUpdateController(private val context: Context) {
         launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
         githubRepoOverride: String? = null,
         usePlayStore: Boolean = false,
+        autoStartSilentDownload: Boolean = autoStartFlexible,
+        forceCheck: Boolean = false,
         onPlayUnavailable: ((String) -> Unit)? = null
     ) {
+        // Do not wipe an in-progress or already-completed download when resuming from Package Installer.
+        if (!forceCheck && isDownloadOrReadyActive()) {
+            return
+        }
+        if (!forceCheck && restorePersistedDownloadIfValid()) {
+            return
+        }
         _state.value = AppUpdateUiState.Checking
         // Direct release channel mode: check published releases immediately without Play Store blocking.
         if (!usePlayStore) {
-            checkGitHubFallback(playConnected = false, githubRepoOverride = githubRepoOverride)
+            checkGitHubFallback(
+                playConnected = false,
+                githubRepoOverride = githubRepoOverride,
+                autoStartSilentDownload = autoStartSilentDownload
+            )
             return
         }
         val task = try {
@@ -627,7 +907,9 @@ class JimkuAppUpdateController(private val context: Context) {
     fun startInAppApkDownload(
         apkDownloadUrl: String?,
         apkFileName: String?,
-        tagName: String
+        tagName: String,
+        releaseUrl: String = "",
+        bypassExisting: Boolean = false
     ): Boolean {
         val url = apkDownloadUrl?.trim().orEmpty()
         val isTrusted = url.startsWith("https://github.com/") ||
@@ -639,26 +921,62 @@ class JimkuAppUpdateController(private val context: Context) {
             )
             return false
         }
+        val safeName = apkFileName
+            ?.trim()
+            ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            ?.takeIf { it.endsWith(".apk", ignoreCase = true) }
+            ?: "jimku-polam-${tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk"
+        if (!bypassExisting) {
+            val savedId = prefs.getLong(KEY_LAST_DOWNLOAD_ID, -1L)
+            val savedTag = prefs.getString(KEY_LAST_DOWNLOAD_TAG, "").orEmpty()
+            val savedFile = prefs.getString(KEY_LAST_DOWNLOAD_FILE, "").orEmpty()
+            val existingPair = when {
+                savedTag == tagName && savedId > 0L && savedFile.isNotEmpty() -> {
+                    queryDownloadSuccessBytes(savedId)?.let { savedId to it }
+                }
+                else -> findExistingCompletedDownload(safeName, tagName)
+            }
+            if (existingPair != null) {
+                val (existingId, existingBytes) = existingPair
+                val resolvedFile = savedFile.ifBlank { safeName }
+                saveDownloadedRecord(
+                    downloadId = existingId,
+                    tagName = tagName,
+                    fileName = resolvedFile,
+                    sizeBytes = existingBytes,
+                    apkDownloadUrl = url,
+                    releaseUrl = releaseUrl
+                )
+                _state.value = AppUpdateUiState.DownloadedToDevice(
+                    fileName = resolvedFile,
+                    tagName = tagName,
+                    sizeBytes = existingBytes,
+                    downloadId = existingId,
+                    apkDownloadUrl = url,
+                    releaseUrl = releaseUrl
+                )
+                return true
+            }
+        }
         val dm = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: run {
             _state.value = AppUpdateUiState.Error(
                 message = "Download service is unavailable on this device."
             )
             return false
         }
-        val safeName = apkFileName
-            ?.trim()
-            ?.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            ?.takeIf { it.endsWith(".apk", ignoreCase = true) }
-            ?: "jimku-polam-${tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk"
 
         return try {
             val request = DownloadManager.Request(Uri.parse(url)).apply {
                 setTitle("Jimku Polam $tagName")
                 setDescription("Downloading update in background...")
+                setMimeType("application/vnd.android.package-archive")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
                 setAllowedOverMetered(true)
                 setAllowedOverRoaming(false)
+            }
+            if (bypassExisting) {
+                clearDownloadedRecord()
             }
             val downloadId = dm.enqueue(request)
             _state.value = AppUpdateUiState.Downloading(
@@ -682,22 +1000,44 @@ class JimkuAppUpdateController(private val context: Context) {
                             val statusIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
                             val soFarIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
                             val totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                            val reasonIdx = c.getColumnIndex(DownloadManager.COLUMN_REASON)
                             val status = if (statusIdx >= 0) c.getInt(statusIdx) else DownloadManager.STATUS_PENDING
                             val soFar = if (soFarIdx >= 0) c.getLong(soFarIdx).coerceAtLeast(0L) else 0L
                             val total = if (totalIdx >= 0) c.getLong(totalIdx).coerceAtLeast(0L) else 0L
                             when (status) {
                                 DownloadManager.STATUS_SUCCESSFUL -> {
                                     finished = true
-                                    _state.value = AppUpdateUiState.DownloadedToDevice(
-                                        fileName = safeName,
-                                        tagName = tagName,
-                                        sizeBytes = if (total > 0L) total else soFar
-                                    )
+                                    val finalBytes = if (total > 0L) total else soFar
+                                    if (finalBytes >= MIN_VALID_APK_BYTES) {
+                                        saveDownloadedRecord(
+                                            downloadId = downloadId,
+                                            tagName = tagName,
+                                            fileName = safeName,
+                                            sizeBytes = finalBytes,
+                                            apkDownloadUrl = url,
+                                            releaseUrl = releaseUrl
+                                        )
+                                        _state.value = AppUpdateUiState.DownloadedToDevice(
+                                            fileName = safeName,
+                                            tagName = tagName,
+                                            sizeBytes = finalBytes,
+                                            downloadId = downloadId,
+                                            apkDownloadUrl = url,
+                                            releaseUrl = releaseUrl
+                                        )
+                                    } else {
+                                        clearDownloadedRecord()
+                                        _state.value = AppUpdateUiState.Error(
+                                            message = "Downloaded file for $tagName looks incomplete (${finalBytes / 1024} KB). Open the release in your browser to download directly."
+                                        )
+                                    }
                                 }
                                 DownloadManager.STATUS_FAILED -> {
                                     finished = true
+                                    val reason = if (reasonIdx >= 0) c.getInt(reasonIdx) else -1
+                                    clearDownloadedRecord()
                                     _state.value = AppUpdateUiState.Error(
-                                        message = "Download failed for $tagName. Check your internet connection and tap Check Again."
+                                        message = "Download failed for $tagName (code $reason). Check your internet connection or download from your browser."
                                     )
                                 }
                                 DownloadManager.STATUS_RUNNING -> {

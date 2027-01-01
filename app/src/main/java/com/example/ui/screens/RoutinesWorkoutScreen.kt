@@ -729,25 +729,57 @@ private fun ActiveWorkoutView(
         )
         Spacer(Modifier.height(8.dp))
 
-        val groupedExercises = remember(state.sets) {
-            state.sets
+        val groupedBySection = remember(state.sets, state.focusArea) {
+            val groupedExercises = state.sets
                 .mapIndexed { originalIndex, set -> originalIndex to set }
                 .groupBy { it.second.exerciseId }
                 .entries
                 .toList()
+            val buckets = groupedExercises.groupBy { entry ->
+                val exObj = ExerciseCatalog.byId(entry.value.first().second.exerciseId)
+                    ?: sampleExerciseForFocus(state.focusArea)
+                muscleSectionFor(exObj)
+            }
+            orderedMuscleSections.mapNotNull { section ->
+                buckets[section]?.takeIf { it.isNotEmpty() }?.let { section to it }
+            }
         }
+        val showSectionHeaders = groupedBySection.size > 1
 
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(groupedExercises, key = { it.key }) { (_, indexedSets) ->
-                val firstSet = indexedSets.first().second
-                val completedInGroup = indexedSets.count { it.second.done }
-                val allGroupDone = completedInGroup == indexedSets.size
-                val exObj = remember(firstSet.exerciseId, state.focusArea) {
-                    ExerciseCatalog.byId(firstSet.exerciseId) ?: sampleExerciseForFocus(state.focusArea)
+            groupedBySection.forEach { (section, sectionEntries) ->
+                if (showSectionHeaders) {
+                    item(key = "active_section_$section") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 0.dp, start = 2.dp, end = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = section,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White.copy(alpha = 0.90f)
+                            )
+                            GlassPillTag(
+                                text = "${sectionEntries.size}",
+                                containerColor = Color(0x451D2630),
+                                contentColor = Color.White.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
                 }
+                items(sectionEntries, key = { it.key }) { (_, indexedSets) ->
+                    val firstSet = indexedSets.first().second
+                    val completedInGroup = indexedSets.count { it.second.done }
+                    val allGroupDone = completedInGroup == indexedSets.size
+                    val exObj = remember(firstSet.exerciseId, state.focusArea) {
+                        ExerciseCatalog.byId(firstSet.exerciseId) ?: sampleExerciseForFocus(state.focusArea)
+                    }
 
                 IronCard(
                     borderColor = if (allGroupDone) GlassEmerald.copy(alpha = 0.6f) else FrostedBorder,
@@ -860,6 +892,7 @@ private fun ActiveWorkoutView(
                     }
                 }
             }
+            }
         }
 
         Spacer(Modifier.height(10.dp))
@@ -951,24 +984,40 @@ private fun CreateRoutineDialog(
                 }
                 OutlinedTextField(rest, { rest = it }, label = { Text("Rest (seconds)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 Text("Select exercises (${selectedIds.size}):", style = MaterialTheme.typography.labelSmall)
-                LazyColumn(modifier = Modifier.height(160.dp)) {
-                    items(ExerciseCatalog.exercises, key = { it.id }) { ex ->
-                        val checked = ex.id in selectedIds
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (checked && selectedIds.size > 1) selectedIds.remove(ex.id)
-                                    else if (!checked) selectedIds.add(ex.id)
-                                }
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = {
-                                if (it) selectedIds.add(ex.id) else if (selectedIds.size > 1) selectedIds.remove(ex.id)
-                            })
-                            ExerciseMiniSample(exercise = ex, size = 38.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text(ex.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                val pickerSections = remember {
+                    val buckets = ExerciseCatalog.exercises.groupBy { muscleSectionFor(it) }
+                    orderedMuscleSections.mapNotNull { section ->
+                        buckets[section]?.takeIf { it.isNotEmpty() }?.let { section to it }
+                    }
+                }
+                LazyColumn(modifier = Modifier.height(180.dp)) {
+                    pickerSections.forEach { (section, sectionExercises) ->
+                        item(key = "picker_header_$section") {
+                            Text(
+                                text = "$section (${sectionExercises.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = GlassBlue,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            )
+                        }
+                        items(sectionExercises, key = { it.id }) { ex ->
+                            val checked = ex.id in selectedIds
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (checked && selectedIds.size > 1) selectedIds.remove(ex.id)
+                                        else if (!checked) selectedIds.add(ex.id)
+                                    }
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = {
+                                    if (it) selectedIds.add(ex.id) else if (selectedIds.size > 1) selectedIds.remove(ex.id)
+                                })
+                                ExerciseMiniSample(exercise = ex, size = 38.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(ex.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                            }
                         }
                     }
                 }

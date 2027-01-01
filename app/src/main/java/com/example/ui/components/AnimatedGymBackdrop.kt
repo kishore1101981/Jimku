@@ -1,7 +1,7 @@
 package com.example.ui.components
 
-import android.media.AudioAttributes
-import android.media.MediaPlayer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -221,10 +221,18 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+private val gymMotivationalLines = listOf(
+    "Show up, lock in your form, and earn today's session.",
+    "Discipline beats motivation. One controlled rep at a time.",
+    "Respect the iron. Focus on breathing, tempo, and control.",
+    "Consistency builds real strength. Make this hour count.",
+    "Good posture, clean reps, steady progress. Let's get to work.",
+    "Stronger than yesterday starts with the very next set."
+)
+
 /**
- * Full-screen realistic gym opening video paired with our 16-second exercise phonk
- * intro track, glowing Jimku Polam icon, random-language meaning card, mute toggle,
- * and instant Skip control.
+ * Full-screen realistic gym opening video paired with a calm motivational spoken cue,
+ * frosted Jimku Polam emblem, random-language meaning card, audio toggle, and Skip control.
  */
 @Composable
 fun IronCoreGlowSplash(
@@ -237,70 +245,55 @@ fun IronCoreGlowSplash(
     val isPreview = LocalInspectionMode.current
     val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
     val greeting = remember { JimkuMeaningCatalog.randomGreeting() }
+    val dailyQuote = remember { gymMotivationalLines.random() }
     var muted by remember { mutableStateOf(false) }
     var introProgress by remember { mutableFloatStateOf(0f) }
 
-    val introDurationMs = 16_000L
+    val introDurationMs = 9_000L
 
-    // Dedicated MediaPlayer for the 16-second drift-phonk gym intro music
-    val phonkPlayer = remember {
+    // Calm, on-device spoken motivational gym cue (no loud phonk music or sound effects)
+    var ttsReady by remember { mutableStateOf(false) }
+    val tts = remember {
         if (isPreview) null
         else {
-            val afd = try {
-                context.resources.openRawResourceFd(ExerciseVideoAssets.openingPhonkAudioResId)
-            } catch (_: Exception) {
-                null
-            }
-            if (afd == null) null
-            else {
-                MediaPlayer().apply {
-                    try {
-                        setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build()
-                        )
-                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                        afd.close()
-                        isLooping = false
-                        setVolume(0.95f, 0.95f)
-                        setOnCompletionListener { onFinished() }
-                        prepare()
-                        start()
-                    } catch (_: Exception) {
-                        try { afd.close() } catch (_: Exception) {}
-                        try { release() } catch (_: Exception) {}
-                    }
+            var instance: TextToSpeech? = null
+            instance = TextToSpeech(context.applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    instance?.language = Locale.US
+                    instance?.setSpeechRate(0.92f)
+                    instance?.setPitch(0.95f)
+                    ttsReady = true
                 }
             }
+            instance
         }
     }
 
-    LaunchedEffect(muted, phonkPlayer) {
-        val vol = if (muted) 0f else 0.95f
-        try {
-            phonkPlayer?.setVolume(vol, vol)
-        } catch (_: Exception) {
-        }
-    }
-
-    DisposableEffect(lifecycleOwner, phonkPlayer) {
-        val observer = LifecycleEventObserver { _, event ->
+    LaunchedEffect(ttsReady, muted, dailyQuote) {
+        if (ttsReady && !muted) {
             try {
-                when (event) {
-                    Lifecycle.Event.ON_PAUSE -> phonkPlayer?.takeIf { it.isPlaying }?.pause()
-                    Lifecycle.Event.ON_RESUME -> phonkPlayer?.let { if (!it.isPlaying) it.start() }
-                    else -> Unit
-                }
+                tts?.speak(dailyQuote, TextToSpeech.QUEUE_FLUSH, null, "jimku_intro_quote")
             } catch (_: Exception) {
+            }
+        } else if (muted) {
+            try {
+                tts?.stop()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, tts) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                try { tts?.stop() } catch (_: Exception) {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            try { phonkPlayer?.stop() } catch (_: Exception) {}
-            try { phonkPlayer?.release() } catch (_: Exception) {}
+            try { tts?.stop() } catch (_: Exception) {}
+            try { tts?.shutdown() } catch (_: Exception) {}
         }
     }
 
@@ -415,7 +408,7 @@ fun IronCoreGlowSplash(
                             )
                             Spacer(Modifier.width(3.dp))
                             Text(
-                                text = if (muted) "Audio muted" else "Intro reel",
+                                text = if (muted) "Voice muted" else "Daily focus",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = FrostedWhite.copy(alpha = 0.72f)
                             )
@@ -518,6 +511,12 @@ fun IronCoreGlowSplash(
                             textAlign = TextAlign.Center
                         )
                     }
+                    Text(
+                        text = "\"$dailyQuote\"",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FrostedWhite.copy(alpha = 0.88f),
+                        textAlign = TextAlign.Center
+                    )
                 }
 
                 // Subtle frosted progress track

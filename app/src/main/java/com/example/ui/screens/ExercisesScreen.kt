@@ -64,6 +64,7 @@ import com.example.data.Exercise
 import com.example.data.ExerciseCatalog
 import com.example.data.ExerciseCategory
 import com.example.data.FocusArea
+import com.example.ui.components.BiomechanicsMotionGuide
 import com.example.ui.components.CelebrationData
 import com.example.ui.components.CelebrationMessages
 import com.example.ui.components.GlassPillTag
@@ -80,6 +81,36 @@ import com.example.ui.theme.GlassRose
 import com.example.ui.theme.IronSurface
 import com.example.ui.theme.OnGlassPearl
 
+val orderedMuscleSections = listOf(
+    "Chest",
+    "Shoulders",
+    "Lats",
+    "Back",
+    "Arms",
+    "Squats",
+    "Legs",
+    "Core & Abs",
+    "Full Body & Cardio"
+)
+
+fun muscleSectionFor(ex: Exercise): String {
+    val name = ex.name.lowercase()
+    val primary = ex.primaryMuscles.lowercase()
+    return when {
+        name.contains("lat") || name.contains("pulldown") || name.contains("pull-up") ||
+            name.contains("pullup") || name.contains("chin-up") || name.contains("pullover") ||
+            (ex.focusArea == FocusArea.BACK && primary.contains("lat")) -> "Lats"
+        name.contains("squat") -> "Squats"
+        ex.focusArea == FocusArea.CHEST -> "Chest"
+        ex.focusArea == FocusArea.SHOULDERS -> "Shoulders"
+        ex.focusArea == FocusArea.BACK -> "Back"
+        ex.focusArea == FocusArea.ARMS -> "Arms"
+        ex.focusArea == FocusArea.LEGS -> "Legs"
+        ex.focusArea == FocusArea.ABS -> "Core & Abs"
+        else -> "Full Body & Cardio"
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExercisesScreen(
@@ -87,17 +118,24 @@ fun ExercisesScreen(
     onExerciseCompleted: (Exercise) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
-    var selectedFocus by remember { mutableStateOf<FocusArea?>(null) }
+    var selectedSection by remember { mutableStateOf<String?>(null) }
     var selectedLevel by remember { mutableStateOf<DifficultyLevel?>(null) }
     var detailExercise by remember { mutableStateOf<Exercise?>(null) }
     var celebrationData by remember { mutableStateOf<CelebrationData?>(null) }
     var nextExerciseTarget by remember { mutableStateOf<Exercise?>(null) }
 
-    val filtered = remember(query, selectedFocus, selectedLevel) {
+    val filtered = remember(query, selectedSection, selectedLevel) {
         ExerciseCatalog.exercises.filter { ex ->
-            (selectedFocus == null || ex.focusArea == selectedFocus) &&
+            (selectedSection == null || muscleSectionFor(ex) == selectedSection) &&
                 (selectedLevel == null || ex.level == selectedLevel) &&
                 (query.isBlank() || ex.name.contains(query, true) || ex.primaryMuscles.contains(query, true) || ex.equipment.contains(query, true))
+        }
+    }
+
+    val groupedBySection = remember(filtered) {
+        val buckets = filtered.groupBy { muscleSectionFor(it) }
+        orderedMuscleSections.mapNotNull { section ->
+            buckets[section]?.takeIf { it.isNotEmpty() }?.let { section to it }
         }
     }
 
@@ -137,7 +175,7 @@ fun ExercisesScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // Focus area chips
+        // Muscle section chips (Chest, Shoulders, Lats, Back, Arms, Squats, Legs, Core & Abs, Cardio)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -145,19 +183,19 @@ fun ExercisesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterChip(
-                selected = selectedFocus == null,
-                onClick = { selectedFocus = null },
-                label = { Text("All Areas") },
+                selected = selectedSection == null,
+                onClick = { selectedSection = null },
+                label = { Text("All Groups") },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = GlassBlue,
                     selectedLabelColor = Color.White
                 )
             )
-            FocusArea.entries.forEach { area ->
+            orderedMuscleSections.forEach { section ->
                 FilterChip(
-                    selected = selectedFocus == area,
-                    onClick = { selectedFocus = if (selectedFocus == area) null else area },
-                    label = { Text(area.label) },
+                    selected = selectedSection == section,
+                    onClick = { selectedSection = if (selectedSection == section) null else section },
+                    label = { Text(section) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = GlassBlue,
                         selectedLabelColor = Color.White
@@ -197,70 +235,92 @@ fun ExercisesScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Glass Cards mirroring the exact reference poster-left + semantic pills-right layout
+        // Grouped Muscle Sections (Chest, Shoulders, Lats, Back, Arms, Squats, Legs, etc.)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(filtered, key = { it.id }) { ex ->
-                val levelColor = when (ex.level) {
-                    DifficultyLevel.BEGINNER -> GlassEmerald
-                    DifficultyLevel.INTERMEDIATE -> GlassAmber
-                    DifficultyLevel.ADVANCED -> GlassRose
-                }
-                IronCard(
-                    containerColor = Color(0x3D26313B),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { detailExercise = ex }
-                        .testTag("exercise_card_${ex.id}")
-                ) {
+            groupedBySection.forEach { (section, sectionExercises) ->
+                item(key = "section_header_$section") {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 2.dp, start = 2.dp, end = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RealisticExerciseThumbnail(
-                            anim = ex.anim,
-                            accentColor = if (ex.category == ExerciseCategory.CARDIO) GlassEmerald else GlassBlue,
-                            contentDescription = "${ex.name} form video thumbnail",
-                            modifier = Modifier
-                                .width(88.dp)
-                                .height(112.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+                        Text(
+                            text = section,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White
                         )
-                        Spacer(Modifier.width(14.dp))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        GlassPillTag(
+                            text = "${sectionExercises.size}",
+                            containerColor = Color(0x451D2630),
+                            contentColor = Color.White.copy(alpha = 0.88f)
+                        )
+                    }
+                }
+                items(sectionExercises, key = { it.id }) { ex ->
+                    val levelColor = when (ex.level) {
+                        DifficultyLevel.BEGINNER -> GlassEmerald
+                        DifficultyLevel.INTERMEDIATE -> GlassAmber
+                        DifficultyLevel.ADVANCED -> GlassRose
+                    }
+                    IronCard(
+                        containerColor = Color(0x3D26313B),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { detailExercise = ex }
+                            .testTag("exercise_card_${ex.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = ex.name,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Color.White,
-                                maxLines = 1
+                            RealisticExerciseThumbnail(
+                                anim = ex.anim,
+                                accentColor = if (ex.category == ExerciseCategory.CARDIO) GlassEmerald else GlassBlue,
+                                contentDescription = "${ex.name} form video thumbnail",
+                                modifier = Modifier
+                                    .width(88.dp)
+                                    .height(112.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
                             )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Spacer(Modifier.width(14.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                GlassPillTag(ex.focusArea.label, GlassBlue, Color.White)
-                                GlassPillTag(ex.level.label, levelColor, Color.White)
+                                Text(
+                                    text = ex.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    GlassPillTag(section, GlassBlue, Color.White)
+                                    GlassPillTag(ex.level.label, levelColor, Color.White)
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    GlassPillTag("${ex.defaultSets}×${ex.defaultReps}", GlassPearl, OnGlassPearl)
+                                    GlassPillTag(ex.equipment, Color(0x30FFFFFF), Color.White)
+                                }
+                                Text(
+                                    text = ex.primaryMuscles,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
                             }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                GlassPillTag("${ex.defaultSets}×${ex.defaultReps}", GlassPearl, OnGlassPearl)
-                                GlassPillTag(ex.equipment, Color(0x30FFFFFF), Color.White)
-                            }
-                            Text(
-                                text = ex.primaryMuscles,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
                         }
                     }
                 }
@@ -272,6 +332,7 @@ fun ExercisesScreen(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var playing by remember { mutableStateOf(true) }
         var speed by remember { mutableFloatStateOf(1f) }
+        var showVideoClip by remember { mutableStateOf(false) }
         var showPrDialog by remember { mutableStateOf(false) }
 
         ModalBottomSheet(
@@ -287,23 +348,70 @@ fun ExercisesScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GlassPillTag(ex.focusArea.label, GlassBlue, Color.White)
+                    GlassPillTag(muscleSectionFor(ex), GlassBlue, Color.White)
                     GlassPillTag(ex.category.label, GlassPearl, OnGlassPearl)
                     GlassPillTag(ex.level.label, GlassEmerald, Color.White)
                 }
                 Text(text = ex.name, style = MaterialTheme.typography.displayMedium, color = Color.White)
 
-                RealisticExerciseVideoGuide(
-                    anim = ex.anim,
-                    playing = playing,
-                    speedMultiplier = speed,
-                    accentColor = GlassBlue,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(20.dp))
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !showVideoClip,
+                        onClick = { showVideoClip = false },
+                        label = { Text("Form Diagram") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GlassBlue,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                    FilterChip(
+                        selected = showVideoClip,
+                        onClick = { showVideoClip = true },
+                        label = { Text("Video Clip") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = GlassBlue,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                }
+
+                if (showVideoClip) {
+                    RealisticExerciseVideoGuide(
+                        anim = ex.anim,
+                        playing = playing,
+                        speedMultiplier = speed,
+                        accentColor = GlassBlue,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(20.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF1A222B))
+                            .border(1.dp, FrostedBorder, RoundedCornerShape(20.dp))
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BiomechanicsMotionGuide(
+                            anim = ex.anim,
+                            playing = playing,
+                            speedMultiplier = speed,
+                            accentColor = GlassBlue,
+                            animated = true,
+                            compact = false,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

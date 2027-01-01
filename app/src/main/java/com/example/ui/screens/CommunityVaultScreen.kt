@@ -923,16 +923,55 @@ private data class ShareChallengeInfo(
     val focusLabel: String,
     val durationDays: Int
 ) {
-    val shareLink: String
-        get() = "https://jimkupolam.app/challenge/${Uri.encode(id)}"
+    val joinCode: String
+        get() = "JIMKU-${id.uppercase().take(12)}"
 
-    fun formattedInviteMessage(): String =
+    fun apkDownloadPageUrl(repo: String): String {
+        val cleanRepo = repo.trim().ifBlank { "kishore1101981/Jimku" }
+        return "https://github.com/$cleanRepo/releases/latest"
+    }
+
+    fun formattedInviteMessage(repo: String): String =
         "Join my Jimku Polam Group Challenge!\n\n" +
             "Challenge: $title\n" +
             "Focus: $focusLabel • $durationDays days\n" +
             "Goal: $targetLabel\n" +
-            "$description\n\n" +
-            "Open invite link: $shareLink"
+            "Join Code: $joinCode\n" +
+            (if (description.isNotBlank()) "$description\n\n" else "\n") +
+            "Download Jimku Polam APK (free):\n${apkDownloadPageUrl(repo)}\n\n" +
+            "Install the app, open Community → Group Challenges, and join \"$title\"."
+}
+
+private fun shareAppApkWithInvite(
+    context: android.content.Context,
+    info: ShareChallengeInfo,
+    repo: String
+): Boolean {
+    return try {
+        val exportDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+        val apkName = "jimku-polam-v${com.example.BuildConfig.VERSION_NAME}.apk"
+        val destFile = java.io.File(exportDir, apkName)
+        java.io.File(context.applicationInfo.sourceDir).copyTo(destFile, overwrite = true)
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            destFile
+        )
+        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "application/vnd.android.package-archive"
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "Jimku Polam Challenge: ${info.title}")
+            putExtra(android.content.Intent.EXTRA_TEXT, info.formattedInviteMessage(repo))
+            clipData = android.content.ClipData.newUri(context.contentResolver, apkName, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(
+            android.content.Intent.createChooser(sendIntent, "Send APK & Challenge Invite")
+        )
+        true
+    } catch (_: Exception) {
+        false
+    }
 }
 
 @Composable
@@ -941,11 +980,19 @@ private fun ChallengeShareDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val effectiveRepo = remember(context) {
+        com.example.data.GitHubReleaseChecker.resolveEffectiveRepo(context)
+            .ifBlank { "kishore1101981/Jimku" }
+    }
+    val apkLink = remember(effectiveRepo, info.id) { info.apkDownloadPageUrl(effectiveRepo) }
+    val inviteText = remember(effectiveRepo, info.id) { info.formattedInviteMessage(effectiveRepo) }
     var copied by remember { mutableStateOf(false) }
+    var apkShareError by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Share Group Challenge") },
+        containerColor = Color(0xFF1E2630),
+        title = { Text("Share Challenge & App", color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -957,33 +1004,48 @@ private fun ChallengeShareDialog(
                 Text(
                     text = "${info.focusLabel} • ${info.durationDays} days • Target: ${info.targetLabel}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = NeonVolt
+                    color = GlassEmerald
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(IronObsidian)
-                        .border(1.dp, SteelCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF141B22))
+                        .border(1.dp, FrostedBorder, RoundedCornerShape(12.dp))
                         .padding(12.dp)
                 ) {
-                    Text(
-                        text = info.shareLink,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SteelCyan
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Join Code: ${info.joinCode}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "APK Download: $apkLink",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GlassBlue
+                        )
+                    }
                 }
                 if (copied) {
                     Text(
-                        text = "Invite link copied to clipboard!",
+                        text = "Invite message & APK link copied.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = NeonVolt
+                        color = GlassEmerald
+                    )
+                }
+                if (apkShareError) {
+                    Text(
+                        text = "Could not attach the APK file directly. Use Share Link below instead.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GlassAmber
                     )
                 }
                 OutlinedButton(
                     onClick = {
                         val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Challenge Invite Link", info.shareLink))
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Challenge Invite & APK Link", inviteText))
                         copied = true
                     },
                     modifier = Modifier
@@ -991,7 +1053,21 @@ private fun ChallengeShareDialog(
                         .height(48.dp)
                         .testTag("challenge_copy_link_btn")
                 ) {
-                    Text("COPY INVITE LINK", fontWeight = FontWeight.Bold)
+                    Text("Copy Invite & APK Link", fontWeight = FontWeight.SemiBold, color = Color.White)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val ok = shareAppApkWithInvite(context, info, effectiveRepo)
+                        apkShareError = !ok
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("challenge_share_apk_btn")
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp), tint = GlassEmerald)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Send App APK + Invite", fontWeight = FontWeight.SemiBold, color = GlassEmerald)
                 }
             }
         },
@@ -1001,26 +1077,26 @@ private fun ChallengeShareDialog(
                     val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(android.content.Intent.EXTRA_SUBJECT, "Join my Jimku Polam Challenge: ${info.title}")
-                        putExtra(android.content.Intent.EXTRA_TEXT, info.formattedInviteMessage())
+                        putExtra(android.content.Intent.EXTRA_TEXT, inviteText)
                     }
                     runCatching {
                         context.startActivity(
-                            android.content.Intent.createChooser(sendIntent, "Share Challenge Invite")
+                            android.content.Intent.createChooser(sendIntent, "Share Challenge & APK Link")
                         )
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("challenge_share_via_apps_btn")
             ) {
                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("SHARE VIA APPS", fontWeight = FontWeight.Bold)
+                Text("Share Link", fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text("Done", color = Color.White.copy(alpha = 0.85f)) }
         }
     )
 }

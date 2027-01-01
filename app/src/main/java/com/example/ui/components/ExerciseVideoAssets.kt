@@ -23,9 +23,6 @@ object ExerciseVideoAssets {
     @RawRes
     val openingMontageVideoResId: Int = R.raw.jimku_intro_video
 
-    @RawRes
-    val openingPhonkAudioResId: Int = R.raw.jimku_phonk_intro
-
     @DrawableRes
     val introPosterResId: Int = R.drawable.ex_poster_anime_intro
 

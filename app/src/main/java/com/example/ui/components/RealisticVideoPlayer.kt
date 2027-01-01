@@ -532,13 +532,17 @@ fun RealisticExerciseThumbnail(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(IronObsidian)
+            .background(Color(0xFF1A222B))
     ) {
-        Image(
-            painter = painterResource(clip.posterResId),
-            contentDescription = contentDescription ?: clip.label,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+        BiomechanicsMotionGuide(
+            anim = anim,
+            playing = false,
+            animated = false,
+            compact = true,
+            accentColor = accentColor,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp)
         )
         Box(
             modifier = Modifier
@@ -546,8 +550,8 @@ fun RealisticExerciseThumbnail(
                 .background(
                     Brush.verticalGradient(
                         0.0f to Color.Transparent,
-                        0.6f to Color.Transparent,
-                        1.0f to IronObsidian.copy(alpha = 0.65f)
+                        0.68f to Color.Transparent,
+                        1.0f to IronObsidian.copy(alpha = 0.50f)
                     )
                 )
         )
@@ -564,7 +568,7 @@ fun RealisticExerciseThumbnail(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = "Play realistic form video",
+                    contentDescription = contentDescription ?: "View ${clip.label} form guide",
                     tint = accentColor,
                     modifier = Modifier.size(14.dp)
                 )
