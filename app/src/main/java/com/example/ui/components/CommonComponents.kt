@@ -433,15 +433,11 @@ fun LiquidGlassSquircleIcon(
     val activePack = iconPackOverride ?: com.example.data.LocalIconPack.current
     val resolvedShape = when (activePack) {
         com.example.data.GymIconPackId.LIQUID_FROST -> RoundedCornerShape(cornerRadius)
-        com.example.data.GymIconPackId.NOTHING_BLACK -> RoundedCornerShape((cornerRadius * 0.92f).coerceAtLeast(8.dp))
         com.example.data.GymIconPackId.COLOR_OS_GLASS -> CircleShape
-        com.example.data.GymIconPackId.NOTHING_REDLINE -> CircleShape
     }
     val glyphTint = when (activePack) {
         com.example.data.GymIconPackId.LIQUID_FROST -> tint
-        com.example.data.GymIconPackId.NOTHING_BLACK -> Color.White
         com.example.data.GymIconPackId.COLOR_OS_GLASS -> if (activeHighlight) Color(0xFF1D5EFF) else tint
-        com.example.data.GymIconPackId.NOTHING_REDLINE -> if (activeHighlight) Color.White else tint
     }
 
     Box(modifier = modifier) {
@@ -475,11 +471,6 @@ fun LiquidGlassSquircleIcon(
                                     shape = resolvedShape
                                 )
                         }
-                        com.example.data.GymIconPackId.NOTHING_BLACK -> {
-                            Modifier
-                                .background(Color(0xFF0E0F12))
-                                .border(1.dp, Color.White.copy(alpha = 0.24f), resolvedShape)
-                        }
                         com.example.data.GymIconPackId.COLOR_OS_GLASS -> {
                             if (activeHighlight) {
                                 Modifier
@@ -499,51 +490,20 @@ fun LiquidGlassSquircleIcon(
                                     .border(1.dp, Color.White.copy(alpha = 0.44f), resolvedShape)
                             }
                         }
-                        com.example.data.GymIconPackId.NOTHING_REDLINE -> {
-                            Modifier
-                                .background(if (activeHighlight) Color(0xFFD71920) else Color(0xFF141517))
-                                .border(
-                                    width = 1.2.dp,
-                                    color = if (activeHighlight) Color(0xFFD71920) else Color.White.copy(alpha = 0.28f),
-                                    shape = resolvedShape
-                                )
-                        }
                     }
                 ),
             contentAlignment = Alignment.Center
         ) {
-            if (activePack == com.example.data.GymIconPackId.NOTHING_BLACK) {
-                // Signature Nothing Black dotted orbital ring around glyph
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val dots = 16
-                    val r = (this.size.minDimension / 2f) - 4.5.dp.toPx()
-                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                    for (i in 0 until dots) {
-                        val angle = (2.0 * kotlin.math.PI * i) / dots
-                        val dx = center.x + (r * kotlin.math.cos(angle)).toFloat()
-                        val dy = center.y + (r * kotlin.math.sin(angle)).toFloat()
-                        drawCircle(
-                            color = Color.White.copy(alpha = if (i % 2 == 0) 0.72f else 0.28f),
-                            radius = 1.15.dp.toPx(),
-                            center = Offset(dx, dy)
-                        )
-                    }
-                }
-            }
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = glyphTint,
-                modifier = Modifier.size(if (activePack == com.example.data.GymIconPackId.NOTHING_BLACK) iconSize * 0.86f else iconSize)
+                modifier = Modifier.size(iconSize)
             )
         }
         if (badgeCount > 0) {
-            val badgeBg = if (activePack == com.example.data.GymIconPackId.NOTHING_REDLINE || activePack == com.example.data.GymIconPackId.NOTHING_BLACK) {
-                Color(0xFFD71920)
-            } else {
-                Color.White
-            }
-            val badgeTextColor = if (badgeBg == Color.White) Color(0xFF141820) else Color.White
+            val badgeBg = Color.White
+            val badgeTextColor = Color(0xFF141820)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -565,8 +525,7 @@ fun LiquidGlassSquircleIcon(
 }
 
 /**
- * Square widget tile adapting cleanly across all Icon Packs (Liquid Frost specular glass,
- * Nothing Black obsidian matrix, ColorOS soft depth glass, and Nothing Redline monochrome).
+ * Square widget tile adapting cleanly across Liquid Frost and ColorOS Glass icon packs.
  */
 @Composable
 fun LiquidGlassSquareWidget(
@@ -584,20 +543,6 @@ fun LiquidGlassSquareWidget(
             .clip(shape)
             .then(
                 when (activePack) {
-                    com.example.data.GymIconPackId.NOTHING_BLACK,
-                    com.example.data.GymIconPackId.NOTHING_REDLINE -> {
-                        Modifier
-                            .background(Color(0xFF141517))
-                            .border(
-                                width = 1.dp,
-                                color = if (activePack == com.example.data.GymIconPackId.NOTHING_REDLINE) {
-                                    Color(0x66D71920)
-                                } else {
-                                    Color.White.copy(alpha = 0.22f)
-                                },
-                                shape = shape
-                            )
-                    }
                     com.example.data.GymIconPackId.COLOR_OS_GLASS -> {
                         Modifier
                             .background(
@@ -646,13 +591,11 @@ fun LiquidGlassSquareWidget(
     ) {
         if (badgeIcon != null) {
             val badgeContainer = when (activePack) {
-                com.example.data.GymIconPackId.NOTHING_REDLINE -> Color(0xFFD71920)
-                com.example.data.GymIconPackId.NOTHING_BLACK -> Color(0xFF23252A)
                 com.example.data.GymIconPackId.COLOR_OS_GLASS -> Color.White.copy(alpha = 0.88f)
                 com.example.data.GymIconPackId.LIQUID_FROST -> Color.White.copy(alpha = 0.18f)
             }
             val resolvedBadgeTint = if (activePack == com.example.data.GymIconPackId.COLOR_OS_GLASS) Color(0xFF1D5EFF) else badgeTint
-            val badgeShape = if (activePack == com.example.data.GymIconPackId.COLOR_OS_GLASS || activePack == com.example.data.GymIconPackId.NOTHING_REDLINE) CircleShape else RoundedCornerShape(8.dp)
+            val badgeShape = if (activePack == com.example.data.GymIconPackId.COLOR_OS_GLASS) CircleShape else RoundedCornerShape(8.dp)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)

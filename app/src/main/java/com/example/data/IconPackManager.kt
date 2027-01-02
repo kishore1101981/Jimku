@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class GymIconPackId(val wireName: String) {
     LIQUID_FROST("liquid_frost"),
-    NOTHING_BLACK("nothing_black"),
-    COLOR_OS_GLASS("color_os_glass"),
-    NOTHING_REDLINE("nothing_redline");
+    COLOR_OS_GLASS("color_os_glass");
 
     companion object {
         fun fromWire(raw: String?): GymIconPackId =
@@ -43,16 +41,6 @@ object GymIconPackCatalog {
             cornerRadiusDp = 16
         ),
         GymIconPackSpec(
-            id = GymIconPackId.NOTHING_BLACK,
-            name = "Nothing Black",
-            subtitle = "Matte obsidian squircles with dotted white orbital rings",
-            badgeLabel = "Dot Matrix",
-            tileSurface = Color(0xFF0E0F12),
-            tileAccent = Color.White,
-            glyphTint = Color.White,
-            cornerRadiusDp = 15
-        ),
-        GymIconPackSpec(
             id = GymIconPackId.COLOR_OS_GLASS,
             name = "ColorOS Glass",
             subtitle = "Layered soft frosted circles with vibrant capsule pops",
@@ -61,16 +49,6 @@ object GymIconPackCatalog {
             tileAccent = Color(0xFF2E6BFF),
             glyphTint = Color.White,
             cornerRadiusDp = 26
-        ),
-        GymIconPackSpec(
-            id = GymIconPackId.NOTHING_REDLINE,
-            name = "Nothing Redline",
-            subtitle = "Obsidian charcoal pills with Signal Red circular accents",
-            badgeLabel = "OS Pack",
-            tileSurface = Color(0xFF141517),
-            tileAccent = Color(0xFFD71920),
-            glyphTint = Color.White,
-            cornerRadiusDp = 24
         )
     )
 

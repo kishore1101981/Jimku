@@ -212,8 +212,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val activeThemeId by GymThemeManager.observe(applicationContext).collectAsStateWithLifecycle()
+            val activeVariation by GymThemeManager.observeVariation(applicationContext).collectAsStateWithLifecycle()
             val activeIconPackId by IconPackManager.observe(applicationContext).collectAsStateWithLifecycle()
-            val activeGymTheme = GymThemeCatalog.findById(activeThemeId)
+            val rawGymTheme = GymThemeCatalog.findById(activeThemeId)
+            val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val activeGymTheme = GymThemeManager.applyVariation(rawGymTheme, activeVariation, isSystemDark)
             IronCoreTheme(gymTheme = activeGymTheme, iconPackId = activeIconPackId) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -288,6 +291,7 @@ private fun IronCoreAppContent(
 
     val controllerInstallNotice by updateController.installNotice.collectAsStateWithLifecycle()
     val activeThemeId by GymThemeManager.observe(context).collectAsStateWithLifecycle()
+    val activeVariation by GymThemeManager.observeVariation(context).collectAsStateWithLifecycle()
     val activeIconPackId by IconPackManager.observe(context).collectAsStateWithLifecycle()
     var showAppUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
@@ -1000,6 +1004,10 @@ private fun IronCoreAppContent(
                 selectedThemeId = activeThemeId,
                 onSelectTheme = { id ->
                     GymThemeManager.setTheme(context, id)
+                },
+                selectedVariation = activeVariation,
+                onSelectVariation = { variation ->
+                    GymThemeManager.setVariation(context, variation)
                 },
                 selectedIconPackId = activeIconPackId,
                 onSelectIconPack = { packId ->

@@ -148,8 +148,8 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
     val gymTheme = LocalGymTheme.current
     val isPreview = LocalInspectionMode.current
     val previewPainter = if (isPreview) painterResource(gymTheme.pausedBackdropResId) else null
-    val mirrorHorizontally = gymTheme.id == com.example.data.GymThemeId.FAST_FIT_FEARLESS ||
-        gymTheme.id == com.example.data.GymThemeId.TRAINER_DUOTONE
+    val mirrorHorizontally = gymTheme.id == com.example.data.GymThemeId.TWILIGHT_VIOLET ||
+        gymTheme.id == com.example.data.GymThemeId.SOLAR_QUARTZ
 
     Box(
         modifier = modifier.background(gymTheme.background)
@@ -187,21 +187,21 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
             val w = size.width
             val h = size.height
 
-            // Theme-specific signature graphic motif matching the 7 visual themes
+            // Theme-specific signature graphic motif matching the glass themes
             when (gymTheme.id) {
-                com.example.data.GymThemeId.TRAINER_DUOTONE -> {
-                    // Duotone lilac-left / coral-right soft split from screenshot 6
+                com.example.data.GymThemeId.COLOR_OS_SUNSET -> {
                     drawRect(
-                        brush = Brush.horizontalGradient(
-                            0.0f to Color(0xFF9E8BE2).copy(alpha = 0.24f),
-                            0.55f to Color(0xFF9E8BE2).copy(alpha = 0.14f),
-                            0.56f to gymTheme.primary.copy(alpha = 0.26f),
-                            1.0f to gymTheme.primary.copy(alpha = 0.18f)
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                gymTheme.primary.copy(alpha = 0.28f),
+                                Color.Transparent
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(w, h * 0.52f)
                         )
                     )
                 }
-                com.example.data.GymThemeId.UV_GLOW_FLOW -> {
-                    // Concentric bioluminescent UV cyan/magenta halo rings from screenshot 7
+                com.example.data.GymThemeId.TWILIGHT_VIOLET -> {
                     val center = Offset(w * 0.5f, h * 0.38f)
                     listOf(0.24f, 0.38f, 0.54f).forEachIndexed { i, r ->
                         drawCircle(
@@ -212,43 +212,15 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
                         )
                     }
                 }
-                com.example.data.GymThemeId.FAST_FIT_FEARLESS -> {
-                    // Subtle concentric track target rings from screenshot 4
-                    val center = Offset(w * 0.5f, h * 0.30f)
-                    listOf(0.26f, 0.42f).forEach { r ->
-                        drawCircle(
-                            color = gymTheme.primary.copy(alpha = 0.10f),
-                            radius = w * r,
-                            center = center,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
-                        )
-                    }
-                }
-                com.example.data.GymThemeId.DEFINE_YOUR_GOAL,
-                com.example.data.GymThemeId.SPORTSWEAR_PRO -> {
-                    // Crisp diagonal athletic sheen wedge from screenshots 2 & 5
+                com.example.data.GymThemeId.AQUA_GLACIER -> {
                     drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                gymTheme.primary.copy(alpha = 0.24f),
-                                Color.Transparent
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(w, h * 0.52f)
+                        brush = Brush.horizontalGradient(
+                            0.0f to gymTheme.primary.copy(alpha = 0.24f),
+                            1.0f to Color.Transparent
                         )
                     )
                 }
-                com.example.data.GymThemeId.PERFECT_SHAPE -> {
-                    // Deep navy bottom base strip echoing screenshot 1
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            0.72f to Color.Transparent,
-                            1.0f to gymTheme.secondary.copy(alpha = 0.38f)
-                        )
-                    )
-                }
-                com.example.data.GymThemeId.PROTEIN_FUEL -> {
-                    // Clean three vertical lime accent bars echoing screenshot 3 canister
+                com.example.data.GymThemeId.SOLAR_QUARTZ -> {
                     val barW = 4.dp.toPx()
                     val startX = w * 0.10f
                     val topY = h * 0.11f

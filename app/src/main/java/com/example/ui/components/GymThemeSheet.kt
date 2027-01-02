@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.data.GlassThemeVariation
 import com.example.data.GymIconPackCatalog
 import com.example.data.GymIconPackId
 import com.example.data.GymIconPackSpec
@@ -66,6 +68,8 @@ import com.example.ui.theme.LocalGymTheme
 fun GymThemeSheet(
     selectedThemeId: GymThemeId,
     onSelectTheme: (GymThemeId) -> Unit,
+    selectedVariation: GlassThemeVariation = GlassThemeVariation.FOLLOW_SYSTEM,
+    onSelectVariation: (GlassThemeVariation) -> Unit = {},
     selectedIconPackId: GymIconPackId = LocalIconPack.current,
     onSelectIconPack: (GymIconPackId) -> Unit = {},
     initialTab: Int = 0,
@@ -87,7 +91,7 @@ fun GymThemeSheet(
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -111,14 +115,14 @@ fun GymThemeSheet(
                     )
                     Column {
                         Text(
-                            text = if (activeTab == 0) "Gym Themes" else "Icon Packs",
+                            text = if (activeTab == 0) "Glass Themes" else "Glass Icon Packs",
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (activeTab == 0) "Studio backdrops, accents & frosted widgets"
-                            else "Choose Liquid Frost, Nothing Black, ColorOS or Redline",
+                            text = if (activeTab == 0) "ColorOS 17 glass presets & variations"
+                            else "Choose Liquid Frost or ColorOS glass styles",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -152,6 +156,54 @@ fun GymThemeSheet(
             }
 
             if (activeTab == 0) {
+                // Theme Variations (Follow System, Dark, White, OLED Black, Pitch Black)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Theme Variation",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GlassThemeVariation.entries.forEach { variation ->
+                            val isSelected = variation == selectedVariation
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (isSelected) activeTheme.primary.copy(alpha = 0.26f)
+                                        else activeTheme.surfaceContainer.copy(alpha = 0.8f)
+                                    )
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) activeTheme.primary else FrostedBorder,
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { onSelectVariation(variation) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = variation.displayName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
                 GymThemeCatalog.themes.forEach { spec ->
                     GymThemeOptionRow(
                         spec = spec,
@@ -238,7 +290,6 @@ fun IconPackOptionRow(
             }
         }
 
-        // Live 4-icon strip preview in this exact Icon Pack style
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
