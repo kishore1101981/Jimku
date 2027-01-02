@@ -276,13 +276,12 @@ fun AppMenuSheet(
     }
 
     val defaultSectionOrder = remember {
-        listOf("home", "updates", "themes", "account", "video", "device", "cache", "utilities")
+        listOf("home", "updates", "account", "video", "device", "cache", "utilities")
     }
     val sectionLabels = remember {
         mapOf(
             "home" to "Quick Home Access",
             "updates" to "Software Update",
-            "themes" to "Gym Themes",
             "account" to "Google Account",
             "video" to "Opening Video & Backdrop",
             "device" to "Profile & Device Info",
@@ -294,25 +293,9 @@ fun AppMenuSheet(
         context.applicationContext.getSharedPreferences("jimku_settings_order_prefs", Context.MODE_PRIVATE)
     }
     var sectionOrder by remember {
-        val migrated = orderPrefs.getBoolean("updates_second_default_v1", false)
-        val themesMigrated = orderPrefs.getBoolean("themes_third_default_v1", false)
         val raw = orderPrefs.getString("section_order", null)
         val parsed = raw?.split(",")?.filter { it in defaultSectionOrder }.orEmpty()
-        val initial = if (!migrated || !themesMigrated) {
-            val base = if (parsed.isEmpty()) defaultSectionOrder else (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
-            val reordered = base.filterNot { it == "updates" || it == "themes" }.toMutableList().apply {
-                add(1.coerceAtMost(size), "updates")
-                add(2.coerceAtMost(size), "themes")
-            }
-            orderPrefs.edit()
-                .putString("section_order", reordered.joinToString(","))
-                .putBoolean("updates_second_default_v1", true)
-                .putBoolean("themes_third_default_v1", true)
-                .apply()
-            reordered
-        } else {
-            (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
-        }
+        val initial = (parsed + defaultSectionOrder.filterNot { it in parsed }).distinct()
         mutableStateOf(initial)
     }
     var editOrderMode by remember { mutableStateOf(false) }
@@ -1079,136 +1062,6 @@ fun AppMenuSheet(
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
-                        }
-                    }
-                }
-            }
-                        }
-                        "themes" -> {
-            // ---- Gym Themes Section ----
-            IronCard(borderColor = gymTheme.primary.copy(alpha = 0.45f)) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(
-                                imageVector = Icons.Rounded.Palette,
-                                contentDescription = "Gym Themes",
-                                tint = gymTheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "GYM THEMES",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = gymTheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = gymTheme.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                        GlassPillTag(
-                            text = "Active",
-                            containerColor = gymTheme.primary,
-                            contentColor = gymTheme.onPrimary
-                        )
-                    }
-
-                    Text(
-                        text = gymTheme.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GymThemeCatalog.themes.forEach { spec ->
-                            val isSelected = spec.id == activeThemeId
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSelected) spec.primary.copy(alpha = 0.18f) else Color.Transparent)
-                                    .clickable {
-                                        GymThemeManager.setTheme(context, spec.id)
-                                        onCacheCleared("Theme changed to ${spec.name}")
-                                    }
-                                    .testTag("settings_theme_swatch_${spec.id.wireName}"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(spec.primary)
-                                        .border(
-                                            width = if (isSelected) 2.dp else 1.dp,
-                                            color = if (isSelected) Color.White else FrostedBorder,
-                                            shape = androidx.compose.foundation.shape.CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isSelected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = "${spec.name} selected",
-                                            tint = spec.onPrimary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                onDismiss()
-                                onOpenGymThemes()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("settings_open_all_themes_btn")
-                        ) {
-                            Icon(Icons.Rounded.Palette, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("THEMES (${GymThemeCatalog.themes.size})", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onDismiss()
-                                onOpenIconPacks()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("settings_open_icon_packs_btn")
-                        ) {
-                            Icon(Icons.Rounded.Widgets, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("ICON PACKS", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }

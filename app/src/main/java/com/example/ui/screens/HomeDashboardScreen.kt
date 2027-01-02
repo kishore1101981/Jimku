@@ -131,18 +131,14 @@ fun HomeDashboardScreen(
     onOpenWearPreview: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit = {},
     onTriggerMeaningEasterEgg: () -> Unit = {},
-    onOpenGymThemes: () -> Unit = {},
-    onOpenIconPacks: () -> Unit = {},
     onOpenPhoneWidgets: () -> Unit = {},
     onOpenNfcShare: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onOpenAppUpdates: () -> Unit = {},
-    onOpenHeartRate: () -> Unit = {},
     watchMetricsSynced: Boolean = false
 ) {
     val context = LocalContext.current
     val gymTheme = LocalGymTheme.current
-    val activeIconPack = LocalIconPack.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isPreview = LocalInspectionMode.current
     val todayKey = remember { IronCoreRepository.todayDateKey() }
@@ -206,18 +202,20 @@ fun HomeDashboardScreen(
         if (!isPreview) {
             NothingWidgetBridge.updateSensors(context, liveSteps, liveHr)
         }
-        if (sensorState.lastUpdatedEpochMs > 0L && (liveSteps != lastSyncedSteps)) {
-            if (lastSyncedSteps == -1L || liveSteps - lastSyncedSteps >= 10L || (liveHr > 0L && liveHr != todayLog?.heartRateBpm)) {
-                lastSyncedSteps = liveSteps
-                onAutoSyncHealth(
-                    weightKg,
-                    liveSteps,
-                    todayLog?.waterMl ?: 0L,
-                    if (liveHr > 0L) liveHr else (todayLog?.heartRateBpm ?: 0L),
-                    todayLog?.sleepHours ?: 0.0,
-                    todayLog?.caloriesBurned ?: 0L
-                )
-            }
+        val hrChanged = liveHr > 0L && liveHr != todayLog?.heartRateBpm
+        val stepsChanged = sensorState.lastUpdatedEpochMs > 0L &&
+            liveSteps != lastSyncedSteps &&
+            (lastSyncedSteps == -1L || liveSteps - lastSyncedSteps >= 10L)
+        if (hrChanged || stepsChanged) {
+            lastSyncedSteps = liveSteps
+            onAutoSyncHealth(
+                weightKg,
+                maxOf(liveSteps, todayLog?.steps ?: 0L),
+                todayLog?.waterMl ?: 0L,
+                if (liveHr > 0L) liveHr else (todayLog?.heartRateBpm ?: 0L),
+                todayLog?.sleepHours ?: 0.0,
+                todayLog?.caloriesBurned ?: 0L
+            )
         }
     }
 
@@ -325,9 +323,8 @@ fun HomeDashboardScreen(
             }
         }
 
-        // ---- 2x2 Frosted Square Widgets + 4-Icon Style-Aware Dock ----
+        // ---- 2x2 Frosted Square Widgets + 3-Icon Quick Dock ----
         item {
-            val packSpec = remember(activeIconPack) { GymIconPackCatalog.findById(activeIconPack) }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -404,9 +401,9 @@ fun HomeDashboardScreen(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = "${packSpec.name} • 4×2 & 2×2",
+                                    text = "Slate Mist • 4×2 & 2×2",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.72f),
+                                    color = Color.White.copy(alpha = 0.78f),
                                     maxLines = 1
                                 )
                             }
@@ -520,54 +517,18 @@ fun HomeDashboardScreen(
                         modifier = Modifier.weight(1f).testTag("home_open_widgets_btn"),
                         onClick = onOpenPhoneWidgets
                     )
-                    HomeDockIconButton(
-                        label = "Icons",
-                        icon = Icons.Rounded.Style,
-                        accent = gymTheme.secondary,
-                        modifier = Modifier.weight(1f).testTag("home_open_icon_packs_btn"),
-                        onClick = onOpenIconPacks
-                    )
                 }
             }
         }
 
-        // ---- Weekly Workout Volume & Progress Graphical Chart + Gym Theme Quick Pill ----
+        // ---- Weekly Workout Volume & Progress Graphical Chart ----
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Weekly Progress",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = Color.White
-                    )
-                    OutlinedButton(
-                        onClick = onOpenGymThemes,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, gymTheme.primary.copy(alpha = 0.50f)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("home_gym_theme_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = "Change Gym Theme",
-                            tint = gymTheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = gymTheme.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                            maxLines = 1
-                        )
-                    }
-                }
+                Text(
+                    text = "Weekly Progress",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = Color.White
+                )
 
                 WeeklyVolumeProgressCard(
                     workoutLogs = workoutLogs,

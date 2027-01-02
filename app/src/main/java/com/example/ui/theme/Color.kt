@@ -3,73 +3,81 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Atmospheric smoked-slate backdrop & frosted glass base
-val IronObsidian = Color(0xFF10151A)
-val IronSurface = Color(0xFF192028)
-val IronSurfaceContainer = Color(0xFF212932)
-val IronSurfaceHigh = Color(0xFF2A343F)
-val IronSurfaceHighest = Color(0xFF35404D)
-val IronOutline = Color(0x3DFFFFFF)
-val IronOutlineVariant = Color(0x1FFFFFFF)
+// Unified Frosted Slate-Teal / Sage-Mist backdrop & glass base (matches reference UI)
+val IronObsidian = Color(0xFF223839)
+val IronSurface = Color(0xFF2A4546)
+val IronSurfaceContainer = Color(0xFF335253)
+val IronSurfaceHigh = Color(0xFF3E6161)
+val IronSurfaceHighest = Color(0xFF4D7271)
+val IronOutline = Color(0x52FFFFFF)
+val IronOutlineVariant = Color(0x2EFFFFFF)
 
-// Primary Accent — Refined Cobalt Glass Blue (replaces neon green)
-val GlassBlue = Color(0xFF4A82F5)
-val GlassBlueDim = Color(0xFF3667CE)
-val GlassBlueContainer = Color(0xFF1B3258)
+// Deep Pine-Teal & Crisp Frosted Mist primary/secondary tokens
+val PineTealDeep = Color(0xFF0B2C2F)
+val SlateTealTop = Color(0xFF345051)
+val SlateTealMid = Color(0xFF537270)
+val SlateTealMist = Color(0xFF8AA4A0)
+val TangerineAccent = Color(0xFFFF7A1A)
+val TangerineSoft = Color(0xFFFF9A4A)
 
-val NeonVolt = GlassBlue
-val NeonVoltDim = GlassBlueDim
-val NeonVoltContainer = GlassBlueContainer
+// Primary Accent — Warm Tangerine (steps/calories/action highlights matching reference)
+val GlassBlue = Color(0xFF1F6E72)
+val GlassBlueDim = Color(0xFF155154)
+val GlassBlueContainer = Color(0xFF133A3C)
+
+val NeonVolt = TangerineAccent
+val NeonVoltDim = Color(0xFFE0640B)
+val NeonVoltContainer = Color(0xFF4D2A10)
 val OnNeonVolt = Color(0xFFFFFFFF)
 
-// Secondary Accent — Crisp Steel-Frost Mist (readable on dark glass & buttons)
-val GlassMist = Color(0xFFDCE4EC)
-val SteelCyan = Color(0xFF9AC2EC)
-val SteelCyanContainer = Color(0xFF1E3144)
-val OnSteelCyan = Color(0xFF0E141B)
+// Secondary Accent — Crisp Sage-Pearl Mist
+val GlassMist = Color(0xFFDCE7E4)
+val SteelCyan = Color(0xFFAAD0C9)
+val SteelCyanContainer = Color(0xFF1B3B3C)
+val OnSteelCyan = Color(0xFF0B2C2F)
 
-// Semantic Glass Pill Palette (inspired by frosted glass reference card)
-val GlassPearl = Color(0xFFE8EEF3)
-val OnGlassPearl = Color(0xFF151B22)
-val GlassEmerald = Color(0xFF34B368)
+// Semantic Glass Pill Palette
+val GlassPearl = Color(0xFFEFF4F2)
+val OnGlassPearl = Color(0xFF0B2C2F)
+val GlassEmerald = Color(0xFF2FB872)
 val OnGlassEmerald = Color(0xFFFFFFFF)
-val GlassRose = Color(0xFFCB2B54)
+val GlassRose = Color(0xFFE0485C)
 val OnGlassRose = Color(0xFFFFFFFF)
-val GlassAmber = Color(0xFFD99A3E)
-val OnGlassAmber = Color(0xFF16120B)
+val GlassAmber = TangerineAccent
+val OnGlassAmber = Color(0xFFFFFFFF)
 
 // Aliases kept compatible across existing screens
-val EmberAmber = GlassAmber
-val EmberAmberContainer = Color(0xFF382A14)
+val EmberAmber = TangerineAccent
+val EmberAmberContainer = Color(0xFF4D2A10)
 val CoralPulse = GlassRose
-val CoralPulseContainer = Color(0xFF3B1522)
-val VioletSleep = Color(0xFF9B8FD6)
+val CoralPulseContainer = Color(0xFF431D24)
+val VioletSleep = Color(0xFF7FAEA8)
 
 // Typography inks
-val TextPrimary = Color(0xFFF3F6F9)
-val TextSecondary = Color(0xFFB7C2CD)
-val TextMuted = Color(0xFF83909D)
+val TextPrimary = Color(0xFFF6FAF9)
+val TextSecondary = Color(0xFFD1DFDC)
+val TextMuted = Color(0xFFA3B9B5)
 
-// True Frosted Liquid-Glass Tokens
-val FrostedWhite = Color(0xFFF2F5F8)
-val FrostedBorder = Color(0x3BFFFFFF)
-val FrostedBorderSubtle = Color(0x22FFFFFF)
-val FrostedSurface = Color(0x2E7D8B98)
-val GlassFill = Color(0x24FFFFFF)
-val GlassFillStrong = Color(0x34FFFFFF)
-val GlassFillElevated = Color(0x422B3540)
-val GlassFillDark = Color(0x8A171E26)
+// Frosted Slate-Teal Glass Tokens
+val FrostedWhite = Color(0xFFF4F8F7)
+val FrostedBorder = Color(0x66FFFFFF)
+val FrostedBorderSubtle = Color(0x36FFFFFF)
+val FrostedSurface = Color(0x455E7D7B)
+val GlassFill = Color(0x36FFFFFF)
+val GlassFillStrong = Color(0x52FFFFFF)
+val GlassFillElevated = Color(0x66223C3D)
+val GlassFillDark = Color(0xB80B2C2F)
 
 fun glassCardBrush(tint: Color = Color.White): Brush = Brush.verticalGradient(
     colors = listOf(
-        tint.copy(alpha = 0.16f),
+        tint.copy(alpha = 0.22f),
         tint.copy(alpha = 0.08f)
     )
 )
 
 fun glassBorderBrush(highlight: Color = Color.White): Brush = Brush.verticalGradient(
     colors = listOf(
-        highlight.copy(alpha = 0.34f),
-        highlight.copy(alpha = 0.11f)
+        highlight.copy(alpha = 0.56f),
+        highlight.copy(alpha = 0.18f)
     )
 )

@@ -639,18 +639,6 @@ private fun OwnerDashboardContent(
                             Spacer(Modifier.width(6.dp))
                             Text("Groups", maxLines = 1)
                         }
-                        OutlinedButton(
-                            onClick = onOpenGymThemes,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("owner_quick_gym_themes")
-                        ) {
-                            Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Themes", maxLines = 1)
-                        }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(

@@ -1,13 +1,15 @@
 package com.example.ui.components
 
-import android.speech.tts.TextToSpeech
-import java.util.Locale
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,18 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,49 +41,39 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.IntroVideoManager
-import com.example.ui.theme.EmberAmber
-import com.example.ui.theme.FrostedBorder
-import com.example.ui.theme.FrostedSurface
-import com.example.ui.theme.FrostedWhite
-import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronSurface
-import com.example.ui.theme.LocalGymTheme
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
-import com.example.ui.theme.SteelCyan
+import com.example.ui.theme.PineTealDeep
+import com.example.ui.theme.SlateTealMid
+import com.example.ui.theme.SlateTealMist
+import com.example.ui.theme.SlateTealTop
 import kotlinx.coroutines.delay
 
 /**
- * Full-screen looping realistic gym background video with a clean dark readability
- * gradient overlay. When the user turns off Background Video Loop in Settings,
- * video playback stops completely and switches to a matching frosted-glass smoky
- * charcoal-sage backdrop to keep the same visual aesthetic while saving battery.
+ * Unified frosted Slate-Teal / Sage-Mist ambient backdrop matching the reference design.
  */
 @Composable
 fun AnimatedGymBackdrop(
@@ -98,169 +84,72 @@ fun AnimatedGymBackdrop(
     FrostedGlassBackdrop(modifier = modifier)
 }
 
-/**
- * Clean, distraction-free ColorOS 17 ambient backdrop with subtle luminous gradients
- * and zero background photo or video noise.
- */
 @Composable
 private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
-    val gymTheme = LocalGymTheme.current
-
     Box(
-        modifier = modifier.background(gymTheme.background)
-    ) {
-        // Clean ColorOS 17 fluid ambient depth gradient
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to gymTheme.surfaceContainer.copy(alpha = 0.55f),
-                        0.35f to gymTheme.surface.copy(alpha = 0.40f),
-                        0.75f to gymTheme.background.copy(alpha = 0.85f),
-                        1.0f to gymTheme.background
-                    )
-                )
+        modifier = modifier.background(
+            Brush.verticalGradient(
+                0.0f to SlateTealTop,
+                0.36f to SlateTealMid,
+                0.72f to Color(0xFF395555),
+                1.0f to PineTealDeep
+            )
         )
-
+    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Theme-specific signature graphic motif matching the glass themes
-            when (gymTheme.id) {
-                com.example.data.GymThemeId.COLOR_OS_SUNSET -> {
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                gymTheme.primary.copy(alpha = 0.28f),
-                                Color.Transparent
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(w, h * 0.52f)
-                        )
-                    )
-                }
-                com.example.data.GymThemeId.TWILIGHT_VIOLET -> {
-                    val center = Offset(w * 0.5f, h * 0.38f)
-                    listOf(0.24f, 0.38f, 0.54f).forEachIndexed { i, r ->
-                        drawCircle(
-                            color = (if (i % 2 == 0) gymTheme.primary else gymTheme.secondary).copy(alpha = 0.14f),
-                            radius = w * r,
-                            center = center,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.5f - i * 0.5f).dp.toPx())
-                        )
-                    }
-                }
-                com.example.data.GymThemeId.AQUA_GLACIER -> {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            0.0f to gymTheme.primary.copy(alpha = 0.24f),
-                            1.0f to Color.Transparent
-                        )
-                    )
-                }
-                com.example.data.GymThemeId.SOLAR_QUARTZ -> {
-                    val barW = 4.dp.toPx()
-                    val startX = w * 0.10f
-                    val topY = h * 0.11f
-                    repeat(3) { i ->
-                        drawRect(
-                            color = gymTheme.primary.copy(alpha = 0.20f),
-                            topLeft = Offset(startX + i * barW * 2.2f, topY),
-                            size = androidx.compose.ui.geometry.Size(barW, 38.dp.toPx())
-                        )
-                    }
-                }
-            }
-
-            // Soft primary mist bloom near top-right
+            // Soft pale sage-mist luminous bloom behind top-right / center matching reference
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        gymTheme.primary.copy(alpha = 0.24f),
-                        gymTheme.backdropGlow.copy(alpha = 0.10f),
+                        Color(0xFFCDE0DC).copy(alpha = 0.42f),
+                        SlateTealMist.copy(alpha = 0.22f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.82f, h * 0.14f),
-                    radius = w * 0.88f
+                    center = Offset(w * 0.78f, h * 0.24f),
+                    radius = w * 0.92f
                 ),
-                radius = w * 0.88f,
-                center = Offset(w * 0.82f, h * 0.14f)
+                radius = w * 0.92f,
+                center = Offset(w * 0.78f, h * 0.24f)
             )
 
-            // Subtle warm tertiary ambient refraction
+            // Secondary gentle mist wash mid-left
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        gymTheme.tertiary.copy(alpha = 0.18f),
-                        gymTheme.tertiary.copy(alpha = 0.04f),
+                        Color(0xFFDCE8E5).copy(alpha = 0.28f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.16f, h * 0.26f),
-                    radius = w * 0.72f
+                    center = Offset(w * 0.14f, h * 0.56f),
+                    radius = w * 0.78f
                 ),
-                radius = w * 0.72f,
-                center = Offset(w * 0.16f, h * 0.26f)
+                radius = w * 0.78f,
+                center = Offset(w * 0.14f, h * 0.56f)
             )
 
-            // Soft primary-glow center refraction
+            // Deep pine-teal grounding vignette at bottom
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        gymTheme.backdropGlow.copy(alpha = 0.16f),
+                        PineTealDeep.copy(alpha = 0.55f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.65f, h * 0.56f),
-                    radius = w * 0.85f
+                    center = Offset(w * 0.5f, h * 1.02f),
+                    radius = w * 1.05f
                 ),
-                radius = w * 0.85f,
-                center = Offset(w * 0.65f, h * 0.56f)
-            )
-
-            // Muted secondary lower depth bloom
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        gymTheme.secondary.copy(alpha = 0.18f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.20f, h * 0.84f),
-                    radius = w * 0.80f
-                ),
-                radius = w * 0.80f,
-                center = Offset(w * 0.20f, h * 0.84f)
+                radius = w * 1.05f,
+                center = Offset(w * 0.5f, h * 1.02f)
             )
         }
-
-        // Translucent frosted sheen veil for clean typography contrast
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.White.copy(alpha = 0.07f),
-                        0.32f to gymTheme.backdropMidTint.copy(alpha = 0.30f),
-                        0.72f to gymTheme.surface.copy(alpha = 0.62f),
-                        1.0f to gymTheme.background.copy(alpha = 0.86f)
-                    )
-                )
-        )
     }
 }
 
-private val gymMotivationalLines = listOf(
-    "Show up, lock in your form, and earn today's session.",
-    "Discipline beats motivation. One controlled rep at a time.",
-    "Respect the iron. Focus on breathing, tempo, and control.",
-    "Consistency builds real strength. Make this hour count.",
-    "Good posture, clean reps, steady progress. Let's get to work.",
-    "Stronger than yesterday starts with the very next set."
-)
-
 /**
- * Full-screen realistic gym opening video paired with a calm motivational spoken cue,
- * frosted Jimku Polam emblem, random-language meaning card, audio toggle, and Skip control.
+ * Full-screen opening video splash (plays bundled R.raw.jimku_intro_video or custom clip).
+ * Voice-activated TTS has been removed. Displays the app name full-screen at the end of
+ * the video and exits straight to the main page once finished.
  */
 @Composable
 fun IronCoreGlowSplash(
@@ -272,104 +161,225 @@ fun IronCoreGlowSplash(
     val lifecycleOwner = LocalLifecycleOwner.current
     val isPreview = LocalInspectionMode.current
     val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
-    val greeting = remember { JimkuMeaningCatalog.randomGreeting() }
-    val dailyQuote = remember { gymMotivationalLines.random() }
+    val currentOnFinished by rememberUpdatedState(onFinished)
+
     var muted by remember { mutableStateOf(false) }
-    var introProgress by remember { mutableFloatStateOf(0f) }
+    var videoStarted by remember { mutableStateOf(false) }
+    var videoCompleted by remember { mutableStateOf(false) }
+    var showAppNameReveal by remember { mutableStateOf(false) }
+    var videoError by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var mediaPlayerRef by remember { mutableStateOf<MediaPlayer?>(null) }
+    var videoWidth by remember { mutableIntStateOf(0) }
+    var videoHeight by remember { mutableIntStateOf(0) }
 
-    val introDurationMs = 9_000L
+    val videoUri = remember(introSettings.activeCustomPath, context.packageName) {
+        val custom = introSettings.activeCustomPath
+        if (custom != null) {
+            Uri.fromFile(java.io.File(custom))
+        } else {
+            Uri.parse("android.resource://${context.packageName}/${R.raw.jimku_intro_video}")
+        }
+    }
 
-    // Calm, on-device spoken motivational gym cue (no loud phonk music or sound effects)
-    var ttsReady by remember { mutableStateOf(false) }
-    val tts = remember {
-        if (isPreview) null
-        else {
-            var instance: TextToSpeech? = null
-            instance = TextToSpeech(context.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    instance?.language = Locale.US
-                    instance?.setSpeechRate(0.92f)
-                    instance?.setPitch(0.95f)
-                    ttsReady = true
+    // Apply mute/unmute directly to active MediaPlayer
+    LaunchedEffect(muted, mediaPlayerRef) {
+        val vol = if (muted) 0f else 1f
+        try {
+            mediaPlayerRef?.setVolume(vol, vol)
+        } catch (_: Exception) {
+        }
+    }
+
+    // Track video progress so we can show the smooth full-screen app name reveal at the end
+    LaunchedEffect(mediaPlayerRef, videoStarted, videoCompleted) {
+        while (!videoCompleted && !videoError) {
+            val mp = mediaPlayerRef
+            if (mp != null && videoStarted) {
+                try {
+                    val dur = mp.duration
+                    val pos = mp.currentPosition
+                    if (dur > 0) {
+                        progress = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                        if (dur - pos <= 1_400) {
+                            showAppNameReveal = true
+                        }
+                    }
+                } catch (_: Exception) {
                 }
             }
-            instance
+            delay(80L)
         }
     }
 
-    LaunchedEffect(ttsReady, muted, dailyQuote) {
-        if (ttsReady && !muted) {
-            try {
-                tts?.speak(dailyQuote, TextToSpeech.QUEUE_FLUSH, null, "jimku_intro_quote")
-            } catch (_: Exception) {
-            }
-        } else if (muted) {
-            try {
-                tts?.stop()
-            } catch (_: Exception) {
+    // On completion or error: show full-screen "Jimku Polam" briefly, then exit straight to main page
+    LaunchedEffect(videoCompleted, videoError) {
+        if (videoCompleted || videoError) {
+            showAppNameReveal = true
+            progress = 1f
+            delay(1_250L)
+            currentOnFinished()
+        }
+    }
+
+    // Safety fallback if preview mode or video never initializes within 4s
+    LaunchedEffect(isPreview) {
+        if (isPreview) {
+            showAppNameReveal = true
+        } else {
+            delay(4_500L)
+            if (!videoStarted && !videoCompleted && !videoError) {
+                videoError = true
             }
         }
     }
 
-    DisposableEffect(lifecycleOwner, tts) {
+    // Lifecycle pause / resume / cleanup
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                try { tts?.stop() } catch (_: Exception) {}
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    try {
+                        mediaPlayerRef?.let { if (it.isPlaying) it.pause() }
+                    } catch (_: Exception) {
+                    }
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    try {
+                        mediaPlayerRef?.let {
+                            if (videoStarted && !videoCompleted && !it.isPlaying) {
+                                it.start()
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            try { tts?.stop() } catch (_: Exception) {}
-            try { tts?.shutdown() } catch (_: Exception) {}
-        }
-    }
-
-    // Track 16-second progress cleanly and auto-enter when complete
-    LaunchedEffect(Unit) {
-        val startMs = System.currentTimeMillis()
-        while (true) {
-            val elapsed = System.currentTimeMillis() - startMs
-            introProgress = (elapsed.toFloat() / introDurationMs.toFloat()).coerceIn(0f, 1f)
-            if (elapsed >= introDurationMs) {
-                onFinished()
-                break
+            try {
+                mediaPlayerRef?.stop()
+            } catch (_: Exception) {
             }
-            delay(50L)
+            try {
+                mediaPlayerRef?.release()
+            } catch (_: Exception) {
+            }
+            mediaPlayerRef = null
         }
     }
-
-    // No continuous pulsing glow on the splash emblem — glow responds only to touch
-
-    val iconPreview = if (isPreview) {
-        painterResource(R.drawable.ic_anime_arnold_icon)
-    } else null
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(IronObsidian)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onExitToLogin
-            )
-            .testTag("splash_tap_anywhere_to_login")
+            .background(PineTealDeep)
+            .testTag("splash_video_container")
     ) {
-        FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
+        // Real video playback via TextureView + MediaPlayer with center-crop scaling
+        if (!isPreview && !videoError) {
+            AndroidView(
+                factory = { ctx ->
+                    TextureView(ctx).apply {
+                        isOpaque = false
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int
+                            ) {
+                                startMediaPlayer(
+                                    context = ctx,
+                                    surfaceTexture = surfaceTexture,
+                                    textureView = this@apply,
+                                    videoUri = videoUri,
+                                    muted = muted,
+                                    onCreated = { mp -> mediaPlayerRef = mp },
+                                    onSizeKnown = { vw, vh ->
+                                        videoWidth = vw
+                                        videoHeight = vh
+                                        applyCenterCrop(this@apply, vw, vh)
+                                    },
+                                    onStarted = { videoStarted = true },
+                                    onCompleted = { videoCompleted = true },
+                                    onError = { videoError = true }
+                                )
+                            }
 
-        // Dedicated full-screen tap overlay ABOVE the TextureView so any tap exits to Login
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onExitToLogin
-                )
-                .testTag("splash_overlay_tap_to_login")
-        )
+                            override fun onSurfaceTextureSizeChanged(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int
+                            ) {
+                                if (videoWidth > 0 && videoHeight > 0) {
+                                    applyCenterCrop(this@apply, videoWidth, videoHeight)
+                                }
+                            }
 
+                            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                                try {
+                                    mediaPlayerRef?.release()
+                                } catch (_: Exception) {
+                                }
+                                mediaPlayerRef = null
+                                return true
+                            }
+
+                            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
+        }
+
+        // Full-screen "Jimku Polam" brand reveal at the end of the opening video
+        AnimatedVisibility(
+            visible = showAppNameReveal,
+            enter = fadeIn(animationSpec = tween(durationMillis = 550)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to SlateTealTop.copy(alpha = 0.88f),
+                            0.5f to PineTealDeep.copy(alpha = 0.92f),
+                            1.0f to Color(0xFF071D1F).copy(alpha = 0.96f)
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                ) {
+                    ThorThunderAppSymbol(
+                        iconSize = 96.dp,
+                        auraSize = 116.dp,
+                        compactMode = false
+                    )
+                    Text(
+                        text = "Jimku Polam",
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.5.sp
+                        ),
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        // Minimal edge controls: Mute/Unmute & Skip inside safe drawing padding
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -377,172 +387,37 @@ fun IronCoreGlowSplash(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Section: App Icon, Brand & Motto pinned cleanly at top without blocking center video
-            Column(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0x521D2630))
-                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                            .padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp)
-                    ) {
-                        ThorThunderAppSymbol(
-                            iconSize = 46.dp,
-                            auraSize = 58.dp,
-                            compactMode = true,
-                            onClick = onExitToLogin,
-                            modifier = Modifier.testTag("splash_hero_thor_symbol")
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = "Jimku Polam",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MusicNote,
-                                    contentDescription = null,
-                                    tint = FrostedWhite.copy(alpha = 0.72f),
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Spacer(Modifier.width(3.dp))
-                                Text(
-                                    text = if (muted) "Voice muted" else greeting.nativeText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = FrostedWhite.copy(alpha = 0.80f),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    // Video On/Off + Sound Mute/Unmute Pills
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (introSettings.backgroundVideoLoopEnabled) Color(0x521D2630)
-                                    else Color(0x66FFFFFF)
-                                )
-                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                                .clickable {
-                                    IntroVideoManager.setBackgroundVideoLoopEnabled(
-                                        context,
-                                        !introSettings.backgroundVideoLoopEnabled
-                                    )
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp)
-                                .testTag("splash_video_toggle_btn"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (introSettings.backgroundVideoLoopEnabled) {
-                                    Icons.Rounded.Videocam
-                                } else {
-                                    Icons.Rounded.VideocamOff
-                                },
-                                contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
-                                    "Switch off background video"
-                                } else {
-                                    "Switch on background video"
-                                },
-                                tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = if (introSettings.backgroundVideoLoopEnabled) "Video" else "No Vid",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0x521D2630))
-                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                                .clickable { muted = !muted }
-                                .padding(horizontal = 10.dp, vertical = 10.dp)
-                                .testTag("splash_sound_toggle_btn"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                contentDescription = if (muted) "Unmute intro music" else "Mute intro music",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = if (muted) "Off" else "On",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-
-                // Compact Motto Pill at the Top (keeps full center video unobstructed)
-                Column(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0x451B242E))
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .testTag("splash_meaning_card"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(PineTealDeep.copy(alpha = 0.58f))
+                        .border(1.dp, Color.White.copy(alpha = 0.36f), CircleShape)
+                        .clickable { muted = !muted }
+                        .testTag("splash_sound_toggle_btn"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "\"$dailyQuote\"",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = if (greeting.transliteration != null) {
-                            "${greeting.language}: ${greeting.transliteration} • ${greeting.englishMeaning}"
+                    Icon(
+                        imageVector = if (muted) {
+                            Icons.AutoMirrored.Rounded.VolumeOff
                         } else {
-                            "${greeting.language} • ${greeting.englishMeaning}"
+                            Icons.AutoMirrored.Rounded.VolumeUp
                         },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = FrostedWhite.copy(alpha = 0.78f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1
+                        contentDescription = if (muted) "Unmute opening video" else "Mute opening video",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
 
-            // Open center stage so the looping background video plays completely undisturbed
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Bottom HUD: Slim progress bar + clean Skip / Enter controls
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
@@ -550,11 +425,11 @@ fun IronCoreGlowSplash(
                         .fillMaxWidth()
                         .height(3.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(FrostedWhite.copy(alpha = 0.22f))
+                        .background(Color.White.copy(alpha = 0.24f))
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(fraction = introProgress.coerceIn(0.03f, 1f))
+                            .fillMaxWidth(fraction = progress.coerceIn(0.02f, 1f))
                             .height(3.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(Color.White)
@@ -563,53 +438,30 @@ fun IronCoreGlowSplash(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0x521D2630))
-                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
-                            .clickable(onClick = onExitToLogin)
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .testTag("splash_exit_to_login_btn"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Skip to sign in screen",
-                            tint = FrostedWhite,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Sign In",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = FrostedWhite
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(com.example.ui.theme.GlassBlue)
+                            .background(PineTealDeep.copy(alpha = 0.72f))
+                            .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(50))
                             .clickable(onClick = onFinished)
-                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                            .padding(horizontal = 18.dp, vertical = 12.dp)
                             .testTag("splash_skip_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Enter",
+                            text = "Skip",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "Skip intro and enter app",
+                            contentDescription = "Skip opening video",
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
@@ -618,4 +470,80 @@ fun IronCoreGlowSplash(
             }
         }
     }
+}
+
+private fun startMediaPlayer(
+    context: android.content.Context,
+    surfaceTexture: SurfaceTexture,
+    textureView: TextureView,
+    videoUri: Uri,
+    muted: Boolean,
+    onCreated: (MediaPlayer) -> Unit,
+    onSizeKnown: (Int, Int) -> Unit,
+    onStarted: () -> Unit,
+    onCompleted: () -> Unit,
+    onError: () -> Unit
+) {
+    try {
+        val player = MediaPlayer()
+        onCreated(player)
+        player.setSurface(Surface(surfaceTexture))
+        player.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                .build()
+        )
+        val vol = if (muted) 0f else 1f
+        player.setVolume(vol, vol)
+        player.isLooping = false
+        player.setDataSource(context, videoUri)
+        player.setOnVideoSizeChangedListener { _, vw, vh ->
+            if (vw > 0 && vh > 0) {
+                textureView.post { onSizeKnown(vw, vh) }
+            }
+        }
+        player.setOnPreparedListener { mp ->
+            val vw = mp.videoWidth
+            val vh = mp.videoHeight
+            if (vw > 0 && vh > 0) {
+                textureView.post { onSizeKnown(vw, vh) }
+            }
+            mp.start()
+            onStarted()
+        }
+        player.setOnCompletionListener {
+            onCompleted()
+        }
+        player.setOnErrorListener { _, _, _ ->
+            onError()
+            true
+        }
+        player.prepareAsync()
+    } catch (_: Exception) {
+        onError()
+    }
+}
+
+private fun applyCenterCrop(textureView: TextureView, videoWidth: Int, videoHeight: Int) {
+    val viewWidth = textureView.width.toFloat()
+    val viewHeight = textureView.height.toFloat()
+    if (viewWidth <= 0f || viewHeight <= 0f || videoWidth <= 0 || videoHeight <= 0) return
+
+    val videoRatio = videoWidth.toFloat() / videoHeight.toFloat()
+    val viewRatio = viewWidth / viewHeight
+
+    val scaleX: Float
+    val scaleY: Float
+    if (videoRatio > viewRatio) {
+        scaleX = videoRatio / viewRatio
+        scaleY = 1f
+    } else {
+        scaleX = 1f
+        scaleY = viewRatio / videoRatio
+    }
+
+    val matrix = Matrix()
+    matrix.setScale(scaleX, scaleY, viewWidth / 2f, viewHeight / 2f)
+    textureView.setTransform(matrix)
 }

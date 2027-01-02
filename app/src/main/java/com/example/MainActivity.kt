@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -145,7 +146,6 @@ import com.example.ui.components.AnimatedGymBackdrop
 import com.example.ui.components.AppDiagnosticsSheet
 import com.example.ui.components.AppMenuSheet
 import com.example.ui.components.AppUpdateSheet
-import com.example.ui.components.GymThemeSheet
 import com.example.ui.components.IronCoreGlowSplash
 import com.example.ui.components.JimkuMeaningCatalog
 import com.example.ui.components.JimkuMeaningEasterEggDialog
@@ -360,8 +360,6 @@ private fun IronCoreAppContent(
     val activeIconPackId by IconPackManager.observe(context).collectAsStateWithLifecycle()
     var showAppUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
-    var showGymThemeSheet by rememberSaveable { mutableStateOf(false) }
-    var gymThemeSheetTab by rememberSaveable { mutableIntStateOf(0) }
     var openPhoneWidgetsSignal by remember { mutableIntStateOf(0) }
     var ownerOpenChallengesSignal by remember { mutableIntStateOf(0) }
     var showMeaningEasterEgg by rememberSaveable { mutableStateOf(false) }
@@ -743,14 +741,6 @@ private fun IronCoreAppContent(
                         onCheckForUpgrade = triggerCheckForUpgrade,
                         onOpenDiagnostics = { showDiagnosticsSheet = true },
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
-                        onOpenGymThemes = {
-                            gymThemeSheetTab = 0
-                            showGymThemeSheet = true
-                        },
-                        onOpenIconPacks = {
-                            gymThemeSheetTab = 1
-                            showGymThemeSheet = true
-                        },
                         onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                         onPreviewOpeningVideo = { showSplash = true },
                         onAccountSwitched = {
@@ -775,14 +765,6 @@ private fun IronCoreAppContent(
                     onCheckForUpgrade = triggerCheckForUpgrade,
                     onOpenDiagnostics = { showDiagnosticsSheet = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
-                    onOpenGymThemes = {
-                        gymThemeSheetTab = 0
-                        showGymThemeSheet = true
-                    },
-                    onOpenIconPacks = {
-                        gymThemeSheetTab = 1
-                        showGymThemeSheet = true
-                    },
                     onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                     onPreviewOpeningVideo = { showSplash = true },
                     onAccountSwitched = {
@@ -1064,34 +1046,11 @@ private fun IronCoreAppContent(
             )
         }
 
-        if (showGymThemeSheet) {
-            GymThemeSheet(
-                selectedThemeId = activeThemeId,
-                onSelectTheme = { id ->
-                    GymThemeManager.setTheme(context, id)
-                },
-                selectedVariation = activeVariation,
-                onSelectVariation = { variation ->
-                    GymThemeManager.setVariation(context, variation)
-                },
-                selectedIconPackId = activeIconPackId,
-                onSelectIconPack = { packId ->
-                    IconPackManager.setIconPack(context, packId)
-                },
-                initialTab = gymThemeSheetTab,
-                onDismiss = { showGymThemeSheet = false }
-            )
-        }
-
         if (showSecretOwnerMenu) {
             SecretOwnerSettingsSheet(
                 currentUserName = currentUser?.displayName ?: "Athlete",
                 currentWatchBrand = "Phone",
                 onOpenAppUpdates = { showAppUpdateSheet = true },
-                onOpenGymThemes = {
-                    gymThemeSheetTab = 0
-                    showGymThemeSheet = true
-                },
                 onOpenPhoneWidgets = { openPhoneWidgetsSignal++ },
                 onOpenChallenges = { ownerOpenChallengesSignal++ },
                 onDismiss = { showSecretOwnerMenu = false }
@@ -1687,30 +1646,69 @@ private fun IronCoreDashboardScaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!useRail) {
-                    NavigationBar(
-                        containerColor = gymTheme.surface.copy(alpha = 0.86f),
-                        windowInsets = WindowInsets.navigationBars
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        ironCoreTabs.forEachIndexed { idx, tab ->
-                            val selected = selectedTab == idx
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { selectedTab = idx },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = gymTheme.onPrimary,
-                                    selectedTextColor = Color.White,
-                                    indicatorColor = gymTheme.primary,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(36.dp))
+                                .background(com.example.ui.theme.PineTealDeep.copy(alpha = 0.96f))
+                                .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(36.dp))
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ironCoreTabs.forEachIndexed { idx, tab ->
+                                val selected = selectedTab == idx
+                                if (selected) {
+                                    Row(
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .clip(RoundedCornerShape(24.dp))
+                                            .background(Color.White)
+                                            .clickable { selectedTab = idx }
+                                            .padding(horizontal = 16.dp)
+                                            .testTag("nav_tab_${tab.label.lowercase()}"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = tab.selectedIcon,
+                                            contentDescription = tab.label,
+                                            tint = com.example.ui.theme.PineTealDeep,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = tab.label,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = com.example.ui.theme.PineTealDeep,
+                                            maxLines = 1
+                                        )
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.94f))
+                                            .clickable { selectedTab = idx }
+                                            .testTag("nav_tab_${tab.label.lowercase()}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = tab.unselectedIcon,
+                                            contentDescription = tab.label,
+                                            tint = com.example.ui.theme.PineTealDeep,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1763,7 +1761,7 @@ private fun IronCoreDashboardScaffold(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(androidx.compose.ui.graphics.Color(0x66182028))
+                            .background(androidx.compose.ui.graphics.Color(0x36203A3B))
                             .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1810,17 +1808,7 @@ private fun IronCoreDashboardScaffold(
                                 Icon(
                                     imageVector = Icons.Rounded.Nfc,
                                     contentDescription = "ColorOS Touch to Share (NFC)",
-                                    tint = androidx.compose.ui.graphics.Color(0xFF00F0FF)
-                                )
-                            }
-                            IconButton(
-                                onClick = onOpenGymThemes,
-                                modifier = Modifier.testTag("topbar_gym_themes_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Palette,
-                                    contentDescription = "Choose Gym Theme",
-                                    tint = gymTheme.primary
+                                    tint = androidx.compose.ui.graphics.Color(0xFFAAD0C9)
                                 )
                             }
                             IconButton(
@@ -1870,8 +1858,6 @@ private fun IronCoreDashboardScaffold(
                         onOpenWearPreview = {},
                         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
                         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
-                        onOpenGymThemes = onOpenGymThemes,
-                        onOpenIconPacks = onOpenIconPacks,
                         onOpenPhoneWidgets = { showNothingWidgetSheet = true },
                         onOpenNfcShare = { showNfcShareSheet = true },
                         appUpdateState = appUpdateState,

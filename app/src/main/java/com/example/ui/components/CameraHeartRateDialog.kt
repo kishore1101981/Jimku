@@ -441,11 +441,22 @@ private class RearCameraPpgController(
                             val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                                 addTarget(surface)
                                 set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                                set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                                 set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
+                                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
                             }
                             session.setRepeatingRequest(req.build(), null, handler)
                         } catch (_: Exception) {
-                            postResult(false, 0f, 0, 0f, "Could not turn on camera flash.")
+                            try {
+                                val fallbackReq = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                                    addTarget(surface)
+                                    set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                                    set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
+                                }
+                                session.setRepeatingRequest(fallbackReq.build(), null, handler)
+                            } catch (_: Exception) {
+                                postResult(false, 0f, 0, 0f, "Could not turn on camera flash.")
+                            }
                         }
                     }
 
@@ -461,40 +472,70 @@ private class RearCameraPpgController(
     }
 
     private fun processYuvFrame(image: android.media.Image) {
+        val width = image.width
+        val height = image.height
         val yPlane = image.planes[0]
         val vPlane = image.planes[2]
         val yBuf = yPlane.buffer
         val vBuf = vPlane.buffer
 
-        // Sample average luma (Y) and red-chroma (V) from the central region
+        // Sample central 50% ROI using explicit rowStride and pixelStride (handles OEM padding safely)
+        val yStartX = width / 4
+        val yEndX = (width * 3) / 4
+        val yStartY = height / 4
+        val yEndY = (height * 3) / 4
+        val yRowStride = yPlane.rowStride
+        val yPixelStride = yPlane.pixelStride.coerceAtLeast(1)
+        val yLimit = yBuf.limit()
+
         var ySum = 0L
         var yCount = 0
-        val yStart = yBuf.position()
-        val yEnd = yBuf.limit()
-        val yStep = (yPlane.pixelStride.coerceAtLeast(1) * 16).coerceAtLeast(16)
-        var i = yStart
-        while (i < yEnd) {
-            ySum += (yBuf.get(i).toInt() and 0xFF)
-            yCount++
-            i += yStep
+        var row = yStartY
+        while (row < yEndY) {
+            val rowOffset = row * yRowStride
+            var col = yStartX
+            while (col < yEndX) {
+                val idx = rowOffset + col * yPixelStride
+                if (idx in 0 until yLimit) {
+                    ySum += (yBuf.get(idx).toInt() and 0xFF)
+                    yCount++
+                }
+                col += 4
+            }
+            row += 4
         }
         val avgY = if (yCount > 0) ySum.toDouble() / yCount else 0.0
 
+        val uvWidth = width / 2
+        val uvHeight = height / 2
+        val vStartX = uvWidth / 4
+        val vEndX = (uvWidth * 3) / 4
+        val vStartY = uvHeight / 4
+        val vEndY = (uvHeight * 3) / 4
+        val vRowStride = vPlane.rowStride
+        val vPixelStride = vPlane.pixelStride.coerceAtLeast(1)
+        val vLimit = vBuf.limit()
+
         var vSum = 0L
         var vCount = 0
-        val vStep = (vPlane.pixelStride.coerceAtLeast(1) * 2).coerceAtLeast(2)
-        val vStart = vBuf.position()
-        val vEnd = vBuf.limit()
-        var j = vStart
-        while (j < vEnd) {
-            vSum += (vBuf.get(j).toInt() and 0xFF)
-            vCount++
-            j += vStep
+        var vRow = vStartY
+        while (vRow < vEndY) {
+            val rowOffset = vRow * vRowStride
+            var vCol = vStartX
+            while (vCol < vEndX) {
+                val idx = rowOffset + vCol * vPixelStride
+                if (idx in 0 until vLimit) {
+                    vSum += (vBuf.get(idx).toInt() and 0xFF)
+                    vCount++
+                }
+                vCol += 2
+            }
+            vRow += 2
         }
         val avgV = if (vCount > 0) vSum.toDouble() / vCount else 0.0
 
-        // Real skin-over-flash contact detection (prevents bogus ambient readings)
-        val hasContact = avgV >= 145.0 && avgY >= 35.0
+        // Calibrated skin-over-flash contact check (reliable across skin tones & OEM torches)
+        val hasContact = avgV >= 134.0 && avgY >= 20.0
         val nowMs = System.currentTimeMillis()
         if (!hasContact) {
             contactStartMs = 0L
@@ -510,25 +551,27 @@ private class RearCameraPpgController(
         }
 
         if (contactStartMs == 0L) contactStartMs = nowMs
-        recentChroma.addLast(avgV)
+        // Combine red-chroma and subtle luma shift for stronger pulse signal-to-noise ratio
+        val ppgSample = avgV * 0.85 + avgY * 0.15
+        recentChroma.addLast(ppgSample)
         if (recentChroma.size > 150) recentChroma.removeFirst()
 
-        shortAvgWindow.addLast(avgV)
+        shortAvgWindow.addLast(ppgSample)
         if (shortAvgWindow.size > 3) shortAvgWindow.removeFirst()
-        longAvgWindow.addLast(avgV)
+        longAvgWindow.addLast(ppgSample)
         if (longAvgWindow.size > 24) longAvgWindow.removeFirst()
 
         val shortMa = shortAvgWindow.average()
         val longMa = longAvgWindow.average()
         val ac = shortMa - longMa
 
-        // Systolic peak detection with realistic physiological refractory limits (40–180 BPM)
-        if (ac > prevAc && ac > 0.05) {
+        // Systolic peak detection with physiological refractory window (40–185 BPM)
+        if (ac > prevAc && ac > 0.03) {
             rising = true
         } else if (rising && ac < prevAc) {
             rising = false
             val sinceLast = nowMs - lastPeakMs
-            if (lastPeakMs == 0L || sinceLast in 330L..1500L) {
+            if (lastPeakMs == 0L || sinceLast in 325L..1500L) {
                 if (lastPeakMs > 0L) peakTimestamps.add(nowMs)
                 lastPeakMs = nowMs
                 if (peakTimestamps.size > 16) peakTimestamps.removeAt(0)
@@ -541,7 +584,7 @@ private class RearCameraPpgController(
         val intervals = mutableListOf<Long>()
         for (k in 1 until peakTimestamps.size) {
             val dt = peakTimestamps[k] - peakTimestamps[k - 1]
-            if (dt in 330L..1500L) intervals.add(dt)
+            if (dt in 325L..1500L) intervals.add(dt)
         }
         val bpm = if (intervals.size >= 3) {
             val sorted = intervals.sorted()
@@ -551,9 +594,9 @@ private class RearCameraPpgController(
             0
         }
 
-        val elapsedFrac = ((nowMs - contactStartMs) / 12_000f).coerceIn(0f, 1f)
+        val elapsedFrac = ((nowMs - contactStartMs) / 10_000f).coerceIn(0f, 1f)
         val beatFrac = (intervals.size / 6f).coerceIn(0f, 1f)
-        val pct = if (bpm > 0 && intervals.size >= 5) max(elapsedFrac, beatFrac) else (elapsedFrac * 0.7f)
+        val pct = if (bpm > 0 && intervals.size >= 4) max(elapsedFrac, beatFrac) else (elapsedFrac * 0.7f)
         postResult(true, ac.toFloat(), bpm, pct, null)
     }
 
