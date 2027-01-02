@@ -16,6 +16,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,8 +56,11 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import com.example.data.NfcShareManager
+import com.example.data.DistortionWaveManager
 import com.example.ui.components.ColorOsNfcGlowOverlay
 import com.example.ui.components.ColorOsNfcTouchToShareSheet
+import com.example.ui.components.DistortionWaveOverlay
+import com.example.ui.components.LiquidMetalIconContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -1099,6 +1103,8 @@ private fun IronCoreAppContent(
 
         // ColorOS 17 holographic head-to-head rainbow arc NFC glow overlay
         ColorOsNfcGlowOverlay()
+        // Liquid distortion wave ripples when buttons are pressed
+        DistortionWaveOverlay()
     }
 }
 
@@ -1694,19 +1700,25 @@ private fun IronCoreDashboardScaffold(
                             val selected = selectedTab == idx
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { selectedTab = idx },
+                                onClick = {
+                                    selectedTab = idx
+                                    DistortionWaveManager.triggerWave(540f, 1850f)
+                                },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
+                                    LiquidMetalIconContainer(isSelected = selected, size = 42.dp) {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.label,
+                                            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = gymTheme.onPrimary,
-                                    selectedTextColor = androidx.compose.ui.graphics.Color.White,
-                                    indicatorColor = gymTheme.primary,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedIconColor = Color.Transparent,
+                                    selectedTextColor = Color.White,
+                                    indicatorColor = Color.Transparent,
+                                    unselectedIconColor = Color.Transparent,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             )
@@ -1726,18 +1738,24 @@ private fun IronCoreDashboardScaffold(
                             val selected = selectedTab == idx
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { selectedTab = idx },
+                                onClick = {
+                                    selectedTab = idx
+                                    DistortionWaveManager.triggerWave(150f, 600f)
+                                },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
+                                    LiquidMetalIconContainer(isSelected = selected, size = 42.dp) {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.label,
+                                            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 },
                                 label = { Text(tab.label) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = gymTheme.onPrimary,
-                                    selectedTextColor = androidx.compose.ui.graphics.Color.White,
-                                    indicatorColor = gymTheme.primary
+                                    selectedIconColor = Color.Transparent,
+                                    selectedTextColor = Color.White,
+                                    indicatorColor = Color.Transparent
                                 )
                             )
                         }
