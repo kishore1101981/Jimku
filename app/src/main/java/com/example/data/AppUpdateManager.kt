@@ -81,6 +81,17 @@ object UpdateAlertHistory {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
 
+    fun isUpdateNotified(context: Context, tag: String): Boolean {
+        val clean = tag.trim()
+        return clean.isNotEmpty() && prefs(context).getString(KEY_LAST_NOTIFIED_UPDATE_TAG, "") == clean
+    }
+
+    fun markUpdateNotified(context: Context, tag: String) {
+        val clean = tag.trim()
+        if (clean.isEmpty()) return
+        prefs(context).edit().putString(KEY_LAST_NOTIFIED_UPDATE_TAG, clean).apply()
+    }
+
     fun claimUpdateNotification(context: Context, tag: String): Boolean {
         val clean = tag.trim()
         if (clean.isEmpty()) return false
@@ -88,6 +99,17 @@ object UpdateAlertHistory {
         if (p.getString(KEY_LAST_NOTIFIED_UPDATE_TAG, "") == clean) return false
         p.edit().putString(KEY_LAST_NOTIFIED_UPDATE_TAG, clean).apply()
         return true
+    }
+
+    fun isReadyNotified(context: Context, tag: String): Boolean {
+        val clean = tag.trim()
+        return clean.isNotEmpty() && prefs(context).getString(KEY_LAST_NOTIFIED_READY_TAG, "") == clean
+    }
+
+    fun markReadyNotified(context: Context, tag: String) {
+        val clean = tag.trim()
+        if (clean.isEmpty()) return
+        prefs(context).edit().putString(KEY_LAST_NOTIFIED_READY_TAG, clean).apply()
     }
 
     fun claimReadyNotification(context: Context, tag: String): Boolean {
@@ -115,6 +137,13 @@ object UpdateAlertHistory {
         if (p.getString(KEY_LAST_PROMPTED_READY_TAG, "") == clean) return false
         p.edit().putString(KEY_LAST_PROMPTED_READY_TAG, clean).apply()
         return true
+    }
+
+    fun isPlayNotified(context: Context, versionCode: Int): Boolean =
+        prefs(context).getInt(KEY_LAST_NOTIFIED_PLAY_CODE, -1) == versionCode
+
+    fun markPlayNotified(context: Context, versionCode: Int) {
+        prefs(context).edit().putInt(KEY_LAST_NOTIFIED_PLAY_CODE, versionCode).apply()
     }
 
     fun claimPlayNotification(context: Context, versionCode: Int): Boolean {
@@ -172,10 +201,14 @@ class UpdatePreferences(private val context: Context) {
 
     suspend fun setAutoCheckEnabled(enabled: Boolean) {
         context.updateDataStore.edit { it[autoCheckKey] = enabled }
+        context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("auto_check_enabled", enabled).apply()
     }
 
     suspend fun setSilentDownloadEnabled(enabled: Boolean) {
         context.updateDataStore.edit { it[silentDownloadKey] = enabled }
+        context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("silent_download_enabled", enabled).apply()
     }
 
     suspend fun setNotifyOnOpenEnabled(enabled: Boolean) {
@@ -184,6 +217,8 @@ class UpdatePreferences(private val context: Context) {
 
     suspend fun setBackgroundAlertsEnabled(enabled: Boolean) {
         context.updateDataStore.edit { it[backgroundAlertsKey] = enabled }
+        context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("background_alerts_enabled", enabled).apply()
     }
 
     suspend fun setPlayStoreUpdatesEnabled(enabled: Boolean) {
@@ -388,6 +423,14 @@ object GitHubReleaseChecker {
         context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_PLAY_STORE_UPDATES, false)
 
+    fun isBackgroundAlertsEnabled(context: Context): Boolean =
+        context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            .getBoolean("background_alerts_enabled", true)
+
+    fun isSilentDownloadEnabled(context: Context): Boolean =
+        context.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            .getBoolean("silent_download_enabled", true)
+
     suspend fun fetchLatestRelease(
         repo: String,
         currentVersionCode: Int = BuildConfig.VERSION_CODE,
@@ -537,17 +580,10 @@ class JimkuAppUpdateController(private val context: Context) {
             current is AppUpdateUiState.Installing
     }
 
-    private fun cacheDirFile(): File = File(appContext.cacheDir, APK_CACHE_SUBDIR).apply { mkdirs() }
+    private fun cacheDirFile(): File = cacheDirFor(appContext)
 
     private fun saveCachedRecord(ready: AppUpdateUiState.CachedApkReady) {
-        prefs.edit()
-            .putString(KEY_LAST_DOWNLOAD_TAG, ready.tagName)
-            .putString(KEY_LAST_DOWNLOAD_FILE, ready.filePath)
-            .putLong(KEY_LAST_DOWNLOAD_SIZE, ready.apkSizeBytes)
-            .putString(KEY_LAST_DOWNLOAD_RELEASE_URL, ready.releaseUrl)
-            .putInt(KEY_LAST_DOWNLOAD_VERSION_CODE, ready.versionCode ?: -1)
-            .putString(KEY_LAST_DOWNLOAD_VERSION_NAME, ready.versionName.orEmpty())
-            .apply()
+        saveCachedRecord(appContext, ready)
     }
 
     private fun clearDownloadedRecord() {
@@ -842,85 +878,13 @@ class JimkuAppUpdateController(private val context: Context) {
         tagName: String,
         expectedSizeBytes: Long,
         onProgress: (Long, Long) -> Unit
-    ): File? {
-        purgePrivateCacheDir(appContext)
-        clearDownloadedRecord()
-        val safeTag = tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val dir = cacheDirFile()
-        val tmpFile = File(dir, "jimku_${safeTag}.tmp")
-        val finalFile = File(dir, "jimku_${safeTag}.apk")
-        var conn: HttpURLConnection? = null
-        return try {
-            var currentUrl = apkUrl
-            var hops = 0
-            while (hops < 5) {
-                conn?.disconnect()
-                conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = false
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                    setRequestProperty("User-Agent", "JimkuPolam-Android/${BuildConfig.VERSION_NAME}")
-                }
-                val code = conn.responseCode
-                if (code in 300..399) {
-                    val loc = conn.getHeaderField("Location").orEmpty()
-                    if (loc.startsWith("https://")) {
-                        currentUrl = loc
-                        hops++
-                        continue
-                    }
-                    return null
-                }
-                break
-            }
-            val activeConn = conn ?: return null
-            if (activeConn.responseCode !in 200..299) return null
-            val contentLength = activeConn.contentLengthLong.takeIf { it > 0L } ?: expectedSizeBytes
-            var totalRead = 0L
-            var lastEmitMs = 0L
-            activeConn.inputStream.use { input ->
-                FileOutputStream(tmpFile).use { output ->
-                    val buf = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read == -1) break
-                        output.write(buf, 0, read)
-                        totalRead += read
-                        val now = System.currentTimeMillis()
-                        if (now - lastEmitMs >= 140L) {
-                            lastEmitMs = now
-                            onProgress(totalRead, contentLength)
-                        }
-                    }
-                    output.flush()
-                }
-            }
-            onProgress(totalRead, contentLength.coerceAtLeast(totalRead))
-
-            if (totalRead < MIN_VALID_APK_BYTES) {
-                tmpFile.delete()
-                return null
-            }
-            // Verify ZIP/APK signature ("PK")
-            val header = ByteArray(2)
-            tmpFile.inputStream().use { it.read(header) }
-            if (header[0] != 0x50.toByte() || header[1] != 0x4B.toByte()) {
-                tmpFile.delete()
-                return null
-            }
-            if (finalFile.exists()) finalFile.delete()
-            if (!tmpFile.renameTo(finalFile)) {
-                tmpFile.copyTo(finalFile, overwrite = true)
-                tmpFile.delete()
-            }
-            finalFile
-        } catch (_: Exception) {
-            tmpFile.delete()
-            null
-        } finally {
-            conn?.disconnect()
-        }
-    }
+    ): File? = downloadApkFileToPrivateCache(
+        appContext = appContext,
+        apkUrl = apkUrl,
+        tagName = tagName,
+        expectedSizeBytes = expectedSizeBytes,
+        onProgress = onProgress
+    )
 
     private fun checkGitHubFallback(
         playConnected: Boolean,
@@ -1297,6 +1261,162 @@ class JimkuAppUpdateController(private val context: Context) {
     }
 
     companion object {
+        private fun cacheDirFor(context: Context): File =
+            File(context.applicationContext.cacheDir, APK_CACHE_SUBDIR).apply { mkdirs() }
+
+        private fun saveCachedRecord(context: Context, ready: AppUpdateUiState.CachedApkReady) {
+            context.applicationContext.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_LAST_DOWNLOAD_TAG, ready.tagName)
+                .putString(KEY_LAST_DOWNLOAD_FILE, ready.filePath)
+                .putLong(KEY_LAST_DOWNLOAD_SIZE, ready.apkSizeBytes)
+                .putString(KEY_LAST_DOWNLOAD_RELEASE_URL, ready.releaseUrl)
+                .putInt(KEY_LAST_DOWNLOAD_VERSION_CODE, ready.versionCode ?: -1)
+                .putString(KEY_LAST_DOWNLOAD_VERSION_NAME, ready.versionName.orEmpty())
+                .apply()
+        }
+
+        private fun clearCachedRecord(context: Context) {
+            context.applicationContext.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .remove(KEY_LAST_DOWNLOAD_ID)
+                .remove(KEY_LAST_DOWNLOAD_TAG)
+                .remove(KEY_LAST_DOWNLOAD_FILE)
+                .remove(KEY_LAST_DOWNLOAD_SIZE)
+                .remove(KEY_LAST_DOWNLOAD_URL)
+                .remove(KEY_LAST_DOWNLOAD_RELEASE_URL)
+                .remove(KEY_LAST_DOWNLOAD_VERSION_CODE)
+                .remove(KEY_LAST_DOWNLOAD_VERSION_NAME)
+                .apply()
+        }
+
+        fun getValidCachedApkForTag(context: Context, tagName: String): AppUpdateUiState.CachedApkReady? {
+            val prefs = context.applicationContext.getSharedPreferences(GITHUB_REPO_PREFS, Context.MODE_PRIVATE)
+            val savedTag = prefs.getString(KEY_LAST_DOWNLOAD_TAG, "").orEmpty()
+            val path = prefs.getString(KEY_LAST_DOWNLOAD_FILE, "").orEmpty()
+            if (savedTag != tagName || path.isBlank()) return null
+            val file = File(path)
+            if (!file.exists() || file.length() < MIN_VALID_APK_BYTES) return null
+            return AppUpdateUiState.CachedApkReady(
+                tagName = savedTag,
+                versionName = prefs.getString(KEY_LAST_DOWNLOAD_VERSION_NAME, "").orEmpty().ifBlank { null },
+                versionCode = prefs.getInt(KEY_LAST_DOWNLOAD_VERSION_CODE, -1).takeIf { it > 0 },
+                filePath = file.absolutePath,
+                apkSizeBytes = file.length(),
+                releaseUrl = prefs.getString(KEY_LAST_DOWNLOAD_RELEASE_URL, "").orEmpty()
+            )
+        }
+
+        fun downloadApkFileToPrivateCache(
+            appContext: Context,
+            apkUrl: String,
+            tagName: String,
+            expectedSizeBytes: Long,
+            onProgress: (Long, Long) -> Unit = { _, _ -> }
+        ): File? {
+            purgePrivateCacheDir(appContext)
+            clearCachedRecord(appContext)
+            val safeTag = tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val dir = cacheDirFor(appContext)
+            val tmpFile = File(dir, "jimku_${safeTag}.tmp")
+            val finalFile = File(dir, "jimku_${safeTag}.apk")
+            var conn: HttpURLConnection? = null
+            return try {
+                var currentUrl = apkUrl
+                var hops = 0
+                while (hops < 5) {
+                    conn?.disconnect()
+                    conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = false
+                        connectTimeout = 15_000
+                        readTimeout = 30_000
+                        setRequestProperty("User-Agent", "JimkuPolam-Android/${BuildConfig.VERSION_NAME}")
+                    }
+                    val code = conn.responseCode
+                    if (code in 300..399) {
+                        val loc = conn.getHeaderField("Location").orEmpty()
+                        if (loc.startsWith("https://")) {
+                            currentUrl = loc
+                            hops++
+                            continue
+                        }
+                        return null
+                    }
+                    break
+                }
+                val activeConn = conn ?: return null
+                if (activeConn.responseCode !in 200..299) return null
+                val contentLength = activeConn.contentLengthLong.takeIf { it > 0L } ?: expectedSizeBytes
+                var totalRead = 0L
+                var lastEmitMs = 0L
+                activeConn.inputStream.use { input ->
+                    FileOutputStream(tmpFile).use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read == -1) break
+                            output.write(buf, 0, read)
+                            totalRead += read
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitMs >= 140L) {
+                                lastEmitMs = now
+                                onProgress(totalRead, contentLength)
+                            }
+                        }
+                        output.flush()
+                    }
+                }
+                onProgress(totalRead, contentLength.coerceAtLeast(totalRead))
+
+                if (totalRead < MIN_VALID_APK_BYTES) {
+                    tmpFile.delete()
+                    return null
+                }
+                val header = ByteArray(2)
+                tmpFile.inputStream().use { it.read(header) }
+                if (header[0] != 0x50.toByte() || header[1] != 0x4B.toByte()) {
+                    tmpFile.delete()
+                    return null
+                }
+                if (finalFile.exists()) finalFile.delete()
+                if (!tmpFile.renameTo(finalFile)) {
+                    tmpFile.copyTo(finalFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                finalFile
+            } catch (_: Exception) {
+                tmpFile.delete()
+                null
+            } finally {
+                conn?.disconnect()
+            }
+        }
+
+        suspend fun downloadReleaseToCacheIfNeeded(
+            context: Context,
+            release: GitHubReleaseInfo
+        ): AppUpdateUiState.CachedApkReady? = withContext(Dispatchers.IO) {
+            val appCtx = context.applicationContext
+            getValidCachedApkForTag(appCtx, release.tagName)?.let { return@withContext it }
+            val dlUrl = release.apkDownloadUrl ?: return@withContext null
+            val file = downloadApkFileToPrivateCache(
+                appContext = appCtx,
+                apkUrl = dlUrl,
+                tagName = release.tagName,
+                expectedSizeBytes = release.apkSizeBytes
+            ) ?: return@withContext null
+            val ready = AppUpdateUiState.CachedApkReady(
+                tagName = release.tagName,
+                versionName = release.latestVersionName,
+                versionCode = release.latestVersionCode,
+                filePath = file.absolutePath,
+                apkSizeBytes = file.length(),
+                releaseUrl = release.releaseUrl
+            )
+            saveCachedRecord(appCtx, ready)
+            ready
+        }
+
         fun purgePrivateCacheDir(context: Context) {
             try {
                 val dir = File(context.applicationContext.cacheDir, APK_CACHE_SUBDIR)

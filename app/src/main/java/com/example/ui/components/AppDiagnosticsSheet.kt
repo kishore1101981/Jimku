@@ -61,16 +61,27 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.9",
+        buildLabel = "Build 31",
+        dateLabel = "Latest",
+        title = "Reliable Auto-Update Pushes, Background APK Pre-Caching & Open-App Alerts",
+        highlights = listOf(
+            "Added a persistent 2-hour background JobScheduler check that survives device reboots and app updates, silently pre-caching new release APKs and pushing notifications reliably.",
+            "Fixed update banners and prompts on app launch so available or cached releases always surface right after the splash screen without resetting the background check schedule.",
+            "Added direct APK notification retry handling when notification permission is granted in-app and ensured release mapping checks stay clean."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.8",
         buildLabel = "Build 30",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Nothing OS Phone Widgets, Multi Icon Packs & Studio Backdrops",
         highlights = listOf(
             "Added Nothing OS style 4×2 & 2×2 Phone Home Screen Widgets showing daily sets, MON–SUN dot-matrix weekly workout bars, group challenge progress, active/quick workout start, heart rate BPM, and steps — with one-tap Add to Phone.",
             "Added 4 selectable Icon Packs (Liquid Frost, Nothing Black dot-matrix, ColorOS Glass, and Nothing Redline) plus 7 screenshot-inspired Gym Themes with distinct architectural studio backdrops when the background video is paused.",
             "Added full Group Challenge editing for group creators and the App Owner Console, and compressed media & DEX packaging to keep the app compact under 7 MB."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.7",

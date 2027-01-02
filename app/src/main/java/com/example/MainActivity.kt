@@ -304,6 +304,7 @@ private fun IronCoreAppContent(
     var openNotificationPending by rememberSaveable { mutableStateOf(true) }
     var openBannerTitle by remember { mutableStateOf<String?>(null) }
     var openBannerBody by remember { mutableStateOf<String?>(null) }
+    var dismissedBannerKey by rememberSaveable { mutableStateOf("") }
     var installStatusNotice by remember { mutableStateOf<String?>(null) }
     var requestedNotifPermissionThisSession by rememberSaveable { mutableStateOf(false) }
 
@@ -313,42 +314,62 @@ private fun IronCoreAppContent(
         }
     }
 
-    val notifPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted && openNotificationPending && notifyOnOpenEnabled) {
-            when (val s = appUpdateState) {
-                is AppUpdateUiState.UpdateAvailable -> if (UpdateAlertHistory.claimPlayNotification(context, s.availableVersionCode)) {
-                    ReminderScheduler.showAppUpdateNotification(
+    val postUpdateNotificationIfNeeded: (AppUpdateUiState) -> Unit = { state ->
+        when (state) {
+            is AppUpdateUiState.UpdateAvailable -> {
+                if (!UpdateAlertHistory.isPlayNotified(context, state.availableVersionCode)) {
+                    val sent = ReminderScheduler.showAppUpdateNotification(
                         context,
                         "New Version Update Available",
-                        "Build ${s.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
+                        "Build ${state.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to update."
                     )
+                    if (sent) UpdateAlertHistory.markPlayNotified(context, state.availableVersionCode)
                 }
-                is AppUpdateUiState.CachedApkReady -> if (UpdateAlertHistory.claimReadyNotification(context, s.tagName)) {
-                    ReminderScheduler.showAppUpdateNotification(
+            }
+            is AppUpdateUiState.CachedApkReady -> {
+                if (!UpdateAlertHistory.isReadyNotified(context, state.tagName)) {
+                    val sent = ReminderScheduler.showAppUpdateNotification(
                         context,
-                        "Update Ready for 1-Tap Install: ${s.tagName}",
+                        "Update Ready for 1-Tap Install: ${state.tagName}",
                         "Downloaded silently to private cache. Tap to 1-tap install now."
                     )
+                    if (sent) UpdateAlertHistory.markReadyNotified(context, state.tagName)
                 }
-                is AppUpdateUiState.ReadyToInstall -> if (!s.isPreviewAnimation &&
-                    UpdateAlertHistory.claimReadyNotification(context, "play_${s.availableVersionCode ?: 0}")
-                ) {
-                    ReminderScheduler.showAppUpdateNotification(
+            }
+            is AppUpdateUiState.ReadyToInstall -> {
+                val readyKey = "play_${state.availableVersionCode ?: 0}"
+                if (!state.isPreviewAnimation && !UpdateAlertHistory.isReadyNotified(context, readyKey)) {
+                    val sent = ReminderScheduler.showAppUpdateNotification(
                         context,
                         "New Version Update Ready to Install",
                         "Tap to restart Jimku Polam and apply your new update."
                     )
+                    if (sent) UpdateAlertHistory.markReadyNotified(context, readyKey)
                 }
-                is AppUpdateUiState.GitHubUpdateAvailable -> if (UpdateAlertHistory.claimUpdateNotification(context, s.tagName)) {
-                    ReminderScheduler.showAppUpdateNotification(
+            }
+            is AppUpdateUiState.GitHubUpdateAvailable -> {
+                if (!UpdateAlertHistory.isUpdateNotified(context, state.tagName)) {
+                    val sent = ReminderScheduler.showAppUpdateNotification(
                         context,
-                        "New Release Available: ${s.tagName}",
-                        "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update."
+                        "New Release Available: ${state.tagName}",
+                        "Jimku Polam ${state.latestVersionName?.let { "v$it" } ?: state.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to update."
                     )
+                    if (sent) UpdateAlertHistory.markUpdateNotified(context, state.tagName)
                 }
-                else -> Unit
+            }
+            else -> Unit
+        }
+    }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            if (backgroundAlertsEnabled) {
+                ReminderScheduler.scheduleAutoUpdateCheck(context.applicationContext, intervalHours = 2L)
+            }
+            if (notifyOnOpenEnabled) {
+                postUpdateNotificationIfNeeded(appUpdateState)
             }
         }
     }
@@ -430,7 +451,7 @@ private fun IronCoreAppContent(
                         autoStartFlexible = silentDownloadEnabled,
                         launcher = updateFlowLauncher,
                         githubRepoOverride = effectiveGithubRepo,
-                        usePlayStore = true,
+                        usePlayStore = playStoreUpdatesEnabled,
                         forceCheck = true,
                         onPlayUnavailable = { notice -> installStatusNotice = notice }
                     )
@@ -444,7 +465,7 @@ private fun IronCoreAppContent(
                         autoStartFlexible = silentDownloadEnabled,
                         launcher = updateFlowLauncher,
                         githubRepoOverride = effectiveGithubRepo,
-                        usePlayStore = true,
+                        usePlayStore = playStoreUpdatesEnabled,
                         forceCheck = true,
                         onPlayUnavailable = { notice -> installStatusNotice = notice }
                     )
@@ -477,10 +498,10 @@ private fun IronCoreAppContent(
         }
     }
 
-    // Schedule/cancel periodic background update check alarm
+    // Schedule/cancel periodic background update check (never resets timer when already scheduled)
     LaunchedEffect(backgroundAlertsEnabled) {
         if (backgroundAlertsEnabled) {
-            ReminderScheduler.scheduleAutoUpdateCheck(context.applicationContext, intervalHours = 6L)
+            ReminderScheduler.scheduleAutoUpdateCheck(context.applicationContext, intervalHours = 2L)
         } else {
             ReminderScheduler.cancelAutoUpdateCheck(context.applicationContext)
         }
@@ -511,6 +532,7 @@ private fun IronCoreAppContent(
     val latestSilentDownload by rememberUpdatedState(silentDownloadEnabled)
     val latestNotifyOnOpen by rememberUpdatedState(notifyOnOpenEnabled)
     val latestGithubRepo by rememberUpdatedState(effectiveGithubRepo)
+    val latestUsePlayStore by rememberUpdatedState(playStoreUpdatesEnabled)
     DisposableEffect(lifecycleOwner, updateController) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && latestAutoCheck) {
@@ -523,7 +545,7 @@ private fun IronCoreAppContent(
                     autoStartFlexible = latestSilentDownload,
                     launcher = updateFlowLauncher,
                     githubRepoOverride = latestGithubRepo,
-                    usePlayStore = true,
+                    usePlayStore = latestUsePlayStore,
                     forceCheck = false
                 )
             }
@@ -532,21 +554,17 @@ private fun IronCoreAppContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Surface each new release ONCE using persistent deduplication
-    LaunchedEffect(appUpdateState, notifyOnOpenEnabled) {
+    // Surface each new release automatically via push notification AND in-app prompt once splash finishes
+    LaunchedEffect(appUpdateState, notifyOnOpenEnabled, showSplash) {
         when (val s = appUpdateState) {
             is AppUpdateUiState.UpdateAvailable -> {
                 openNotificationPending = false
                 openBannerTitle = null
                 openBannerBody = null
-                if (UpdateAlertHistory.claimPlayNotification(context, s.availableVersionCode)) {
-                    ReminderScheduler.showAppUpdateNotification(
-                        context = context,
-                        title = "New Version Update Available",
-                        body = "Build ${s.availableVersionCode} is available (current: Build ${BuildConfig.VERSION_CODE}). Tap to download and install."
-                    )
+                if (notifyOnOpenEnabled) {
+                    postUpdateNotificationIfNeeded(s)
                 }
-                if (UpdateAlertHistory.claimPlayPrompt(context, s.availableVersionCode)) {
+                if (!showSplash && UpdateAlertHistory.claimPlayPrompt(context, s.availableVersionCode)) {
                     showAppUpdateSheet = true
                 }
             }
@@ -554,14 +572,10 @@ private fun IronCoreAppContent(
                 openNotificationPending = false
                 openBannerTitle = null
                 openBannerBody = null
-                if (UpdateAlertHistory.claimReadyNotification(context, s.tagName)) {
-                    ReminderScheduler.showAppUpdateNotification(
-                        context = context,
-                        title = "Update Ready for 1-Tap Install: ${s.tagName}",
-                        body = "Jimku Polam ${s.versionName?.let { "v$it" } ?: s.tagName} downloaded silently. Tap to 1-tap install."
-                    )
+                if (notifyOnOpenEnabled) {
+                    postUpdateNotificationIfNeeded(s)
                 }
-                if (UpdateAlertHistory.claimReadyPrompt(context, s.tagName)) {
+                if (!showSplash && UpdateAlertHistory.claimReadyPrompt(context, s.tagName)) {
                     showAppUpdateSheet = true
                 }
             }
@@ -569,12 +583,11 @@ private fun IronCoreAppContent(
                 openNotificationPending = false
                 openBannerTitle = null
                 openBannerBody = null
-                if (UpdateAlertHistory.claimUpdateNotification(context, s.tagName)) {
-                    ReminderScheduler.showAppUpdateNotification(
-                        context = context,
-                        title = "New Release Available: ${s.tagName}",
-                        body = "Jimku Polam ${s.latestVersionName?.let { "v$it" } ?: s.tagName} is out. Tap to prepare 1-Tap Install."
-                    )
+                if (notifyOnOpenEnabled) {
+                    postUpdateNotificationIfNeeded(s)
+                }
+                if (!showSplash && UpdateAlertHistory.claimUpdatePrompt(context, s.tagName)) {
+                    showAppUpdateSheet = true
                 }
             }
             is AppUpdateUiState.ReadyToInstall -> {
@@ -583,34 +596,22 @@ private fun IronCoreAppContent(
                     openBannerTitle = null
                     openBannerBody = null
                     val readyKey = "play_${s.availableVersionCode ?: 0}"
-                    if (UpdateAlertHistory.claimReadyNotification(context, readyKey)) {
-                        ReminderScheduler.showAppUpdateNotification(
-                            context = context,
-                            title = "New Version Update Ready to Install",
-                            body = "Tap to restart Jimku Polam and apply your new update."
-                        )
+                    if (notifyOnOpenEnabled) {
+                        postUpdateNotificationIfNeeded(s)
                     }
-                    if (UpdateAlertHistory.claimReadyPrompt(context, readyKey)) {
+                    if (!showSplash && UpdateAlertHistory.claimReadyPrompt(context, readyKey)) {
                         showAppUpdateSheet = true
                     }
                 }
             }
             is AppUpdateUiState.UpToDate -> {
-                if (openNotificationPending && notifyOnOpenEnabled) {
+                if (openNotificationPending) {
                     openNotificationPending = false
-                    openBannerTitle = "Jimku Polam v${s.versionName} • Up to Date"
-                    openBannerBody = when {
-                        s.githubChecked -> "Checked automatically: latest build (${s.versionCode}) installed."
-                        s.playConnected -> "Checked on open: latest build (${s.versionCode}) installed."
-                        else -> "Build ${s.versionCode} active. Tap to open Update Hub."
-                    }
                 }
             }
             is AppUpdateUiState.Error -> {
-                if (openNotificationPending && notifyOnOpenEnabled) {
+                if (openNotificationPending) {
                     openNotificationPending = false
-                    openBannerTitle = "Update Check Paused"
-                    openBannerBody = "Tap to check for automatic updates again."
                 }
             }
             else -> Unit
@@ -654,7 +655,7 @@ private fun IronCoreAppContent(
                 autoStartFlexible = silentDownloadEnabled,
                 launcher = updateFlowLauncher,
                 githubRepoOverride = effectiveGithubRepo,
-                usePlayStore = true
+                usePlayStore = playStoreUpdatesEnabled
             )
         }
 
@@ -737,12 +738,22 @@ private fun IronCoreAppContent(
             }
         }
 
-        // Persistent banner when a real update is available or ready, OR auto-hiding banner on app open check
-        val isRealUpdateReady = appUpdateState is AppUpdateUiState.ReadyToInstall &&
-            !(appUpdateState as AppUpdateUiState.ReadyToInstall).isPreviewAnimation
-        val isRealUpdateAvailable = appUpdateState is AppUpdateUiState.UpdateAvailable
-        // Software update controls live inside Settings (AppMenuSheet) instead of floating on main screens
-        val showBanner = false
+        // Persistent top update banner whenever an update is downloading, available, or ready for 1-Tap Install
+        val realUpdateKey = when (val s = appUpdateState) {
+            is AppUpdateUiState.CachedApkReady -> "cached_${s.tagName}"
+            is AppUpdateUiState.GitHubUpdateAvailable -> "gh_${s.tagName}"
+            is AppUpdateUiState.ReadyToInstall -> if (!s.isPreviewAnimation) "play_ready_${s.availableVersionCode ?: 0}" else ""
+            is AppUpdateUiState.UpdateAvailable -> "play_avail_${s.availableVersionCode}"
+            is AppUpdateUiState.Downloading -> if (!s.isPreviewAnimation) "downloading" else ""
+            else -> ""
+        }
+        val isRealUpdateReady = appUpdateState is AppUpdateUiState.CachedApkReady ||
+            (appUpdateState is AppUpdateUiState.ReadyToInstall && !(appUpdateState as AppUpdateUiState.ReadyToInstall).isPreviewAnimation)
+        val isRealUpdateAvailable = appUpdateState is AppUpdateUiState.GitHubUpdateAvailable ||
+            appUpdateState is AppUpdateUiState.UpdateAvailable
+        val isRealDownloading = appUpdateState is AppUpdateUiState.Downloading &&
+            !(appUpdateState as AppUpdateUiState.Downloading).isPreviewAnimation
+        val showBanner = !showSplash && realUpdateKey.isNotEmpty() && dismissedBannerKey != realUpdateKey && !showAppUpdateSheet
 
         AnimatedVisibility(
             visible = showBanner,
@@ -750,14 +761,20 @@ private fun IronCoreAppContent(
             exit = fadeOut(tween(250)),
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            val bannerTitle = when {
-                isRealUpdateReady -> "New Version Update Ready • Tap to Install"
-                isRealUpdateAvailable -> "New Version Update Available"
+            val bannerTitle = when (val s = appUpdateState) {
+                is AppUpdateUiState.CachedApkReady -> "Update Ready (${s.tagName}) • Tap to Install"
+                is AppUpdateUiState.ReadyToInstall -> "New Version Update Ready • Tap to Install"
+                is AppUpdateUiState.GitHubUpdateAvailable -> "New Update Available: ${s.tagName}"
+                is AppUpdateUiState.UpdateAvailable -> "New Version Update Available"
+                is AppUpdateUiState.Downloading -> "Downloading Update • ${s.progressPercent}%"
                 else -> openBannerTitle.orEmpty()
             }
-            val bannerBody = when {
-                isRealUpdateReady -> "Restart & install your new version in one tap."
-                isRealUpdateAvailable -> "Tap to download and install the latest build."
+            val bannerBody = when (val s = appUpdateState) {
+                is AppUpdateUiState.CachedApkReady -> "${s.versionName?.let { "v$it " } ?: ""}cached silently. Tap INSTALL NOW for 1-Tap Install."
+                is AppUpdateUiState.ReadyToInstall -> "Restart & install your new version in one tap."
+                is AppUpdateUiState.GitHubUpdateAvailable -> "Tap UPDATE NOW to download and install the latest release."
+                is AppUpdateUiState.UpdateAvailable -> "Tap to download and install the latest build."
+                is AppUpdateUiState.Downloading -> "Streaming securely to app cache — tap to view progress."
                 else -> openBannerBody.orEmpty()
             }
             Row(
@@ -771,7 +788,7 @@ private fun IronCoreAppContent(
                     .clickable {
                         openBannerTitle = null
                         openBannerBody = null
-                        if (isRealUpdateReady) updateController.completeOneTapInstall()
+                        if (isRealUpdateReady) requestOneTapInstallWithPermCheck()
                         else showAppUpdateSheet = true
                     }
                     .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
@@ -800,12 +817,13 @@ private fun IronCoreAppContent(
                         )
                     }
                 }
-                if (isRealUpdateReady || isRealUpdateAvailable) {
+                if (isRealUpdateReady || isRealUpdateAvailable || isRealDownloading) {
                     Button(
                         onClick = {
                             openBannerTitle = null
                             openBannerBody = null
-                            triggerDirectUpdateDownload()
+                            if (isRealDownloading) showAppUpdateSheet = true
+                            else triggerDirectUpdateDownload()
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = NeonVolt,
@@ -819,13 +837,18 @@ private fun IronCoreAppContent(
                             .testTag("banner_install_now_btn")
                     ) {
                         Text(
-                            text = "INSTALL NOW",
+                            text = when {
+                                isRealUpdateReady -> "INSTALL NOW"
+                                isRealDownloading -> "PROGRESS"
+                                else -> "UPDATE NOW"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
                 }
                 IconButton(onClick = {
+                    dismissedBannerKey = realUpdateKey
                     openBannerTitle = null
                     openBannerBody = null
                 }) {
@@ -899,7 +922,7 @@ private fun IronCoreAppContent(
                             autoStartFlexible = silentDownloadEnabled,
                             launcher = updateFlowLauncher,
                             githubRepoOverride = repo,
-                            usePlayStore = true
+                            usePlayStore = playStoreUpdatesEnabled
                         )
                     }
                 },
@@ -928,7 +951,7 @@ private fun IronCoreAppContent(
                         autoStartFlexible = silentDownloadEnabled,
                         launcher = updateFlowLauncher,
                         githubRepoOverride = effectiveGithubRepo,
-                        usePlayStore = true,
+                        usePlayStore = playStoreUpdatesEnabled,
                         forceCheck = true,
                         onPlayUnavailable = { notice -> installStatusNotice = notice }
                     )

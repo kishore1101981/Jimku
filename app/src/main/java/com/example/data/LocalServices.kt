@@ -5,7 +5,12 @@ import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -209,6 +214,9 @@ object ReminderScheduler {
     private const val INACTIVITY_REQUEST_CODE = 4402
     private const val UPDATE_CHECK_REQUEST_CODE = 4403
     private const val GROUP_REMINDER_REQUEST_CODE = 4404
+    private const val AUTO_UPDATE_JOB_ID = 4410
+    private const val UPDATE_ALARM_PREFS = "jimku_update_scheduler_prefs"
+    private const val KEY_NEXT_ALARM_TRIGGER_MS = "next_alarm_trigger_ms"
     private const val INACTIVITY_NOTIF_ID = 1002
     private const val UPDATE_NOTIF_ID = 1003
     private const val GROUP_DAILY_NOTIF_ID = 1004
@@ -401,21 +409,50 @@ object ReminderScheduler {
         }
     }
 
-    fun scheduleAutoUpdateCheck(context: Context, intervalHours: Long = 6L) {
+    fun scheduleAutoUpdateCheck(context: Context, intervalHours: Long = 2L) {
+        val appCtx = context.applicationContext
+        val intervalMs = (intervalHours.coerceAtLeast(1L)) * 60L * 60L * 1000L
         try {
-            ensureChannel(context)
-            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
-            val intent = Intent(context, ReminderReceiver::class.java).apply {
+            ensureChannel(appCtx)
+            val jobScheduler = appCtx.getSystemService(JobScheduler::class.java)
+            if (jobScheduler != null) {
+                val alreadyScheduled = jobScheduler.getPendingJob(AUTO_UPDATE_JOB_ID) != null
+                if (!alreadyScheduled) {
+                    val job = JobInfo.Builder(
+                        AUTO_UPDATE_JOB_ID,
+                        ComponentName(appCtx, AutoUpdateJobService::class.java)
+                    )
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setPersisted(true)
+                        .setPeriodic(intervalMs, 30L * 60L * 1000L)
+                        .build()
+                    jobScheduler.schedule(job)
+                }
+            }
+        } catch (_: Exception) {
+            // Fall through to AlarmManager backup below
+        }
+        try {
+            ensureChannel(appCtx)
+            val alarmManager = appCtx.getSystemService(AlarmManager::class.java) ?: return
+            val prefs = appCtx.getSharedPreferences(UPDATE_ALARM_PREFS, Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val savedNext = prefs.getLong(KEY_NEXT_ALARM_TRIGGER_MS, 0L)
+            // Never reset an active future alarm every time the user opens the app
+            if (savedNext > now + 60_000L && savedNext <= now + intervalMs * 2L) {
+                return
+            }
+            val triggerAt = now + intervalMs
+            prefs.edit().putLong(KEY_NEXT_ALARM_TRIGGER_MS, triggerAt).apply()
+            val intent = Intent(appCtx, ReminderReceiver::class.java).apply {
                 action = ACTION_APP_UPDATE_CHECK
             }
             val pi = PendingIntent.getBroadcast(
-                context,
+                appCtx,
                 UPDATE_CHECK_REQUEST_CODE,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val intervalMs = (intervalHours.coerceAtLeast(1L)) * 60L * 60L * 1000L
-            val triggerAt = System.currentTimeMillis() + intervalMs
             alarmManager.setInexactRepeating(
                 AlarmManager.RTC_WAKEUP,
                 triggerAt,
@@ -428,13 +465,20 @@ object ReminderScheduler {
     }
 
     fun cancelAutoUpdateCheck(context: Context) {
+        val appCtx = context.applicationContext
         try {
-            val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
-            val intent = Intent(context, ReminderReceiver::class.java).apply {
+            appCtx.getSystemService(JobScheduler::class.java)?.cancel(AUTO_UPDATE_JOB_ID)
+        } catch (_: Exception) {
+        }
+        try {
+            appCtx.getSharedPreferences(UPDATE_ALARM_PREFS, Context.MODE_PRIVATE)
+                .edit().remove(KEY_NEXT_ALARM_TRIGGER_MS).apply()
+            val alarmManager = appCtx.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(appCtx, ReminderReceiver::class.java).apply {
                 action = ACTION_APP_UPDATE_CHECK
             }
             val pi = PendingIntent.getBroadcast(
-                context,
+                appCtx,
                 UPDATE_CHECK_REQUEST_CODE,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -602,31 +646,13 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_APP_UPDATE_CHECK -> {
                 val pendingResult = goAsync()
                 val appCtx = context.applicationContext
-                val checkGitHubAndFinish: () -> Unit = {
-                    val repo = GitHubReleaseChecker.resolveEffectiveRepo(appCtx)
-                    if (repo.isEmpty()) {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    try {
+                        runBackgroundUpdateCheckAndNotify(appCtx)
+                    } finally {
                         pendingResult.finish()
-                    } else {
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                            try {
-                                val release = GitHubReleaseChecker.fetchLatestRelease(repo)
-                                if (release != null && release.isNewer &&
-                                    UpdateAlertHistory.claimUpdateNotification(appCtx, release.tagName)
-                                ) {
-                                    ReminderScheduler.showAppUpdateNotification(
-                                        context = appCtx,
-                                        title = "New Version Update Available: ${release.tagName}",
-                                        body = "Jimku Polam ${release.latestVersionName?.let { "v$it" } ?: release.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to view & update."
-                                    )
-                                }
-                            } finally {
-                                pendingResult.finish()
-                            }
-                        }
                     }
                 }
-                // Always check direct release channel (Play Store routing disabled for now)
-                checkGitHubAndFinish()
                 return
             }
         }
@@ -654,6 +680,78 @@ class ReminderReceiver : BroadcastReceiver() {
             NotificationManagerCompat.from(context).notify(1001, notification)
         } catch (_: SecurityException) {
             // Permission not granted
+        }
+    }
+}
+
+internal suspend fun runBackgroundUpdateCheckAndNotify(appCtx: Context): Boolean {
+    if (!GitHubReleaseChecker.isBackgroundAlertsEnabled(appCtx)) return true
+    val repo = GitHubReleaseChecker.resolveEffectiveRepo(appCtx)
+    if (repo.isEmpty()) return true
+    val release = GitHubReleaseChecker.fetchLatestRelease(repo) ?: return false
+    if (!release.isNewer) return true
+
+    val silentAllowed = GitHubReleaseChecker.isSilentDownloadEnabled(appCtx)
+    val cached = if (silentAllowed && !release.apkDownloadUrl.isNullOrBlank()) {
+        JimkuAppUpdateController.downloadReleaseToCacheIfNeeded(appCtx, release)
+    } else {
+        JimkuAppUpdateController.getValidCachedApkForTag(appCtx, release.tagName)
+    }
+
+    if (cached != null) {
+        if (!UpdateAlertHistory.isReadyNotified(appCtx, release.tagName)) {
+            val posted = ReminderScheduler.showAppUpdateNotification(
+                context = appCtx,
+                title = "Update Ready for 1-Tap Install: ${release.tagName}",
+                body = "Jimku Polam ${release.latestVersionName?.let { "v$it" } ?: release.tagName} downloaded silently. Tap to 1-tap install."
+            )
+            if (posted) {
+                UpdateAlertHistory.markReadyNotified(appCtx, release.tagName)
+            }
+        }
+    } else if (!UpdateAlertHistory.isUpdateNotified(appCtx, release.tagName)) {
+        val posted = ReminderScheduler.showAppUpdateNotification(
+            context = appCtx,
+            title = "New Version Update Available: ${release.tagName}",
+            body = "Jimku Polam ${release.latestVersionName?.let { "v$it" } ?: release.tagName} is available (you have v${BuildConfig.VERSION_NAME}). Tap to download & install."
+        )
+        if (posted) {
+            UpdateAlertHistory.markUpdateNotified(appCtx, release.tagName)
+        }
+    }
+    return true
+}
+
+class AutoUpdateJobService : JobService() {
+    private var job: kotlinx.coroutines.Job? = null
+
+    override fun onStartJob(params: JobParameters?): Boolean {
+        val appCtx = applicationContext
+        job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            val ok = try {
+                runBackgroundUpdateCheckAndNotify(appCtx)
+            } catch (_: Exception) {
+                false
+            }
+            jobFinished(params, !ok)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters?): Boolean {
+        job?.cancel()
+        return true
+    }
+}
+
+class BootCompletedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            val appCtx = context.applicationContext
+            if (GitHubReleaseChecker.isBackgroundAlertsEnabled(appCtx)) {
+                ReminderScheduler.scheduleAutoUpdateCheck(appCtx, intervalHours = 2L)
+            }
         }
     }
 }
