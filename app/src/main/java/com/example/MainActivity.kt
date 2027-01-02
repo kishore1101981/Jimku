@@ -333,6 +333,8 @@ private fun IronCoreAppContent(
     val coroutineScope = rememberCoroutineScope()
     val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    var wallRevealStarted by remember { mutableStateOf(false) }
+    var isPreviewSplash by rememberSaveable { mutableStateOf(false) }
     var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
     var guestMode by rememberSaveable { mutableStateOf(false) }
     var showSecretOwnerMenu by rememberSaveable { mutableStateOf(false) }
@@ -742,7 +744,11 @@ private fun IronCoreAppContent(
                         onOpenDiagnostics = { showDiagnosticsSheet = true },
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                         onTriggerMeaningEasterEgg = openMeaningEasterEgg,
-                        onPreviewOpeningVideo = { showSplash = true },
+                        onPreviewOpeningVideo = {
+                            isPreviewSplash = true
+                            wallRevealStarted = false
+                            showSplash = true
+                        },
                         onAccountSwitched = {
                             currentUser = firebaseAuth?.currentUser
                             guestMode = false
@@ -766,7 +772,11 @@ private fun IronCoreAppContent(
                     onOpenDiagnostics = { showDiagnosticsSheet = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                     onTriggerMeaningEasterEgg = openMeaningEasterEgg,
-                    onPreviewOpeningVideo = { showSplash = true },
+                    onPreviewOpeningVideo = {
+                        isPreviewSplash = true
+                        wallRevealStarted = false
+                        showSplash = true
+                    },
                     onAccountSwitched = {
                         currentUser = firebaseAuth?.currentUser
                         guestMode = false
@@ -781,10 +791,16 @@ private fun IronCoreAppContent(
                         guestMode = false
                     },
                     onContinueAsGuest = { guestMode = true },
+                    isWallRevealed = wallRevealStarted || !showSplash,
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
                     onOpenAppUpdates = { showAppUpdateSheet = true },
                     onOpenDiagnostics = { showDiagnosticsSheet = true },
-                    onTriggerMeaningEasterEgg = openMeaningEasterEgg
+                    onTriggerMeaningEasterEgg = openMeaningEasterEgg,
+                    onReplayIntro = {
+                        isPreviewSplash = false
+                        wallRevealStarted = false
+                        showSplash = true
+                    }
                 )
             }
         }
@@ -915,17 +931,26 @@ private fun IronCoreAppContent(
 
         AnimatedVisibility(
             visible = showSplash,
-            enter = fadeIn(tween(150)),
-            exit = fadeOut(tween(450))
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(220))
         ) {
             IronCoreGlowSplash(
-                onFinished = { showSplash = false },
+                onFinished = {
+                    showSplash = false
+                    isPreviewSplash = false
+                    wallRevealStarted = true
+                },
                 onExitToLogin = {
                     showSplash = false
+                    isPreviewSplash = false
+                    wallRevealStarted = true
                     if (currentUser == null) {
                         guestMode = false
                     }
-                }
+                },
+                onWallRevealStart = { wallRevealStarted = true },
+                showCardWallStage = (currentUser != null || guestMode || isPreviewSplash),
+                isPreviewMode = isPreviewSplash
             )
         }
 
@@ -1292,9 +1317,10 @@ private fun IronCoreAuthenticatedShell(
         onFinishWorkout = { n, post -> vm.finishActiveWorkout(n, post) },
         onCreateRoutine = { n, a, l, ids, r -> vm.addCustomRoutine(n, a, l, ids, r) },
         onDeleteRoutine = { vm.deleteRoutine(it) },
-        onScanBitmap = { bmp, hint -> vm.scanMealBitmap(bmp, hint) },
+        onScanBitmap = { bmp, hint, autoLog, dateKey -> vm.scanMealBitmap(bmp, hint, autoLog, dateKey) },
         onClearScan = { vm.clearMealScan() },
-        onSaveMeal = { n, cal, p, c, f, fib, ai, note -> vm.saveMeal(n, cal, p, c, f, fib, ai, note) },
+        onSaveMeal = { n, cal, p, c, f, fib, ai, note, dateKey -> vm.saveMeal(n, cal, p, c, f, fib, ai, note, dateKey) },
+        onUpdateMeal = { id, n, cal, p, c, f, fib, note -> vm.updateMeal(id, n, cal, p, c, f, fib, note) },
         onDeleteMeal = { vm.deleteMeal(it) },
         onCreatePost = { r, a, c -> vm.createPost(r, a, c) },
         onToggleLike = { vm.toggleLike(it) },
@@ -1431,9 +1457,10 @@ private fun IronCoreGuestShell(
         onFinishWorkout = { n, post -> vm.finishActiveWorkout(n, post) },
         onCreateRoutine = { n, a, l, ids, r -> vm.addCustomRoutine(n, a, l, ids, r) },
         onDeleteRoutine = { vm.deleteRoutine(it) },
-        onScanBitmap = { bmp, hint -> vm.scanMealBitmap(bmp, hint) },
+        onScanBitmap = { bmp, hint, autoLog, dateKey -> vm.scanMealBitmap(bmp, hint, autoLog, dateKey) },
         onClearScan = { vm.clearMealScan() },
-        onSaveMeal = { n, cal, p, c, f, fib, ai, note -> vm.saveMeal(n, cal, p, c, f, fib, ai, note) },
+        onSaveMeal = { n, cal, p, c, f, fib, ai, note, dateKey -> vm.saveMeal(n, cal, p, c, f, fib, ai, note, dateKey) },
+        onUpdateMeal = { id, n, cal, p, c, f, fib, note -> vm.updateMeal(id, n, cal, p, c, f, fib, note) },
         onDeleteMeal = { vm.deleteMeal(it) },
         onCreatePost = { r, a, c -> vm.createPost(r, a, c) },
         onToggleLike = { vm.toggleLike(it) },
@@ -1508,9 +1535,10 @@ private fun IronCoreDashboardScaffold(
     onFinishWorkout: (String, Boolean) -> Unit,
     onCreateRoutine: (String, FocusArea, DifficultyLevel, List<String>, Int) -> Unit,
     onDeleteRoutine: (String) -> Unit,
-    onScanBitmap: (android.graphics.Bitmap, String) -> Unit,
+    onScanBitmap: (android.graphics.Bitmap, String, Boolean, String) -> Unit,
     onClearScan: () -> Unit,
-    onSaveMeal: (String, Int, Double, Double, Double, Double, Boolean, String) -> Unit,
+    onSaveMeal: (String, Int, Double, Double, Double, Double, Boolean, String, String) -> Unit,
+    onUpdateMeal: (String, String, Int, Double, Double, Double, Double, String) -> Unit,
     onDeleteMeal: (String) -> Unit,
     onCreatePost: (String, FocusArea, String) -> Unit,
     onToggleLike: (String) -> Unit,
@@ -1919,10 +1947,11 @@ private fun IronCoreDashboardScaffold(
                         scanState = mealScanState,
                         onScanBitmap = onScanBitmap,
                         onClearScan = onClearScan,
-                        onSaveMeal = { n, cal, p, c, f, fib, ai, note ->
+                        onSaveMeal = { n, cal, p, c, f, fib, ai, note, dateKey ->
                             AppUsageTracker.logActivity(context, "MEAL", "$n • $cal kcal")
-                            onSaveMeal(n, cal, p, c, f, fib, ai, note)
+                            onSaveMeal(n, cal, p, c, f, fib, ai, note, dateKey)
                         },
+                        onUpdateMeal = onUpdateMeal,
                         onDeleteMeal = onDeleteMeal
                     )
 

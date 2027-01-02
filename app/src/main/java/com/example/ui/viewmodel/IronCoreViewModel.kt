@@ -58,6 +58,7 @@ sealed interface MealScanUiState {
     data object Idle : MealScanUiState
     data object Scanning : MealScanUiState
     data class Success(val estimate: MealMacroEstimate) : MealScanUiState
+    data class AutoLogged(val estimate: MealMacroEstimate, val mealId: String?, val dateKey: String) : MealScanUiState
     data class Error(val message: String) : MealScanUiState
 }
 
@@ -208,12 +209,38 @@ class IronCoreViewModel(
     private val _mealScanState = MutableStateFlow<MealScanUiState>(MealScanUiState.Idle)
     val mealScanState: StateFlow<MealScanUiState> = _mealScanState.asStateFlow()
 
-    fun scanMealBitmap(bitmap: Bitmap, hint: String = "") {
+    fun scanMealBitmap(
+        bitmap: Bitmap,
+        hint: String = "",
+        autoLog: Boolean = false,
+        dateKey: String = IronCoreRepository.todayDateKey()
+    ) {
         viewModelScope.launch {
             _mealScanState.value = MealScanUiState.Scanning
             try {
                 val result = aiScanner.analyzeMealPhoto(bitmap, hint)
-                _mealScanState.value = MealScanUiState.Success(result)
+                if (autoLog) {
+                    val notes = result.items.joinToString(", ")
+                    repository.addMeal(
+                        dateKey = dateKey,
+                        mealName = result.mealName,
+                        calories = result.calories,
+                        proteinG = result.proteinG,
+                        carbsG = result.carbsG,
+                        fatG = result.fatG,
+                        fiberG = result.fiberG,
+                        aiAnalyzed = true,
+                        notes = notes
+                    ).onSuccess { mealId ->
+                        _mealScanState.value = MealScanUiState.AutoLogged(result, mealId, dateKey)
+                        _events.tryEmit("Auto-logged '${result.mealName}' (${result.calories} kcal)")
+                    }.onFailure { err ->
+                        _mealScanState.value = MealScanUiState.Success(result)
+                        _events.tryEmit("Scanned, but auto-save failed: ${err.localizedMessage ?: "error"}")
+                    }
+                } else {
+                    _mealScanState.value = MealScanUiState.Success(result)
+                }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI meal scan timed out", e)
                 _mealScanState.value = MealScanUiState.Error("Analysis timed out. Please retry with a clearer photo.")
@@ -470,10 +497,12 @@ class IronCoreViewModel(
         fatG: Double,
         fiberG: Double,
         aiAnalyzed: Boolean,
-        notes: String
+        notes: String,
+        dateKey: String = IronCoreRepository.todayDateKey()
     ) {
         viewModelScope.launch {
             repository.addMeal(
+                dateKey = dateKey,
                 mealName = mealName,
                 calories = calories,
                 proteinG = proteinG,
@@ -491,9 +520,38 @@ class IronCoreViewModel(
         }
     }
 
+    fun updateMeal(
+        id: String,
+        mealName: String,
+        calories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            repository.updateMeal(
+                mealId = id,
+                mealName = mealName,
+                calories = calories,
+                proteinG = proteinG,
+                carbsG = carbsG,
+                fatG = fatG,
+                fiberG = fiberG,
+                notes = notes
+            ).onSuccess {
+                _events.tryEmit("Meal '$mealName' updated!")
+            }.onFailure { err ->
+                _events.tryEmit("Update failed: ${err.localizedMessage ?: "error"}")
+            }
+        }
+    }
+
     fun deleteMeal(id: String) {
         viewModelScope.launch {
             repository.deleteMeal(id)
+                .onSuccess { _mealScanState.value = if ((_mealScanState.value as? MealScanUiState.AutoLogged)?.mealId == id) MealScanUiState.Idle else _mealScanState.value }
                 .onFailure { err -> _events.tryEmit("Delete failed: ${err.localizedMessage ?: "error"}") }
         }
     }

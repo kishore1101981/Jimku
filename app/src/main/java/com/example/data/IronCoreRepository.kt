@@ -493,7 +493,7 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         fiberG: Double,
         aiAnalyzed: Boolean,
         notes: String
-    ): Result<Unit> {
+    ): Result<String> {
         var path = "users/unauthenticated/meals"
         return try {
             val uid = requireUserId()
@@ -514,11 +514,47 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
                 "updatedAt" to FieldValue.serverTimestamp()
             ).filterValues { it != null }
             ref.set(payload).await()
-            Result.success(Unit)
+            Result.success(ref.id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateMeal(
+        mealId: String,
+        mealName: String,
+        calories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double,
+        notes: String
+    ): Result<Unit> {
+        var path = "users/unauthenticated/meals/$mealId"
+        return try {
+            val uid = requireUserId()
+            require(isValidDocId(mealId)) { "Invalid meal ID" }
+            val ref = db.collection("users").document(uid).collection("meals").document(mealId)
+            path = ref.path
+            val payload = mapOf<String, Any>(
+                "mealName" to mealName.trim().ifBlank { "Meal" }.take(100),
+                "calories" to calories.coerceIn(0, 10000).toLong(),
+                "proteinG" to proteinG.coerceIn(0.0, 500.0),
+                "carbsG" to carbsG.coerceIn(0.0, 1000.0),
+                "fatG" to fatG.coerceIn(0.0, 500.0),
+                "fiberG" to fiberG.coerceIn(0.0, 200.0),
+                "notes" to notes.trim().take(500),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            ref.update(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }

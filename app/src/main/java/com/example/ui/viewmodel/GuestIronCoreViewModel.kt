@@ -176,12 +176,34 @@ class GuestIronCoreViewModel(
     val activeWorkout: StateFlow<ActiveWorkoutState?> = _activeWorkout.asStateFlow()
     private var timerJob: Job? = null
 
-    fun scanMealBitmap(bitmap: Bitmap, hint: String = "") {
+    fun scanMealBitmap(bitmap: Bitmap, hint: String = "", autoLog: Boolean = false, dateKey: String = today) {
         viewModelScope.launch {
             _mealScanState.value = MealScanUiState.Scanning
             try {
                 val result = aiScanner.analyzeMealPhoto(bitmap, hint)
-                _mealScanState.value = MealScanUiState.Success(result)
+                if (autoLog) {
+                    val newId = "guest_m_${UUID.randomUUID().toString().take(8)}"
+                    val notes = result.items.joinToString(", ")
+                    meals.value = listOf(
+                        MealLog(
+                            id = newId,
+                            userId = "guest",
+                            dateKey = dateKey,
+                            mealName = result.mealName,
+                            calories = result.calories.toLong(),
+                            proteinG = result.proteinG,
+                            carbsG = result.carbsG,
+                            fatG = result.fatG,
+                            fiberG = result.fiberG,
+                            aiAnalyzed = true,
+                            notes = notes
+                        )
+                    ) + meals.value
+                    _mealScanState.value = MealScanUiState.AutoLogged(result, newId, dateKey)
+                    _events.tryEmit("Auto-logged '${result.mealName}' (${result.calories} kcal)")
+                } else {
+                    _mealScanState.value = MealScanUiState.Success(result)
+                }
             } catch (e: TimeoutCancellationException) {
                 Log.e(GUEST_TAG, "AI meal scan timed out", e)
                 _mealScanState.value = MealScanUiState.Error("Analysis timed out. Please retry.")
@@ -398,12 +420,22 @@ class GuestIronCoreViewModel(
         customRoutines.value = customRoutines.value.filterNot { it.id == id }
     }
 
-    fun saveMeal(mealName: String, calories: Int, proteinG: Double, carbsG: Double, fatG: Double, fiberG: Double, aiAnalyzed: Boolean, notes: String) {
+    fun saveMeal(
+        mealName: String,
+        calories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double,
+        aiAnalyzed: Boolean,
+        notes: String,
+        dateKey: String = today
+    ) {
         meals.value = listOf(
             MealLog(
                 id = "guest_m_${UUID.randomUUID().toString().take(8)}",
                 userId = "guest",
-                dateKey = today,
+                dateKey = dateKey,
                 mealName = mealName,
                 calories = calories.toLong(),
                 proteinG = proteinG,
@@ -418,8 +450,39 @@ class GuestIronCoreViewModel(
         _events.tryEmit("Meal '$mealName' logged locally!")
     }
 
+    fun updateMeal(
+        id: String,
+        mealName: String,
+        calories: Int,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double,
+        notes: String
+    ) {
+        meals.value = meals.value.map { existing ->
+            if (existing.id == id) {
+                existing.copy(
+                    mealName = mealName.trim().ifBlank { existing.mealName },
+                    calories = calories.coerceIn(0, 10000).toLong(),
+                    proteinG = proteinG.coerceIn(0.0, 500.0),
+                    carbsG = carbsG.coerceIn(0.0, 1000.0),
+                    fatG = fatG.coerceIn(0.0, 500.0),
+                    fiberG = fiberG.coerceIn(0.0, 200.0),
+                    notes = notes.trim().take(500)
+                )
+            } else {
+                existing
+            }
+        }
+        _events.tryEmit("Meal '$mealName' updated!")
+    }
+
     fun deleteMeal(id: String) {
         meals.value = meals.value.filterNot { it.id == id }
+        if ((_mealScanState.value as? MealScanUiState.AutoLogged)?.mealId == id) {
+            _mealScanState.value = MealScanUiState.Idle
+        }
     }
 
     fun addProgressPhoto(fileName: String, label: String, weightKg: Double, dayNumber: Int) {

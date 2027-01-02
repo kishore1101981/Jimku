@@ -319,7 +319,9 @@ fun signOutUser(
 fun GoogleSignInButton(
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -327,6 +329,8 @@ fun GoogleSignInButton(
     var isLoading by remember { mutableStateOf(false) }
 
     val gymTheme = LocalGymTheme.current
+    val resolvedContainer = if (containerColor == Color.Unspecified) gymTheme.primary else containerColor
+    val resolvedContent = if (contentColor == Color.Unspecified) gymTheme.onPrimary else contentColor
     Button(
         onClick = {
             isLoading = true
@@ -347,8 +351,8 @@ fun GoogleSignInButton(
         },
         enabled = !isLoading,
         colors = ButtonDefaults.buttonColors(
-            containerColor = gymTheme.primary,
-            contentColor = gymTheme.onPrimary
+            containerColor = resolvedContainer,
+            contentColor = resolvedContent
         ),
         shape = RoundedCornerShape(14.dp),
         modifier = modifier
@@ -358,7 +362,7 @@ fun GoogleSignInButton(
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(22.dp),
-                color = gymTheme.onPrimary,
+                color = resolvedContent,
                 strokeWidth = 2.5.dp
             )
         } else {

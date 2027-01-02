@@ -1,9 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,14 +27,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PersonOutline
+import androidx.compose.material.icons.rounded.MotionPhotosAuto
+import androidx.compose.material.icons.rounded.MotionPhotosOff
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -51,227 +54,243 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
-import com.example.data.IntroVideoManager
-import com.example.ui.components.GlassPillTag
+import com.example.ui.components.ExerciseCoverWall
+import com.example.ui.components.ExerciseFlowPreviewPill
 import com.example.ui.components.GoogleSignInButton
 import com.example.ui.components.IronCard
-import com.example.ui.components.ThorThunderAppSymbol
+import com.example.ui.components.JimkuOrangeBrandBadge
+import com.example.ui.components.PerspectiveExerciseOption
 import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.isGoogleSignInConfigured
-import com.example.ui.theme.FrostedBorder
-import com.example.ui.theme.FrostedWhite
-import com.example.ui.theme.GlassBlue
-import com.example.ui.theme.GlassEmerald
-import com.example.ui.theme.GlassPearl
 import com.example.ui.theme.GlassRose
-import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.LocalGymTheme
-import com.example.ui.theme.OnGlassPearl
+import com.example.ui.theme.TangerineAccent
 
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
     onContinueAsGuest: () -> Unit,
+    isWallRevealed: Boolean = true,
     onOpenSecretOwnerMenu: () -> Unit = {},
     onOpenAppUpdates: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
-    onTriggerMeaningEasterEgg: () -> Unit = {}
+    onTriggerMeaningEasterEgg: () -> Unit = {},
+    onReplayIntro: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val gymTheme = LocalGymTheme.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var wallMotionEnabled by remember { mutableStateOf(true) }
+    var selectedExercise by remember { mutableStateOf<PerspectiveExerciseOption?>(null) }
     val logoTripleTap = remember { TripleTapDetector() }
     val appNameTripleTap = remember { TripleTapDetector() }
     val googleSignInReady = remember(context) { isGoogleSignInConfigured(context) }
-    val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
-    val videoActive = introSettings.backgroundVideoLoopEnabled
-    val pillBg = if (videoActive) Color(0x55101822) else gymTheme.cardTint
-    val pillBorder = if (videoActive) FrostedBorder else gymTheme.cardBorderTint
-    val pillFg = if (videoActive) Color.White else gymTheme.onSurface
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val pillBg = Color(0x99121212)
+    val pillBorder = Color.White.copy(alpha = 0.20f)
+    val pillFg = Color.White
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        // Pure black full-screen perspective highway of 18 interactive exercise option cards
+        ExerciseCoverWall(
+            modifier = Modifier.fillMaxSize(),
+            isRevealed = isWallRevealed,
+            scrollingEnabled = wallMotionEnabled,
+            onExerciseSelected = { option -> selectedExercise = option }
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Brand Header (Utility pills + App Icon & Motto anchored at the top)
-            Column(
+            // Subtle top-corner utility pills inside status bar safe area
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Top glass utility pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
                             .background(pillBg)
                             .border(1.dp, pillBorder, RoundedCornerShape(50))
-                            .clickable {
-                                IntroVideoManager.setBackgroundVideoLoopEnabled(
-                                    context,
-                                    !introSettings.backgroundVideoLoopEnabled
-                                )
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .clickable { wallMotionEnabled = !wallMotionEnabled }
+                            .padding(horizontal = 11.dp, vertical = 7.dp)
                             .testTag("auth_toggle_bg_video_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = if (videoActive) {
-                                Icons.Rounded.Videocam
-                            } else {
-                                Icons.Rounded.VideocamOff
-                            },
-                            contentDescription = if (videoActive) {
-                                "Switch off background video"
-                            } else {
-                                "Switch on background video"
-                            },
-                            tint = pillFg,
+                            imageVector = if (wallMotionEnabled) Icons.Rounded.MotionPhotosAuto else Icons.Rounded.MotionPhotosOff,
+                            contentDescription = if (wallMotionEnabled) "Pause background scroll" else "Resume background scroll",
+                            tint = if (wallMotionEnabled) TangerineAccent else pillFg,
                             modifier = Modifier.size(14.dp)
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
-                            text = if (videoActive) "Video On" else "Video Off",
+                            text = if (wallMotionEnabled) "Motion" else "Paused",
                             style = MaterialTheme.typography.labelSmall,
                             color = pillFg
                         )
                     }
-
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(pillBg)
+                            .border(1.dp, pillBorder, RoundedCornerShape(50))
+                            .clickable { onReplayIntro() }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .testTag("auth_replay_intro_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .background(pillBg)
-                                .border(1.dp, pillBorder, RoundedCornerShape(50))
-                                .clickable { onOpenDiagnostics() }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                                .testTag("auth_open_diagnostics_btn"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Open What's New and previous updates",
-                                tint = pillFg,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "What's New",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = pillFg
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .background(pillBg)
-                                .border(1.dp, pillBorder, RoundedCornerShape(50))
-                                .clickable { onOpenAppUpdates() }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                                .testTag("auth_open_app_updates_btn"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdate,
-                                contentDescription = "Open App Updates",
-                                tint = pillFg,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = pillFg
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Replay,
+                            contentDescription = "Replay opening animation",
+                            tint = pillFg,
+                            modifier = Modifier.size(14.dp)
+                        )
                     }
                 }
 
-                // Compact top brand & motto header so the background video stays completely clear in the middle
-                IronCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    containerColor = if (videoActive) Color(0x5A151D27) else gymTheme.cardTint,
-                    borderColor = if (videoActive) FrostedBorder else gymTheme.cardBorderTint
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(pillBg)
+                            .border(1.dp, pillBorder, RoundedCornerShape(50))
+                            .clickable { onOpenDiagnostics() }
+                            .padding(horizontal = 11.dp, vertical = 7.dp)
+                            .testTag("auth_open_diagnostics_btn"),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ThorThunderAppSymbol(
-                            iconSize = 54.dp,
-                            auraSize = 70.dp,
-                            compactMode = true,
-                            onClick = {
-                                if (logoTripleTap.onTap()) {
-                                    onOpenSecretOwnerMenu()
-                                }
-                            },
-                            modifier = Modifier.testTag("auth_gym_logo_secret_trigger")
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = "Open What's New",
+                            tint = pillFg,
+                            modifier = Modifier.size(14.dp)
                         )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = "Jimku Polam",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = if (videoActive) Color.White else gymTheme.onSurface,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier
-                                    .clickable(
-                                        indication = null,
-                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                    ) {
-                                        if (appNameTripleTap.onTap()) {
-                                            onTriggerMeaningEasterEgg()
-                                        }
-                                    }
-                                    .testTag("auth_app_name_easter_egg_trigger")
-                            )
-                            Text(
-                                text = "Focused strength tracking, HD form guidance & macro logging in one calm workspace.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (videoActive) Color.White.copy(alpha = 0.88f) else gymTheme.onSurfaceVariant
-                            )
-                        }
+                        Spacer(Modifier.width(4.dp))
+                        Text(text = "New", style = MaterialTheme.typography.labelSmall, color = pillFg)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(pillBg)
+                            .border(1.dp, pillBorder, RoundedCornerShape(50))
+                            .clickable { onOpenAppUpdates() }
+                            .padding(horizontal = 11.dp, vertical = 7.dp)
+                            .testTag("auth_open_app_updates_btn"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = "Open App Updates",
+                            tint = pillFg,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(text = "v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = pillFg)
                     }
                 }
             }
 
-            // Open center stage so the looping background video runs cleanly undisturbed
+            // Open center-top stage letting the perspective exercise cards pour down cleanly
             Spacer(modifier = Modifier.weight(1f))
 
-            // Bottom Sign-In Actions
+            // Centered Rounded-Square App Icon Badge + Welcome Copy + Pure White/Charcoal CTA Stack
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                AnimatedVisibility(
+                    visible = selectedExercise != null,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(150))
+                ) {
+                    selectedExercise?.let { option ->
+                        Column {
+                            ExerciseFlowPreviewPill(
+                                option = option,
+                                ctaLabel = "Explore",
+                                onAction = onContinueAsGuest,
+                                onDismiss = { selectedExercise = null }
+                            )
+                            Spacer(Modifier.height(14.dp))
+                        }
+                    }
+                }
+
+                // Orange-to-red rounded-square app badge matching the shrinking splash landing slot
+                JimkuOrangeBrandBadge(
+                    size = 74.dp,
+                    cornerRadius = 18.dp,
+                    modifier = Modifier
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) {
+                            if (logoTripleTap.onTap()) {
+                                onOpenSecretOwnerMenu()
+                            }
+                        }
+                        .testTag("auth_gym_logo_secret_trigger")
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                Text(
+                    text = "Welcome to Jimku Polam.",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ) {
+                            if (appNameTripleTap.onTap()) {
+                                onTriggerMeaningEasterEgg()
+                            }
+                        }
+                        .testTag("auth_app_name_easter_egg_trigger")
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = "Discover workouts you'll love, auto-log meals with AI, and make every training session count.",
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                    color = Color(0xFFB3B3B3),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+
+                Spacer(Modifier.height(22.dp))
+
                 errorMessage?.let { msg ->
                     val sha1Line = Regex("([0-9A-Fa-f]{2}:){19}[0-9A-Fa-f]{2}").find(msg)?.value
                     IronCard(
                         borderColor = GlassRose.copy(alpha = 0.65f),
-                        containerColor = GlassRose.copy(alpha = 0.16f),
+                        containerColor = GlassRose.copy(alpha = 0.18f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -281,7 +300,7 @@ fun AuthScreen(
                             Text(
                                 text = msg,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (videoActive) Color.White else gymTheme.onSurface
+                                color = Color.White
                             )
                             if (sha1Line != null) {
                                 OutlinedButton(
@@ -304,11 +323,7 @@ fun AuthScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = "Copy SHA-1",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = pillFg
-                                    )
+                                    Text(text = "Copy SHA-1", style = MaterialTheme.typography.labelLarge, color = pillFg)
                                 }
                             }
                         }
@@ -323,65 +338,38 @@ fun AuthScreen(
                             onAuthSuccess()
                         },
                         onAuthError = { msg -> errorMessage = msg },
+                        containerColor = Color.White,
+                        contentColor = Color.Black,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                    OutlinedButton(
+                    Button(
                         onClick = onContinueAsGuest,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, pillBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (videoActive) Color(0x30101822) else gymTheme.cardTint,
-                            contentColor = pillFg
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF262626),
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
                             .testTag("guest_login_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PersonOutline,
-                            contentDescription = null,
-                            tint = pillFg,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Continue as Guest",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = pillFg
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    val footColor = if (videoActive) Color.White.copy(alpha = 0.78f) else gymTheme.onSurfaceVariant
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = footColor,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Select any Google account to sync across devices.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = footColor
+                            text = "Continue as guest",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
                         )
                     }
                 } else {
                     Button(
                         onClick = onContinueAsGuest,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = gymTheme.primary,
-                            contentColor = gymTheme.onPrimary
+                            containerColor = Color.White,
+                            contentColor = Color.Black
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -396,29 +384,7 @@ fun AuthScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Continue to Jimku Polam",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    val footColor = if (videoActive) Color.White.copy(alpha = 0.78f) else gymTheme.onSurfaceVariant
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = footColor,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Offline mode active — workouts, macros, and PRs save locally.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = footColor,
-                            textAlign = TextAlign.Center
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                     }
                 }

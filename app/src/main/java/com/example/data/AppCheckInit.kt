@@ -55,6 +55,18 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             Log.d(TAG, "App Check debug secret configured successfully.")
         }
 
+        val useDebugProvider = !debugToken.isNullOrEmpty() || BuildConfig.DEBUG
+        if (useDebugProvider) {
+            if (debugToken.isNullOrEmpty()) {
+                Log.w(TAG, "No debug token found in Intent extra.")
+            }
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                DebugAppCheckProviderFactory.getInstance()
+            )
+            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
+            return
+        }
+
         val resId = context.resources.getIdentifier(
             RECAPTCHA_SITE_KEY_RES,
             "string",
@@ -70,19 +82,15 @@ fun configureAppCheck(context: Context, intent: Intent?) {
             ""
         }
 
-        if (siteKey.isNotEmpty() && !BuildConfig.DEBUG) {
+        if (siteKey.isNotEmpty() && siteKey != "recaptcha-site-key-pending-publish") {
             FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                 RecaptchaAppCheckProviderFactory.getInstance(siteKey)
             )
             Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
         } else {
-            // Clean fallback to DebugAppCheckProviderFactory for development, emulator, and debug sessions
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
-            )
-            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
+            Log.e(TAG, "recaptcha_site_key resource missing, blank, or pending publish.")
         }
     } catch (e: Exception) {
-        Log.w(TAG, "App Check initialization note: ${e.message}")
+        Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
 }

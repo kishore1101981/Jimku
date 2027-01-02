@@ -1,15 +1,12 @@
 package com.example.ui.components
 
-import android.graphics.Matrix
-import android.graphics.SurfaceTexture
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.net.Uri
-import android.view.Surface
-import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,28 +16,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.MotionPhotosAuto
+import androidx.compose.material.icons.rounded.MotionPhotosOff
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,28 +53,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
-import com.example.data.IntroVideoManager
 import com.example.ui.theme.PineTealDeep
 import com.example.ui.theme.SlateTealMid
 import com.example.ui.theme.SlateTealMist
 import com.example.ui.theme.SlateTealTop
+import com.example.ui.theme.TangerineAccent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * Unified frosted Slate-Teal / Sage-Mist ambient backdrop matching the reference design.
+ * Unified frosted Slate-Teal / Sage-Mist ambient backdrop matching the dashboard theme.
  */
 @Composable
 fun AnimatedGymBackdrop(
@@ -100,7 +95,6 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
             val w = size.width
             val h = size.height
 
-            // Soft pale sage-mist luminous bloom behind top-right / center matching reference
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -115,7 +109,6 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
                 center = Offset(w * 0.78f, h * 0.24f)
             )
 
-            // Secondary gentle mist wash mid-left
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -129,7 +122,6 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
                 center = Offset(w * 0.14f, h * 0.56f)
             )
 
-            // Deep pine-teal grounding vignette at bottom
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -147,403 +139,377 @@ private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
 }
 
 /**
- * Full-screen opening video splash (plays bundled R.raw.jimku_intro_video or custom clip).
- * Voice-activated TTS has been removed. Displays the app name full-screen at the end of
- * the video and exits straight to the main page once finished.
+ * Full-screen (edge-to-edge, no phone frame) opening animation matching the reference video:
+ * 1) Vibrant orange-to-red full-screen splash with clean floating white emblem
+ * 2) Smooth dissolve into pure black as emblem shrinks into the orange rounded-square badge
+ * 3) Immediate 3D perspective wall of 18 interactive exercise option cards flowing from top
+ *
+ * When [showCardWallStage] is true (signed-in/guest launches or menu preview), this composable
+ * displays the entire 3-stage animation self-contained so every user always sees the card flow.
+ * When [showCardWallStage] is false (signed-out cold launch), it hands off frame-accurately to
+ * AuthScreen's identical live card wall with zero black gap.
  */
 @Composable
 fun IronCoreGlowSplash(
     onFinished: () -> Unit,
     onExitToLogin: () -> Unit = onFinished,
+    onWallRevealStart: () -> Unit = {},
+    showCardWallStage: Boolean = false,
+    isPreviewMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val isPreview = LocalInspectionMode.current
-    val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
     val currentOnFinished by rememberUpdatedState(onFinished)
+    val currentOnWallRevealStart by rememberUpdatedState(onWallRevealStart)
 
-    var muted by remember { mutableStateOf(false) }
-    var videoStarted by remember { mutableStateOf(false) }
-    var videoCompleted by remember { mutableStateOf(false) }
-    var showAppNameReveal by remember { mutableStateOf(false) }
-    var videoError by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var mediaPlayerRef by remember { mutableStateOf<MediaPlayer?>(null) }
-    var videoWidth by remember { mutableIntStateOf(0) }
-    var videoHeight by remember { mutableIntStateOf(0) }
+    var replayKey by remember { mutableIntStateOf(0) }
+    var wallMotionEnabled by remember { mutableStateOf(true) }
+    var selectedExercise by remember { mutableStateOf<PerspectiveExerciseOption?>(null) }
 
-    val videoUri = remember(introSettings.activeCustomPath, context.packageName) {
-        val custom = introSettings.activeCustomPath
-        if (custom != null) {
-            Uri.fromFile(java.io.File(custom))
-        } else {
-            Uri.parse("android.resource://${context.packageName}/${R.raw.jimku_intro_video}")
+    val logoScale = remember { Animatable(0.72f) }
+    val bgFadeOut = remember { Animatable(0f) }
+    val badgeMorph = remember { Animatable(0f) }
+    val wallRevealed = remember { mutableStateOf(false) }
+    val showCtaCopy = remember { mutableStateOf(false) }
+
+    LaunchedEffect(replayKey, showCardWallStage) {
+        selectedExercise = null
+        wallRevealed.value = false
+        showCtaCopy.value = false
+        logoScale.snapTo(0.72f)
+        bgFadeOut.snapTo(0f)
+        badgeMorph.snapTo(0f)
+
+        // Stage 1: Crisp floating white emblem springs into view on vibrant full-screen orange->red gradient
+        logoScale.animateTo(
+            targetValue = 1.0f,
+            animationSpec = spring(
+                dampingRatio = 0.65f,
+                stiffness = 280f
+            )
+        )
+        delay(820L)
+
+        // Stage 2: Orange gradient dissolves directly to pure black; emblem shrinks into orange rounded badge
+        launch {
+            bgFadeOut.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing)
+            )
         }
-    }
-
-    // Apply mute/unmute directly to active MediaPlayer
-    LaunchedEffect(muted, mediaPlayerRef) {
-        val vol = if (muted) 0f else 1f
-        try {
-            mediaPlayerRef?.setVolume(vol, vol)
-        } catch (_: Exception) {
+        launch {
+            badgeMorph.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing)
+            )
         }
-    }
 
-    // Track video progress so we can show the smooth full-screen app name reveal at the end
-    LaunchedEffect(mediaPlayerRef, videoStarted, videoCompleted) {
-        while (!videoCompleted && !videoError) {
-            val mp = mediaPlayerRef
-            if (mp != null && videoStarted) {
-                try {
-                    val dur = mp.duration
-                    val pos = mp.currentPosition
-                    if (dur > 0) {
-                        progress = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
-                        if (dur - pos <= 1_400) {
-                            showAppNameReveal = true
-                        }
-                    }
-                } catch (_: Exception) {
-                }
-            }
-            delay(80L)
-        }
-    }
+        // Kick off the top-down perspective card flow IMMEDIATELY as the orange fades (no dead gap!)
+        delay(180L)
+        wallRevealed.value = true
+        currentOnWallRevealStart()
 
-    // On completion or error: show full-screen "Jimku Polam" briefly, then exit straight to main page
-    LaunchedEffect(videoCompleted, videoError) {
-        if (videoCompleted || videoError) {
-            showAppNameReveal = true
-            progress = 1f
-            delay(1_250L)
+        delay(220L)
+        showCtaCopy.value = true
+
+        if (!showCardWallStage) {
+            // Wait until orange splash & morph complete, then hand off invisibly to AuthScreen
+            delay(260L)
             currentOnFinished()
         }
     }
 
-    // Safety fallback if preview mode or video never initializes within 4s
-    LaunchedEffect(isPreview) {
-        if (isPreview) {
-            showAppNameReveal = true
-        } else {
-            delay(4_500L)
-            if (!videoStarted && !videoCompleted && !videoError) {
-                videoError = true
-            }
-        }
-    }
-
-    // Lifecycle pause / resume / cleanup
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_PAUSE -> {
-                    try {
-                        mediaPlayerRef?.let { if (it.isPlaying) it.pause() }
-                    } catch (_: Exception) {
-                    }
-                }
-                Lifecycle.Event.ON_RESUME -> {
-                    try {
-                        mediaPlayerRef?.let {
-                            if (videoStarted && !videoCompleted && !it.isPlaying) {
-                                it.start()
-                            }
-                        }
-                    } catch (_: Exception) {
-                    }
-                }
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            try {
-                mediaPlayerRef?.stop()
-            } catch (_: Exception) {
-            }
-            try {
-                mediaPlayerRef?.release()
-            } catch (_: Exception) {
-            }
-            mediaPlayerRef = null
-        }
-    }
+    val morph = badgeMorph.value
+    val fade = bgFadeOut.value
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PineTealDeep)
+            .background(if (showCardWallStage) Color.Black else Color.Transparent)
             .testTag("splash_video_container")
     ) {
-        // Real video playback via TextureView + MediaPlayer with center-crop scaling
-        if (!isPreview && !videoError) {
-            AndroidView(
-                factory = { ctx ->
-                    TextureView(ctx).apply {
-                        isOpaque = false
-                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                            override fun onSurfaceTextureAvailable(
-                                surfaceTexture: SurfaceTexture,
-                                width: Int,
-                                height: Int
-                            ) {
-                                startMediaPlayer(
-                                    context = ctx,
-                                    surfaceTexture = surfaceTexture,
-                                    textureView = this@apply,
-                                    videoUri = videoUri,
-                                    muted = muted,
-                                    onCreated = { mp -> mediaPlayerRef = mp },
-                                    onSizeKnown = { vw, vh ->
-                                        videoWidth = vw
-                                        videoHeight = vh
-                                        applyCenterCrop(this@apply, vw, vh)
-                                    },
-                                    onStarted = { videoStarted = true },
-                                    onCompleted = { videoCompleted = true },
-                                    onError = { videoError = true }
-                                )
-                            }
-
-                            override fun onSurfaceTextureSizeChanged(
-                                surfaceTexture: SurfaceTexture,
-                                width: Int,
-                                height: Int
-                            ) {
-                                if (videoWidth > 0 && videoHeight > 0) {
-                                    applyCenterCrop(this@apply, videoWidth, videoHeight)
-                                }
-                            }
-
-                            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
-                                try {
-                                    mediaPlayerRef?.release()
-                                } catch (_: Exception) {
-                                }
-                                mediaPlayerRef = null
-                                return true
-                            }
-
-                            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
-        }
-
-        // Full-screen "Jimku Polam" brand reveal at the end of the opening video
-        AnimatedVisibility(
-            visible = showAppNameReveal,
-            enter = fadeIn(animationSpec = tween(durationMillis = 550)),
-            modifier = Modifier.fillMaxSize()
-        ) {
+        // Stage 3 backdrop (only inside splash overlay when already signed in / previewing)
+        if (showCardWallStage) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to SlateTealTop.copy(alpha = 0.88f),
-                            0.5f to PineTealDeep.copy(alpha = 0.92f),
-                            1.0f to Color(0xFF071D1F).copy(alpha = 0.96f)
-                        )
-                    ),
-                contentAlignment = Alignment.Center
+                    .graphicsLayer { alpha = fade.coerceIn(0f, 1f) }
             ) {
+                ExerciseCoverWall(
+                    modifier = Modifier.fillMaxSize(),
+                    isRevealed = wallRevealed.value,
+                    scrollingEnabled = wallMotionEnabled,
+                    onExerciseSelected = { option -> selectedExercise = option }
+                )
+
+                // Full-screen black welcome controls matching AuthScreen layout
                 Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 24.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                    modifier = Modifier.padding(horizontal = 32.dp)
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    ThorThunderAppSymbol(
-                        iconSize = 96.dp,
-                        auraSize = 116.dp,
-                        compactMode = false
-                    )
-                    Text(
-                        text = "Jimku Polam",
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.5.sp
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-
-        // Minimal edge controls: Mute/Unmute & Skip inside safe drawing padding
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(PineTealDeep.copy(alpha = 0.58f))
-                        .border(1.dp, Color.White.copy(alpha = 0.36f), CircleShape)
-                        .clickable { muted = !muted }
-                        .testTag("splash_sound_toggle_btn"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (muted) {
-                            Icons.AutoMirrored.Rounded.VolumeOff
-                        } else {
-                            Icons.AutoMirrored.Rounded.VolumeUp
-                        },
-                        contentDescription = if (muted) "Unmute opening video" else "Mute opening video",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color.White.copy(alpha = 0.24f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction = progress.coerceIn(0.02f, 1f))
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color.White)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                    // Top utility row
                     Row(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .background(PineTealDeep.copy(alpha = 0.72f))
-                            .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(50))
-                            .clickable(onClick = onFinished)
-                            .padding(horizontal = 18.dp, vertical = 12.dp)
-                            .testTag("splash_skip_btn"),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Skip",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x99121212))
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                                .clickable { wallMotionEnabled = !wallMotionEnabled }
+                                .padding(horizontal = 11.dp, vertical = 7.dp)
+                                .testTag("splash_toggle_motion_btn"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (wallMotionEnabled) Icons.Rounded.MotionPhotosAuto else Icons.Rounded.MotionPhotosOff,
+                                contentDescription = if (wallMotionEnabled) "Pause card flow" else "Resume card flow",
+                                tint = if (wallMotionEnabled) TangerineAccent else Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = if (wallMotionEnabled) "Motion" else "Paused",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x99121212))
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                                .clickable { replayKey++ }
+                                .padding(horizontal = 11.dp, vertical = 7.dp)
+                                .testTag("splash_replay_btn"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Replay,
+                                contentDescription = "Replay opening animation",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Replay",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AnimatedVisibility(
+                            visible = selectedExercise != null,
+                            enter = fadeIn(tween(180)),
+                            exit = fadeOut(tween(150))
+                        ) {
+                            selectedExercise?.let { option ->
+                                Column {
+                                    ExerciseFlowPreviewPill(
+                                        option = option,
+                                        ctaLabel = if (isPreviewMode) "Done" else "Open",
+                                        onAction = onFinished,
+                                        onDismiss = { selectedExercise = null }
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                }
+                            }
+                        }
+
+                        // Stationary orange rounded-square landing badge matching AuthScreen
+                        JimkuOrangeBrandBadge(
+                            size = 74.dp,
+                            cornerRadius = 18.dp,
+                            modifier = Modifier
+                                .graphicsLayer { alpha = if (morph >= 0.96f) 1f else 0f }
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "Skip opening video",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
+
+                        Spacer(Modifier.height(18.dp))
+
+                        AnimatedVisibility(
+                            visible = showCtaCopy.value,
+                            enter = fadeIn(tween(340)),
+                            exit = fadeOut(tween(180))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "Welcome to Jimku Polam.",
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 27.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.4).sp
+                                    ),
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Tap any flowing exercise card above to preview, or jump straight into your training hub.",
+                                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                    color = Color(0xFFB3B3B3),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                )
+                                Spacer(Modifier.height(22.dp))
+                                Button(
+                                    onClick = onFinished,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.White,
+                                        contentColor = Color.Black
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("splash_enter_gym_btn")
+                                ) {
+                                    Text(
+                                        text = if (isPreviewMode) "Done previewing" else "Enter Jimku Polam",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Button(
+                                    onClick = { replayKey++ },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF262626),
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("splash_replay_secondary_btn")
+                                ) {
+                                    Text(
+                                        text = "Replay opening animation",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-    }
-}
 
-private fun startMediaPlayer(
-    context: android.content.Context,
-    surfaceTexture: SurfaceTexture,
-    textureView: TextureView,
-    videoUri: Uri,
-    muted: Boolean,
-    onCreated: (MediaPlayer) -> Unit,
-    onSizeKnown: (Int, Int) -> Unit,
-    onStarted: () -> Unit,
-    onCompleted: () -> Unit,
-    onError: () -> Unit
-) {
-    try {
-        val player = MediaPlayer()
-        onCreated(player)
-        player.setSurface(Surface(surfaceTexture))
-        player.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                .build()
-        )
-        val vol = if (muted) 0f else 1f
-        player.setVolume(vol, vol)
-        player.isLooping = false
-        player.setDataSource(context, videoUri)
-        player.setOnVideoSizeChangedListener { _, vw, vh ->
-            if (vw > 0 && vh > 0) {
-                textureView.post { onSizeKnown(vw, vh) }
+        // Stage 1: Full-screen edge-to-edge orange -> fiery red vertical gradient (no phone frame)
+        if (fade < 0.999f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = (1f - fade).coerceIn(0f, 1f) }
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color(0xFFFF8C00),
+                            0.46f to Color(0xFFFF4D00),
+                            1.0f to Color(0xFFFF0A00)
+                        )
+                    )
+            )
+        }
+
+        // Stage 1 -> Stage 2 morphing emblem: starts clean floating white on orange,
+        // shrinks cleanly into the vibrant orange rounded-square badge right above the headline!
+        if (!showCardWallStage || morph < 0.96f) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                val badgeAlpha = if (showCardWallStage) 1f else (1f - ((morph - 0.80f) / 0.20f)).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            val s = logoScale.value * (1f - 0.26f * morph)
+                            scaleX = s
+                            scaleY = s
+                            translationY = 128.dp.toPx() * morph
+                            alpha = badgeAlpha
+                        }
+                        .size(100.dp)
+                        .clip(RoundedCornerShape((24f * morph).dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFFFF8F00).copy(alpha = morph),
+                                    Color(0xFFFF4D00).copy(alpha = morph),
+                                    Color(0xFFFF1200).copy(alpha = morph)
+                                )
+                            )
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = Color.White.copy(alpha = 0.26f * morph),
+                            shape = RoundedCornerShape((24f * morph).dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    JimkuDiagonalEmblem(
+                        modifier = Modifier.size(64.dp),
+                        color = Color.White
+                    )
+                }
             }
         }
-        player.setOnPreparedListener { mp ->
-            val vw = mp.videoWidth
-            val vh = mp.videoHeight
-            if (vw > 0 && vh > 0) {
-                textureView.post { onSizeKnown(vw, vh) }
+
+        // Skip button only during the brief initial orange gradient hold
+        if (fade < 0.85f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.26f))
+                        .border(1.dp, Color.White.copy(alpha = 0.34f), RoundedCornerShape(50))
+                        .clickable(onClick = onFinished)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .graphicsLayer { alpha = (1f - fade).coerceIn(0f, 1f) }
+                        .testTag("splash_skip_btn"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Skip",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = "Skip splash",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
-            mp.start()
-            onStarted()
         }
-        player.setOnCompletionListener {
-            onCompleted()
-        }
-        player.setOnErrorListener { _, _, _ ->
-            onError()
-            true
-        }
-        player.prepareAsync()
-    } catch (_: Exception) {
-        onError()
     }
-}
-
-private fun applyCenterCrop(textureView: TextureView, videoWidth: Int, videoHeight: Int) {
-    val viewWidth = textureView.width.toFloat()
-    val viewHeight = textureView.height.toFloat()
-    if (viewWidth <= 0f || viewHeight <= 0f || videoWidth <= 0 || videoHeight <= 0) return
-
-    val videoRatio = videoWidth.toFloat() / videoHeight.toFloat()
-    val viewRatio = viewWidth / viewHeight
-
-    val scaleX: Float
-    val scaleY: Float
-    if (videoRatio > viewRatio) {
-        scaleX = videoRatio / viewRatio
-        scaleY = 1f
-    } else {
-        scaleX = 1f
-        scaleY = viewRatio / videoRatio
-    }
-
-    val matrix = Matrix()
-    matrix.setScale(scaleX, scaleY, viewWidth / 2f, viewHeight / 2f)
-    textureView.setTransform(matrix)
 }

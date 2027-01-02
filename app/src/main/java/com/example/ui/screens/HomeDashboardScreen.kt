@@ -158,6 +158,7 @@ fun HomeDashboardScreen(
     val dailyQuote = remember(dayIndex) { ExerciseCatalog.quotes[dayIndex % ExerciseCatalog.quotes.size] }
     var showEditHealthDialog by remember { mutableStateOf(false) }
     var showCameraHrDialog by remember { mutableStateOf(false) }
+    var showMuscleStudio by remember { mutableStateOf(false) }
     var lastMeasuredCameraHr by remember { mutableLongStateOf(0L) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
 
@@ -519,6 +520,14 @@ fun HomeDashboardScreen(
                     )
                 }
             }
+        }
+
+        // ---- Interactive Muscle Map & Animation Control Studio ----
+        item {
+            com.example.ui.components.MuscleMapDashboardCard(
+                workoutLogs = workoutLogs,
+                onOpenStudio = { showMuscleStudio = true }
+            )
         }
 
         // ---- Weekly Workout Volume & Progress Graphical Chart ----
@@ -1027,6 +1036,13 @@ fun HomeDashboardScreen(
                 showCameraHrDialog = false
             },
             onDismiss = { showCameraHrDialog = false }
+        )
+    }
+
+    if (showMuscleStudio) {
+        com.example.ui.components.MuscleMapAnimationSheet(
+            workoutLogs = workoutLogs,
+            onDismiss = { showMuscleStudio = false }
         )
     }
 }
