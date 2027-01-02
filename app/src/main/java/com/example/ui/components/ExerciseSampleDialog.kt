@@ -52,12 +52,7 @@ import com.example.data.ExerciseCatalog
 import com.example.data.ExerciseCategory
 import com.example.data.FocusArea
 import com.example.ui.theme.CoralPulse
-import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronOutline
-import com.example.ui.theme.IronSurfaceHigh
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
-import com.example.ui.theme.SteelCyan
+import com.example.ui.theme.LocalGymTheme
 
 fun sampleExerciseForFocus(area: FocusArea): Exercise =
     ExerciseCatalog.exercises.firstOrNull { it.focusArea == area }
@@ -71,7 +66,8 @@ fun ExerciseMiniSample(
     showLabel: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
-    val accent = if (exercise.category == ExerciseCategory.CARDIO) SteelCyan else NeonVolt
+    val gymTheme = LocalGymTheme.current
+    val accent = if (exercise.category == ExerciseCategory.CARDIO) gymTheme.secondary else gymTheme.primary
     val clickMod = if (onClick != null) {
         Modifier.clickable { onClick() }
     } else {
@@ -113,10 +109,12 @@ fun ExerciseSampleDialog(
     exercise: Exercise,
     onDismiss: () -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var playing by remember { mutableStateOf(true) }
     var speed by remember { mutableFloatStateOf(1f) }
     var showVideoClip by remember { mutableStateOf(false) }
-    val accent = if (exercise.category == ExerciseCategory.CARDIO) SteelCyan else NeonVolt
+    val accent = if (exercise.category == ExerciseCategory.CARDIO) gymTheme.secondary else gymTheme.primary
+    val onAccent = if (exercise.category == ExerciseCategory.CARDIO) gymTheme.onSecondary else gymTheme.onPrimary
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -124,11 +122,12 @@ fun ExerciseSampleDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF192028),
+            color = gymTheme.surface,
+            contentColor = gymTheme.onSurface,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp))
+                .border(1.dp, gymTheme.cardBorderTint, RoundedCornerShape(24.dp))
                 .testTag("exercise_sample_dialog")
         ) {
             Column(
@@ -145,7 +144,7 @@ fun ExerciseSampleDialog(
                 Text(
                     text = exercise.name,
                     style = MaterialTheme.typography.headlineLarge,
-                    color = Color.White
+                    color = gymTheme.onSurface
                 )
                 Spacer(Modifier.height(10.dp))
 
@@ -156,7 +155,7 @@ fun ExerciseSampleDialog(
                         label = { Text("Form Diagram") },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = accent,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = onAccent
                         )
                     )
                     FilterChip(
@@ -165,7 +164,7 @@ fun ExerciseSampleDialog(
                         label = { Text("Video Clip") },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = accent,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = onAccent
                         )
                     )
                 }
@@ -180,7 +179,7 @@ fun ExerciseSampleDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(260.dp)
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                            .border(1.dp, gymTheme.cardBorderTint, RoundedCornerShape(18.dp))
                     )
                 } else {
                     BiomechanicsMotionGuide(
@@ -219,7 +218,7 @@ fun ExerciseSampleDialog(
                                 label = { Text(lbl) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = accent,
-                                    selectedLabelColor = OnNeonVolt
+                                    selectedLabelColor = onAccent
                                 )
                             )
                         }
@@ -238,13 +237,13 @@ fun ExerciseSampleDialog(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Text("QUICK FORM CUES", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                Text("QUICK FORM CUES", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
                 Spacer(Modifier.height(4.dp))
                 exercise.formCues.forEach { cue ->
                     Row(modifier = Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(cue, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                        Text(cue, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurface)
                     }
                 }
 
@@ -255,7 +254,7 @@ fun ExerciseSampleDialog(
                         Row(modifier = Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
                             Icon(Icons.Rounded.Warning, contentDescription = null, tint = CoralPulse, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(mistake, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(mistake, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -263,7 +262,7 @@ fun ExerciseSampleDialog(
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = OnNeonVolt),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -278,15 +277,16 @@ fun ExerciseSampleDialog(
 
 @Composable
 private fun SampleMetaChip(label: String, value: String, modifier: Modifier = Modifier) {
+    val gymTheme = LocalGymTheme.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(IronSurfaceHigh)
-            .border(1.dp, IronOutline, RoundedCornerShape(10.dp))
+            .background(gymTheme.surfaceHigh)
+            .border(1.dp, gymTheme.cardBorderTint, RoundedCornerShape(10.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.labelLarge, color = Color.White)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.labelLarge, color = gymTheme.onSurface)
     }
 }

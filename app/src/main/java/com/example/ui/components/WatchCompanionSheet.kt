@@ -19,12 +19,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -89,11 +92,8 @@ import com.example.data.WearSyncStatus
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
 import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronOutline
 import com.example.ui.theme.IronSurfaceHigh
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
-import com.example.ui.theme.SteelCyan
+import com.example.ui.theme.LocalGymTheme
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,11 +121,15 @@ fun WatchCompanionSheet(
     var showCyclingDialog by remember { mutableStateOf(false) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val gymTheme = LocalGymTheme.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = IronObsidian
+        modifier = Modifier.statusBarsPadding(),
+        containerColor = gymTheme.surface,
+        contentColor = gymTheme.onSurface,
+        contentWindowInsets = { WindowInsets.navigationBars }
     ) {
         Column(
             modifier = Modifier
@@ -138,8 +142,8 @@ fun WatchCompanionSheet(
                 Icon(Icons.Rounded.Watch, contentDescription = null, tint = selectedWatch.accent, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("SMARTWATCH & WEAR OS HUB", style = MaterialTheme.typography.headlineLarge, color = Color.White)
-                    Text("Pick your watch for a tailored companion dial & sync setup", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("SMARTWATCH & WEAR OS HUB", style = MaterialTheme.typography.headlineLarge, color = gymTheme.onSurface)
+                    Text("Pick your watch for a tailored companion dial & sync setup", style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                 }
             }
 
@@ -202,16 +206,16 @@ fun WatchCompanionSheet(
                     ) {
                         OutlinedButton(
                             onClick = onQuickWater,
-                            border = BorderStroke(1.dp, SteelCyan.copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, gymTheme.secondary.copy(alpha = 0.6f)),
                             contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                                 .testTag("watch_quick_water_btn")
                         ) {
-                            Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = gymTheme.secondary, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("+250ml", color = SteelCyan, style = MaterialTheme.typography.labelMedium)
+                            Text("+250ml", color = gymTheme.secondary, style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = { scope.launch { prefs.setAutoSync(!autoSync) } },
@@ -235,7 +239,7 @@ fun WatchCompanionSheet(
 
             // ---- Live Wear OS Data Layer Sync Status ----
             IronCard(
-                borderColor = if (syncStatus.connectedNodeCount > 0) NeonVolt.copy(alpha = 0.6f) else SteelCyan.copy(alpha = 0.4f)
+                borderColor = if (syncStatus.connectedNodeCount > 0) gymTheme.primary.copy(alpha = 0.6f) else gymTheme.secondary.copy(alpha = 0.4f)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -250,17 +254,17 @@ fun WatchCompanionSheet(
                             Text(
                                 text = "DATA LAYER SYNC • ${if (syncStatus.connectedNodeCount > 0) "CONNECTED (${syncStatus.connectedNodeCount})" else "AUTO-QUEUE"}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (syncStatus.connectedNodeCount > 0) NeonVolt else SteelCyan
+                                color = if (syncStatus.connectedNodeCount > 0) gymTheme.primary else gymTheme.secondary
                             )
                             Text(
                                 text = syncStatus.statusMessage,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White
+                                color = gymTheme.onSurface
                             )
                         }
                         if (syncStatus.syncing) {
                             CircularProgressIndicator(
-                                color = NeonVolt,
+                                color = gymTheme.primary,
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -273,7 +277,7 @@ fun WatchCompanionSheet(
                     ) {
                         Button(
                             onClick = onSyncNow,
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp),
                             modifier = Modifier
@@ -306,17 +310,17 @@ fun WatchCompanionSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(IronSurfaceHigh)
+                                .background(gymTheme.surfaceHigh)
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("RECENT AUTO-SYNCED TASKS", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                            Text("RECENT AUTO-SYNCED TASKS", style = MaterialTheme.typography.labelSmall, color = gymTheme.secondary)
                             syncStatus.recentEvents.take(6).forEach { ev ->
                                 val badge = if (ev.deliveredToWatch) "✓" else "◷"
                                 Text(
                                     text = "$badge [${ev.type}] ${ev.summary}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (ev.deliveredToWatch) NeonVolt else Color.White
+                                    color = if (ev.deliveredToWatch) gymTheme.primary else gymTheme.onSurface
                                 )
                             }
                         }
@@ -325,7 +329,7 @@ fun WatchCompanionSheet(
             }
 
             // ---- Watch Setup & Companion Guide ----
-            IronCard(borderColor = IronOutline) {
+            IronCard(borderColor = gymTheme.cardBorderTint) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -335,14 +339,14 @@ fun WatchCompanionSheet(
                         style = MaterialTheme.typography.labelSmall,
                         color = selectedWatch.accent
                     )
-                    Text(selectedWatch.models, style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Text(selectedWatch.companionNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(selectedWatch.models, style = MaterialTheme.typography.titleMedium, color = gymTheme.onSurface)
+                    Text(selectedWatch.companionNote, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
                     selectedWatch.setupSteps.forEachIndexed { idx, step ->
                         Row(verticalAlignment = Alignment.Top) {
                             Text("${idx + 1}.", style = MaterialTheme.typography.labelMedium, color = selectedWatch.accent)
                             Spacer(Modifier.width(6.dp))
-                            Text(step, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                            Text(step, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurface)
                         }
                     }
                 }
@@ -402,8 +406,8 @@ fun WatchCompanionSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-Sync Completed Tasks", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                            Text("Pushes every set, workout, PR, meal & water log to paired watch: ${if (autoSync) "ON" else "OFF"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Auto-Sync Completed Tasks", style = MaterialTheme.typography.titleMedium, color = gymTheme.onSurface)
+                            Text("Pushes every set, workout, PR, meal & water log to paired watch: ${if (autoSync) "ON" else "OFF"}", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = autoSync,
@@ -420,12 +424,12 @@ fun WatchCompanionSheet(
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Code, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Code, contentDescription = null, tint = gymTheme.secondary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (showModuleSpec) "Hide :wear APK Module Spec" else "View :wear APK Module Spec (Play Multi-APK)",
                             style = MaterialTheme.typography.labelLarge,
-                            color = SteelCyan
+                            color = gymTheme.secondary
                         )
                     }
 
@@ -434,17 +438,17 @@ fun WatchCompanionSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(IronSurfaceHigh)
+                                .background(gymTheme.surfaceHigh)
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("• Module: :wear (separate APK, NOT embedded inside :app)", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
-                            Text("• Package ID: com.aistudio.ironcore.vknqzr (must match phone)", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                            Text("• Min SDK: 30 (Wear OS 3+), Compose for Wear OS", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                            Text("• Outbound Data paths: /ironcore/activity/daily, /cycling, /exercise, /workout, /task_completed", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                            Text("• Instant push path: /ironcore/event/task_completed (MessageClient)", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                            Text("• Inbound paths: /ironcore/watch/steps, /heart_rate, /workout", style = MaterialTheme.typography.labelSmall, color = Color.White)
-                            Text("• Distribution: Upload both APKs/AABs to the same Play Console release.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("• Module: :wear (separate APK, NOT embedded inside :app)", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
+                            Text("• Package ID: com.aistudio.ironcore.vknqzr (must match phone)", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurface)
+                            Text("• Min SDK: 30 (Wear OS 3+), Compose for Wear OS", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurface)
+                            Text("• Outbound Data paths: /ironcore/activity/daily, /cycling, /exercise, /workout, /task_completed", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurface)
+                            Text("• Instant push path: /ironcore/event/task_completed (MessageClient)", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurface)
+                            Text("• Inbound paths: /ironcore/watch/steps, /heart_rate, /workout", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurface)
+                            Text("• Distribution: Upload both APKs/AABs to the same Play Console release.", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -453,7 +457,7 @@ fun WatchCompanionSheet(
             Text(
                 text = "Jimku Polam v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) • ${WatchCatalog.options.size} watch ecosystems supported",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = gymTheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
 
@@ -479,6 +483,7 @@ private fun LogCyclingSyncDialog(
     onDismiss: () -> Unit,
     onSave: (Double, Int, Long, Long) -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var distance by remember { mutableStateOf("10.0") }
     var duration by remember { mutableStateOf("30") }
     var avgHr by remember { mutableStateOf(defaultHr.coerceAtLeast(110L).toString()) }
@@ -486,13 +491,16 @@ private fun LogCyclingSyncDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = gymTheme.surface,
+        titleContentColor = gymTheme.onSurface,
+        textContentColor = gymTheme.onSurface,
         title = { Text("Log & Sync Cycling Session") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Sends cycling distance, time, HR & calories directly to the Wear OS Data Layer.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = gymTheme.onSurfaceVariant
                 )
                 OutlinedTextField(distance, { distance = it }, label = { Text("Distance (km)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(duration, { duration = it }, label = { Text("Duration (min)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
@@ -509,7 +517,7 @@ private fun LogCyclingSyncDialog(
                     val c = calories.toLongOrNull() ?: 200L
                     onSave(d.coerceAtLeast(0.1), m.coerceAtLeast(1), h.coerceAtLeast(40L), c.coerceAtLeast(10L))
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary)
             ) { Text("Sync Cycling") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -598,7 +606,7 @@ private fun LiveAdaptiveWatchFace(
                     Spacer(Modifier.width(2.dp))
                     Text("$heartRate", style = MaterialTheme.typography.labelSmall, color = CoralPulse)
                 }
-                Text("$setsCompleted sets", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                Text("$setsCompleted sets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             }
             Spacer(Modifier.height(2.dp))
             Text(

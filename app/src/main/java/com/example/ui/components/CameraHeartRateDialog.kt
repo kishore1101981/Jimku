@@ -71,6 +71,7 @@ import com.example.ui.theme.FrostedBorder
 import com.example.ui.theme.GlassBlue
 import com.example.ui.theme.GlassEmerald
 import com.example.ui.theme.GlassRose
+import com.example.ui.theme.LocalGymTheme
 import kotlin.math.max
 
 /**
@@ -85,6 +86,7 @@ fun CameraHeartRateDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -161,11 +163,13 @@ fun CameraHeartRateDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1D252E),
+        containerColor = gymTheme.surface,
+        titleContentColor = gymTheme.onSurface,
+        textContentColor = gymTheme.onSurface,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.Favorite, contentDescription = null, tint = GlassRose)
-                Text("Heart Rate Capture", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Heart Rate Capture", color = gymTheme.onSurface, fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -190,7 +194,7 @@ fun CameraHeartRateDialog(
                     Text(
                         text = "Android locks the in-display fingerprint sensor to system unlock only. This measures your real pulse optically via the rear camera and flash.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.88f)
+                        color = gymTheme.onSurface.copy(alpha = 0.88f)
                     )
                 }
 
@@ -203,13 +207,13 @@ fun CameraHeartRateDialog(
                     Text(
                         text = if (currentBpm > 0) "$currentBpm" else "—",
                         style = MaterialTheme.typography.displayMedium,
-                        color = if (currentBpm > 0) GlassRose else Color.White.copy(alpha = 0.65f),
+                        color = if (currentBpm > 0) GlassRose else gymTheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "BPM",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = gymTheme.onSurfaceVariant
                     )
                 }
 
@@ -260,7 +264,7 @@ fun CameraHeartRateDialog(
                 LinearProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
                     color = if (measurementComplete) GlassEmerald else GlassRose,
-                    trackColor = Color.White.copy(alpha = 0.14f),
+                    trackColor = gymTheme.onSurface.copy(alpha = 0.14f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -273,7 +277,7 @@ fun CameraHeartRateDialog(
                     color = when {
                         errorText != null -> GlassRose
                         measurementComplete -> GlassEmerald
-                        else -> Color.White.copy(alpha = 0.85f)
+                        else -> gymTheme.onSurface.copy(alpha = 0.85f)
                     }
                 )
 
@@ -324,7 +328,7 @@ fun CameraHeartRateDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = Color.White.copy(alpha = 0.85f))
+                Text("Close", color = gymTheme.onSurfaceVariant)
             }
         }
     )

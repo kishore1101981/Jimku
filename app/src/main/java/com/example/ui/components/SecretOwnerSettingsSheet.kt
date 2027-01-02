@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -110,13 +113,7 @@ import com.example.data.PinVerifyResult
 import com.example.data.ReminderScheduler
 import com.example.ui.theme.CoralPulse
 import com.example.ui.theme.EmberAmber
-import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronOutline
-import com.example.ui.theme.IronSurface
-import com.example.ui.theme.IronSurfaceHigh
 import com.example.ui.theme.LocalGymTheme
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
 import com.example.ui.theme.VioletSleep
 import kotlinx.coroutines.delay
@@ -173,8 +170,10 @@ fun SecretOwnerSettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = IronSurface,
-        contentColor = Color.White
+        modifier = Modifier.statusBarsPadding(),
+        contentWindowInsets = { WindowInsets.navigationBars },
+        containerColor = gymTheme.surface,
+        contentColor = gymTheme.onSurface
     ) {
         Column(
             modifier = Modifier
@@ -294,6 +293,7 @@ fun SecretOwnerSettingsSheet(
 private fun FirstRunPinSetupCard(
     onPinCreated: (String) -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var showPin by remember { mutableStateOf(false) }
@@ -302,12 +302,12 @@ private fun FirstRunPinSetupCard(
     IronCard {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Key, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Key, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Set Owner PIN / Password",
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White
+                    color = gymTheme.onSurface
                 )
             }
             Text(
@@ -363,7 +363,7 @@ private fun FirstRunPinSetupCard(
                         else -> onPinCreated(trimmed)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -383,6 +383,7 @@ private fun PinUnlockGateCard(
     pinStore: OwnerPinStore,
     onUnlocked: () -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var enteredPin by remember { mutableStateOf("") }
     var showPin by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -403,13 +404,13 @@ private fun PinUnlockGateCard(
                 Text(
                     text = "Enter Owner PIN / Password",
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White
+                    color = gymTheme.onSurface
                 )
             }
             Text(
                 text = "Access is protected with a salted hash check and automatic 30-second cooldown after ${OwnerPinStore.MAX_FAILED_ATTEMPTS} failed tries.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = gymTheme.onSurfaceVariant
             )
 
             OutlinedTextField(
@@ -461,7 +462,7 @@ private fun PinUnlockGateCard(
                     }
                 },
                 enabled = lockoutSeconds == 0 && enteredPin.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -574,7 +575,7 @@ private fun OwnerDashboardContent(
     // ---- Admin Navigation Tabs ----
     TabRow(
         selectedTabIndex = adminTab,
-        containerColor = IronSurfaceHigh,
+        containerColor = gymTheme.surfaceHigh,
         contentColor = gymTheme.primary,
         modifier = Modifier.clip(RoundedCornerShape(14.dp))
     ) {
@@ -614,7 +615,7 @@ private fun OwnerDashboardContent(
             // ---- KPI Summary Grid ----
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OwnerKpiTile("Connected", "$connectedCount", Icons.Rounded.Group, gymTheme.primary, Modifier.weight(1f))
-                OwnerKpiTile("Groups", "${cloudGroups.size}", Icons.Rounded.Groups, SteelCyan, Modifier.weight(1f))
+                OwnerKpiTile("Groups", "${cloudGroups.size}", Icons.Rounded.Groups, gymTheme.secondary, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OwnerKpiTile("Unused Groups", "${unusedGroups.size}", Icons.Rounded.AutoDelete, CoralPulse, Modifier.weight(1f))
@@ -624,7 +625,7 @@ private fun OwnerDashboardContent(
             // ---- Owner Power Shortcuts ----
             IronCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Key App Features & Shortcuts", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text("Key App Features & Shortcuts", style = MaterialTheme.typography.titleSmall, color = gymTheme.onSurface)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { adminTab = 1 },
@@ -698,13 +699,13 @@ private fun OwnerDashboardContent(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = EmberAmber, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Recent Activities Performed", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        Text("Recent Activities Performed", style = MaterialTheme.typography.titleSmall, color = gymTheme.onSurface)
                     }
                     if (snapshot.recentActivities.isEmpty()) {
                         Text(
                             "No activities logged yet on this device.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = gymTheme.onSurfaceVariant
                         )
                     } else {
                         snapshot.recentActivities.take(12).forEach { entry ->
@@ -728,11 +729,11 @@ private fun OwnerDashboardContent(
                             Icon(Icons.Rounded.Groups, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text("Created & Unused Groups", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Text("Created & Unused Groups", style = MaterialTheme.typography.titleSmall, color = gymTheme.onSurface)
                                 Text(
                                     "${cloudGroups.size} total • ${unusedGroups.size} unused",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = gymTheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -741,7 +742,7 @@ private fun OwnerDashboardContent(
                                 onClick = { loadCloudGroups() },
                                 modifier = Modifier.testTag("owner_refresh_groups_btn")
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh groups", tint = SteelCyan)
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh groups", tint = gymTheme.primary)
                             }
                         }
                     }
@@ -813,14 +814,14 @@ private fun OwnerDashboardContent(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.CloudDone, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Connected Athletes", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                            Text("Connected Athletes", style = MaterialTheme.typography.titleSmall, color = gymTheme.onSurface)
                         }
                         if (isVerifiedOwner) {
                             IconButton(
                                 onClick = { loadCloudUsers() },
                                 modifier = Modifier.testTag("owner_refresh_users_btn")
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh connected users", tint = SteelCyan)
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh connected users", tint = gymTheme.primary)
                             }
                         }
                     }
@@ -830,7 +831,7 @@ private fun OwnerDashboardContent(
                             loadingUsers -> {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     CircularProgressIndicator(modifier = Modifier.size(18.dp), color = gymTheme.primary, strokeWidth = 2.dp)
-                                    Text("Loading verified cloud athletes...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Loading verified cloud athletes...", style = MaterialTheme.typography.bodySmall, color = gymTheme.onSurfaceVariant)
                                 }
                             }
                             cloudError != null -> {
@@ -840,7 +841,7 @@ private fun OwnerDashboardContent(
                                 Text(
                                     "No cloud telemetry records yet.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = gymTheme.onSurfaceVariant
                                 )
                             }
                             else -> {
@@ -894,15 +895,15 @@ private fun OwnerDashboardContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Forum, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Forum, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Community Posts Moderation", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Text("Community Posts Moderation", style = MaterialTheme.typography.titleSmall, color = gymTheme.onSurface)
                             }
                             IconButton(
                                 onClick = { loadCloudPosts() },
                                 modifier = Modifier.testTag("owner_refresh_posts_btn")
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh posts", tint = SteelCyan)
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh posts", tint = gymTheme.primary)
                             }
                         }
                         postsNotice?.let {
@@ -911,12 +912,12 @@ private fun OwnerDashboardContent(
                         when {
                             loadingPosts -> {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SteelCyan, strokeWidth = 2.dp)
-                                    Text("Loading community feed posts...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = gymTheme.primary, strokeWidth = 2.dp)
+                                    Text("Loading community feed posts...", style = MaterialTheme.typography.bodySmall, color = gymTheme.onSurfaceVariant)
                                 }
                             }
                             cloudPosts.isEmpty() -> {
-                                Text("No community posts found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("No community posts found.", style = MaterialTheme.typography.bodySmall, color = gymTheme.onSurfaceVariant)
                             }
                             else -> {
                                 cloudPosts.take(20).forEach { post ->
@@ -953,14 +954,14 @@ private fun OwnerDashboardContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = NeonVolt, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Column {
-                                Text("Daily Inactivity Motivation", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                                Text("Daily Inactivity Motivation", style = MaterialTheme.typography.titleSmall, color = gymTheme.onSurface)
                                 Text(
                                     "Nudges users who haven't opened the app today",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = gymTheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -979,7 +980,7 @@ private fun OwnerDashboardContent(
                                     "Daily inactivity alerts paused."
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = OnNeonVolt, checkedTrackColor = NeonVolt),
+                            colors = SwitchDefaults.colors(checkedThumbColor = gymTheme.onPrimary, checkedTrackColor = gymTheme.primary),
                             modifier = Modifier.testTag("owner_inactivity_toggle")
                         )
                     }
@@ -989,7 +990,7 @@ private fun OwnerDashboardContent(
                         Text(
                             text = "Check Time (local):",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = gymTheme.onSurfaceVariant
                         )
                         Row(
                             modifier = Modifier
@@ -1012,8 +1013,8 @@ private fun OwnerDashboardContent(
                                     },
                                     label = { Text(formatHour(hour)) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = NeonVolt,
-                                        selectedLabelColor = OnNeonVolt
+                                        selectedContainerColor = gymTheme.primary,
+                                        selectedLabelColor = gymTheme.onPrimary
                                     )
                                 )
                             }
@@ -1021,7 +1022,7 @@ private fun OwnerDashboardContent(
                     }
 
                     notifFeedback?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
                     }
 
                     OutlinedButton(
@@ -1055,14 +1056,14 @@ private fun OwnerDashboardContent(
             IronCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Security, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Security, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Security Controls", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        Text("Security Controls", style = MaterialTheme.typography.titleSmall, color = gymTheme.onSurface)
                     }
                     Text(
                         "Protected by salted cryptographic hashing and verified Firestore owner rules ($OWNER_ADMIN_EMAIL).",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = gymTheme.onSurfaceVariant
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
@@ -1077,7 +1078,7 @@ private fun OwnerDashboardContent(
                         }
                         Button(
                             onClick = onLockMenu,
-                            colors = ButtonDefaults.buttonColors(containerColor = IronSurfaceHigh, contentColor = CoralPulse),
+                            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.surfaceHigh, contentColor = CoralPulse),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -1139,13 +1140,13 @@ private fun OwnerDashboardContent(
     confirmDeleteGroup?.let { target ->
         AlertDialog(
             onDismissRequest = { confirmDeleteGroup = null },
-            containerColor = IronSurfaceHigh,
-            title = { Text("Delete Group?", color = Color.White) },
+            containerColor = gymTheme.surface,
+            title = { Text("Delete Group?", color = gymTheme.onSurface) },
             text = {
                 Text(
                     "Permanently delete \"${target.title}\" (${target.participantsCount} members, ${target.tasksCount} tasks, ${target.completionsCount} completions)? This cannot be undone.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = gymTheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -1180,13 +1181,13 @@ private fun OwnerDashboardContent(
     if (confirmPurgeUnused) {
         AlertDialog(
             onDismissRequest = { confirmPurgeUnused = false },
-            containerColor = IronSurfaceHigh,
-            title = { Text("Delete All Unused Groups?", color = Color.White) },
+            containerColor = gymTheme.surface,
+            title = { Text("Delete All Unused Groups?", color = gymTheme.onSurface) },
             text = {
                 Text(
                     "This will permanently delete ${unusedGroups.size} unused group(s) with 1 or fewer members and 0 completed activities.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = gymTheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -1223,12 +1224,13 @@ private fun OwnerDashboardContent(
 
 @Composable
 private fun OwnerSignInRequiredBanner(signedInEmail: String?) {
+    val gymTheme = LocalGymTheme.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(SteelCyan.copy(alpha = 0.1f))
-            .border(1.dp, SteelCyan.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+            .background(gymTheme.primary.copy(alpha = 0.1f))
+            .border(1.dp, gymTheme.primary.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
             .padding(10.dp)
     ) {
         Text(
@@ -1238,7 +1240,7 @@ private fun OwnerSignInRequiredBanner(signedInEmail: String?) {
                 "Signed in as $signedInEmail. Cloud admin features require the verified owner account ($OWNER_ADMIN_EMAIL)."
             },
             style = MaterialTheme.typography.labelSmall,
-            color = SteelCyan
+            color = gymTheme.primary
         )
     }
 }
@@ -1249,15 +1251,16 @@ private fun OwnerGroupRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     val focusLabel = FocusArea.fromWire(group.focusArea).label
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(IronSurfaceHigh)
+            .background(gymTheme.surfaceHigh)
             .border(
                 1.dp,
-                if (group.isUnused) CoralPulse.copy(alpha = 0.45f) else IronOutline,
+                if (group.isUnused) CoralPulse.copy(alpha = 0.45f) else gymTheme.cardBorderTint,
                 RoundedCornerShape(12.dp)
             )
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
@@ -1272,7 +1275,7 @@ private fun OwnerGroupRow(
                 Text(
                     text = group.title,
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
+                    color = gymTheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1289,14 +1292,14 @@ private fun OwnerGroupRow(
             Text(
                 text = "By ${group.creatorName} • $focusLabel • ${formatTime(group.createdAtMs)}",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = gymTheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "${group.participantsCount} member(s) • ${group.tasksCount} tasks • ${group.completionsCount} completions",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (group.isUnused) EmberAmber else SteelCyan
+                color = if (group.isUnused) EmberAmber else gymTheme.primary
             )
         }
         IconButton(
@@ -1306,7 +1309,7 @@ private fun OwnerGroupRow(
             Icon(
                 imageVector = Icons.Rounded.Edit,
                 contentDescription = "Edit group ${group.title}",
-                tint = NeonVolt
+                tint = gymTheme.primary
             )
         }
         IconButton(
@@ -1327,12 +1330,13 @@ private fun OwnerFeedPostRow(
     post: FeedPost,
     onDelete: () -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(IronSurfaceHigh)
-            .border(1.dp, IronOutline, RoundedCornerShape(12.dp))
+            .background(gymTheme.surfaceHigh)
+            .border(1.dp, gymTheme.cardBorderTint, RoundedCornerShape(12.dp))
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1340,7 +1344,7 @@ private fun OwnerFeedPostRow(
             Text(
                 text = "${post.authorName} • ${post.routineName}",
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
+                color = gymTheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1348,7 +1352,7 @@ private fun OwnerFeedPostRow(
                 Text(
                     text = post.caption,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = gymTheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1356,7 +1360,7 @@ private fun OwnerFeedPostRow(
             Text(
                 text = "${post.setsCompleted} sets • ${post.totalVolumeKg.toInt()} kg • ${post.likesCount} likes",
                 style = MaterialTheme.typography.labelSmall,
-                color = SteelCyan
+                color = gymTheme.primary
             )
         }
         IconButton(
@@ -1376,17 +1380,18 @@ private fun OwnerKpiTile(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
+    val gymTheme = LocalGymTheme.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(IronSurfaceHigh)
+            .background(gymTheme.surfaceHigh)
             .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(icon, contentDescription = label, tint = accent, modifier = Modifier.size(18.dp))
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = gymTheme.onSurface, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant)
     }
 }
 
@@ -1401,12 +1406,13 @@ private fun ConnectedUserRow(
     lastOpenedMs: Long,
     onDelete: (() -> Unit)? = null
 ) {
+    val gymTheme = LocalGymTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(IronSurfaceHigh)
-            .border(1.dp, IronOutline, RoundedCornerShape(12.dp))
+            .background(gymTheme.surfaceHigh)
+            .border(1.dp, gymTheme.cardBorderTint, RoundedCornerShape(12.dp))
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = if (onDelete != null) 4.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1416,24 +1422,24 @@ private fun ConnectedUserRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(name, style = MaterialTheme.typography.labelLarge, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(name, style = MaterialTheme.typography.labelLarge, color = gymTheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Watch, contentDescription = "Watch brand", tint = SteelCyan, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.Watch, contentDescription = "Watch brand", tint = gymTheme.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(watchBrand, style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                    Text(watchBrand, style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
                 }
             }
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 text = "$daysUsed day(s) used • $opens open(s) • ${formatTime(lastOpenedMs)}",
                 style = MaterialTheme.typography.labelSmall,
-                color = NeonVolt
+                color = gymTheme.primary
             )
             Text(
                 text = lastActivity,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = gymTheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1448,6 +1454,7 @@ private fun ConnectedUserRow(
 
 @Composable
 private fun ActivityEntryRow(entry: LocalActivityEntry) {
+    val gymTheme = LocalGymTheme.current
     val icon = when (entry.category) {
         "WORKOUT", "EXERCISE" -> Icons.Rounded.FitnessCenter
         "PR" -> Icons.Rounded.EmojiEvents
@@ -1457,18 +1464,18 @@ private fun ActivityEntryRow(entry: LocalActivityEntry) {
         else -> Icons.Rounded.TouchApp
     }
     val tint = when (entry.category) {
-        "WORKOUT", "EXERCISE" -> NeonVolt
+        "WORKOUT", "EXERCISE" -> gymTheme.primary
         "PR" -> EmberAmber
         "CYCLING" -> SteelCyan
         "MEAL" -> CoralPulse
         "WATCH" -> VioletSleep
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> gymTheme.onSurfaceVariant
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(IronObsidian.copy(alpha = 0.6f))
+            .background(gymTheme.surfaceContainer)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1483,8 +1490,8 @@ private fun ActivityEntryRow(entry: LocalActivityEntry) {
         }
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(entry.detail, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${entry.category} • ${formatTime(entry.timestampMs)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(entry.detail, style = MaterialTheme.typography.labelMedium, color = gymTheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${entry.category} • ${formatTime(entry.timestampMs)}", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant)
         }
     }
 }
@@ -1495,6 +1502,7 @@ private fun ChangeOwnerPinDialog(
     onDismiss: () -> Unit,
     onPinUpdated: () -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
@@ -1502,6 +1510,9 @@ private fun ChangeOwnerPinDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = gymTheme.surface,
+        titleContentColor = gymTheme.onSurface,
+        textContentColor = gymTheme.onSurface,
         title = { Text("Change Owner PIN / Password") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1557,7 +1568,7 @@ private fun ChangeOwnerPinDialog(
                         }
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary)
             ) {
                 Text("Update PIN")
             }

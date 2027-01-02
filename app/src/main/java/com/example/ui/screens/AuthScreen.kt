@@ -67,6 +67,7 @@ import com.example.ui.theme.GlassEmerald
 import com.example.ui.theme.GlassPearl
 import com.example.ui.theme.GlassRose
 import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.OnGlassPearl
 
 @Composable
@@ -79,11 +80,16 @@ fun AuthScreen(
     onTriggerMeaningEasterEgg: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val logoTripleTap = remember { TripleTapDetector() }
     val appNameTripleTap = remember { TripleTapDetector() }
     val googleSignInReady = remember(context) { isGoogleSignInConfigured(context) }
     val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
+    val videoActive = introSettings.backgroundVideoLoopEnabled
+    val pillBg = if (videoActive) Color(0x55101822) else gymTheme.cardTint
+    val pillBorder = if (videoActive) FrostedBorder else gymTheme.cardBorderTint
+    val pillFg = if (videoActive) Color.White else gymTheme.onSurface
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -110,11 +116,8 @@ fun AuthScreen(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
-                            .background(
-                                if (introSettings.backgroundVideoLoopEnabled) Color(0x451D2630)
-                                else Color(0xB8FFFFFF)
-                            )
-                            .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                            .background(pillBg)
+                            .border(1.dp, pillBorder, RoundedCornerShape(50))
                             .clickable {
                                 IntroVideoManager.setBackgroundVideoLoopEnabled(
                                     context,
@@ -126,24 +129,24 @@ fun AuthScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = if (introSettings.backgroundVideoLoopEnabled) {
+                            imageVector = if (videoActive) {
                                 Icons.Rounded.Videocam
                             } else {
                                 Icons.Rounded.VideocamOff
                             },
-                            contentDescription = if (introSettings.backgroundVideoLoopEnabled) {
+                            contentDescription = if (videoActive) {
                                 "Switch off background video"
                             } else {
                                 "Switch on background video"
                             },
-                            tint = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian,
+                            tint = pillFg,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = if (introSettings.backgroundVideoLoopEnabled) "Video On" else "Video Off",
+                            text = if (videoActive) "Video On" else "Video Off",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (introSettings.backgroundVideoLoopEnabled) Color.White else IronObsidian
+                            color = pillFg
                         )
                     }
 
@@ -155,8 +158,8 @@ fun AuthScreen(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
-                                .background(Color(0x451D2630))
-                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                                .background(pillBg)
+                                .border(1.dp, pillBorder, RoundedCornerShape(50))
                                 .clickable { onOpenDiagnostics() }
                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                                 .testTag("auth_open_diagnostics_btn"),
@@ -165,22 +168,22 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = "Open What's New and previous updates",
-                                tint = Color.White,
+                                tint = pillFg,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
                                 text = "What's New",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
+                                color = pillFg
                             )
                         }
                         Row(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
-                                .background(Color(0x451D2630))
-                                .border(1.dp, FrostedBorder, RoundedCornerShape(50))
+                                .background(pillBg)
+                                .border(1.dp, pillBorder, RoundedCornerShape(50))
                                 .clickable { onOpenAppUpdates() }
                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                                 .testTag("auth_open_app_updates_btn"),
@@ -189,14 +192,14 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.Rounded.SystemUpdate,
                                 contentDescription = "Open App Updates",
-                                tint = Color.White,
+                                tint = pillFg,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
+                                color = pillFg
                             )
                         }
                     }
@@ -205,7 +208,8 @@ fun AuthScreen(
                 // Compact top brand & motto header so the background video stays completely clear in the middle
                 IronCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = Color(0x4519212A)
+                    containerColor = if (videoActive) Color(0x5A151D27) else gymTheme.cardTint,
+                    borderColor = if (videoActive) FrostedBorder else gymTheme.cardBorderTint
                 ) {
                     Row(
                         modifier = Modifier
@@ -232,7 +236,7 @@ fun AuthScreen(
                             Text(
                                 text = "Jimku Polam",
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = Color.White,
+                                color = if (videoActive) Color.White else gymTheme.onSurface,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier
                                     .clickable(
@@ -248,7 +252,7 @@ fun AuthScreen(
                             Text(
                                 text = "Focused strength tracking, HD form guidance & macro logging in one calm workspace.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.88f)
+                                color = if (videoActive) Color.White.copy(alpha = 0.88f) else gymTheme.onSurfaceVariant
                             )
                         }
                     }
@@ -277,7 +281,7 @@ fun AuthScreen(
                             Text(
                                 text = msg,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White
+                                color = if (videoActive) Color.White else gymTheme.onSurface
                             )
                             if (sha1Line != null) {
                                 OutlinedButton(
@@ -287,7 +291,7 @@ fun AuthScreen(
                                         errorMessage = "Copied SHA-1: $sha1Line\nPaste this in Firebase Console → Project Settings → Your Android app, then retry."
                                     },
                                     shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, FrostedBorder),
+                                    border = BorderStroke(1.dp, pillBorder),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp)
@@ -296,14 +300,14 @@ fun AuthScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.ContentCopy,
                                         contentDescription = "Copy app signing SHA-1 fingerprint",
-                                        tint = FrostedWhite,
+                                        tint = pillFg,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = "Copy SHA-1",
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = FrostedWhite
+                                        color = pillFg
                                     )
                                 }
                             }
@@ -327,10 +331,10 @@ fun AuthScreen(
                     OutlinedButton(
                         onClick = onContinueAsGuest,
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, FrostedBorder),
+                        border = BorderStroke(1.dp, pillBorder),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0x24FFFFFF),
-                            contentColor = Color.White
+                            containerColor = if (videoActive) Color(0x30101822) else gymTheme.cardTint,
+                            contentColor = pillFg
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -340,19 +344,20 @@ fun AuthScreen(
                         Icon(
                             imageVector = Icons.Rounded.PersonOutline,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = pillFg,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Continue as Guest",
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
+                            color = pillFg
                         )
                     }
 
                     Spacer(Modifier.height(12.dp))
 
+                    val footColor = if (videoActive) Color.White.copy(alpha = 0.78f) else gymTheme.onSurfaceVariant
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
@@ -360,14 +365,14 @@ fun AuthScreen(
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = footColor,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Select any Google account to sync across devices.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = footColor
                         )
                     }
                 } else {
@@ -375,8 +380,8 @@ fun AuthScreen(
                         onClick = onContinueAsGuest,
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GlassBlue,
-                            contentColor = Color.White
+                            containerColor = gymTheme.primary,
+                            contentColor = gymTheme.onPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -397,6 +402,7 @@ fun AuthScreen(
 
                     Spacer(Modifier.height(12.dp))
 
+                    val footColor = if (videoActive) Color.White.copy(alpha = 0.78f) else gymTheme.onSurfaceVariant
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
@@ -404,14 +410,14 @@ fun AuthScreen(
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = footColor,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Offline mode active — workouts, macros, and PRs save locally.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = footColor,
                             textAlign = TextAlign.Center
                         )
                     }

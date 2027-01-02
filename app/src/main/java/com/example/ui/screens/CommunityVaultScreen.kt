@@ -133,8 +133,8 @@ import com.example.ui.theme.GlassEmerald
 import com.example.ui.theme.GlassPearl
 import com.example.ui.theme.OnGlassPearl
 import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -182,6 +182,7 @@ fun CommunityVaultScreen(
     onSignedOut: () -> Unit
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val currentUid = com.example.data.safeFirebaseAuth(context)?.currentUser?.uid
@@ -229,7 +230,7 @@ fun CommunityVaultScreen(
             Text(
                 text = "Community & Vault",
                 style = MaterialTheme.typography.headlineLarge,
-                color = Color.White,
+                color = gymTheme.onSurface,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
             Spacer(Modifier.height(8.dp))
@@ -237,7 +238,7 @@ fun CommunityVaultScreen(
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
-                contentColor = GlassBlue
+                contentColor = gymTheme.primary
             ) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Feed") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Challenges") })
@@ -261,8 +262,8 @@ fun CommunityVaultScreen(
                                     ) {
                                         Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = EmberAmber, modifier = Modifier.size(38.dp))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("No sessions shared yet", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                                        Text("Complete a workout or tap + to share your session.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("No sessions shared yet", style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
+                                        Text("Complete a workout or tap + to share your session.", style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -271,7 +272,7 @@ fun CommunityVaultScreen(
                             val postSample = remember(post.focusArea) {
                                 sampleExerciseForFocus(FocusArea.fromWire(post.focusArea))
                             }
-                            IronCard(borderColor = NeonVolt.copy(alpha = 0.22f)) {
+                            IronCard(borderColor = gymTheme.cardBorderTint) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -284,11 +285,11 @@ fun CommunityVaultScreen(
                                             onClick = { sampleExercise = postSample }
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(post.authorName, style = MaterialTheme.typography.titleMedium, color = NeonVolt)
+                                            Text(post.authorName, style = MaterialTheme.typography.titleMedium, color = gymTheme.primary)
                                             Text(
                                                 "${post.routineName} • ${FocusArea.fromWire(post.focusArea).label}",
                                                 style = MaterialTheme.typography.titleLarge,
-                                                color = Color.White,
+                                                color = gymTheme.onSurface,
                                                 maxLines = 1
                                             )
                                         }
@@ -299,12 +300,12 @@ fun CommunityVaultScreen(
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(post.caption, style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                                    Text(post.caption, style = MaterialTheme.typography.bodyLarge, color = gymTheme.onSurface)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         "${post.setsCompleted} sets  •  ${post.totalVolumeKg.toInt()} kg vol  •  ${post.durationSeconds / 60}m  •  ${post.streakDays}d streak",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = SteelCyan
+                                        color = gymTheme.secondary
                                     )
                                     Spacer(Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,10 +352,10 @@ fun CommunityVaultScreen(
                                             .padding(26.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Icon(Icons.Rounded.Group, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(38.dp))
+                                        Icon(Icons.Rounded.Group, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(38.dp))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("No active group challenges", style = MaterialTheme.typography.titleLarge, color = Color.White)
-                                        Text("Tap + to challenge friends on abs, chest, legs, or full body.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("No active group challenges", style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
+                                        Text("Tap + to challenge friends on abs, chest, legs, or full body.", style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -366,7 +367,7 @@ fun CommunityVaultScreen(
                             val startMs = ch.createdAt?.toDate()?.time ?: System.currentTimeMillis()
                             val elapsedDays = ((System.currentTimeMillis() - startMs).coerceAtLeast(0L) / 86_400_000L)
                             val daysLeft = (ch.durationDays - elapsedDays).coerceAtLeast(0L)
-                            IronCard(borderColor = SteelCyan.copy(alpha = 0.3f)) {
+                            IronCard(borderColor = gymTheme.cardBorderTint) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -388,9 +389,9 @@ fun CommunityVaultScreen(
                                             Text(
                                                 "${FocusArea.fromWire(ch.focusArea).label.uppercase()} • $daysLeft DAYS LEFT",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = SteelCyan
+                                                color = gymTheme.secondary
                                             )
-                                            Text(ch.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                            Text(ch.title, style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
                                         }
                                         if (ch.userId == currentUid || (currentUid == null && ch.userId == "guest") || isVerifiedOwner) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,7 +402,7 @@ fun CommunityVaultScreen(
                                                     Icon(
                                                         imageVector = Icons.Rounded.Edit,
                                                         contentDescription = "Edit group ${ch.title}",
-                                                        tint = NeonVolt
+                                                        tint = gymTheme.primary
                                                     )
                                                 }
                                                 IconButton(
@@ -418,12 +419,12 @@ fun CommunityVaultScreen(
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(ch.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(ch.description, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                                     Spacer(Modifier.height(8.dp))
                                     Text(
                                         text = "${ch.participantsCount} members • Goal: ${ch.targetLabel} • Tap to track activities",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = NeonVolt
+                                        color = gymTheme.primary
                                     )
                                     Spacer(Modifier.height(10.dp))
                                     Row(
@@ -457,7 +458,7 @@ fun CommunityVaultScreen(
                                         }
                                         Button(
                                             onClick = { onSelectChallenge(ch.id) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(48.dp)
@@ -491,14 +492,14 @@ fun CommunityVaultScreen(
 
                         // ---- Encrypted Day-1 Progress Photo Vault ----
                         item {
-                            IronCard(borderColor = NeonVolt.copy(alpha = 0.35f)) {
+                            IronCard(borderColor = gymTheme.cardBorderTint) {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                         Column {
-                                            Text("DAY-1 PROGRESS VAULT", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
-                                            Text("AES-256-GCM Device Encrypted", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                            Text("DAY-1 PROGRESS VAULT", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
+                                            Text("AES-256-GCM Device Encrypted", style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
                                         }
-                                        Icon(Icons.Rounded.Lock, contentDescription = "Encrypted vault", tint = NeonVolt)
+                                        Icon(Icons.Rounded.Lock, contentDescription = "Encrypted vault", tint = gymTheme.primary)
                                     }
                                     if (photos.size >= 2) {
                                         BeforeAfterSlider(
@@ -530,7 +531,7 @@ fun CommunityVaultScreen(
                                                 vaultPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                             }
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                                        colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(48.dp)
@@ -554,14 +555,14 @@ fun CommunityVaultScreen(
                                         Text(
                                             if (pro) "Jimku Polam Pro Active" else "Support Development (Pro)",
                                             style = MaterialTheme.typography.titleLarge,
-                                            color = GlassAmber
+                                            color = EmberAmber
                                         )
                                     }
                                     Text(
                                         if (pro) "Thank you for supporting development. Unlimited Day-1 vault slots and trainer reports are unlocked locally."
                                         else "Unlock unlimited encrypted Day-1 progress photo storage and trainer reports. (Local preview unlock — Play Billing not attached.)",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = gymTheme.onSurfaceVariant
                                     )
                                     if (!pro) {
                                         Button(
@@ -580,7 +581,7 @@ fun CommunityVaultScreen(
                         item {
                             IronCard {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("EXPORT & TRAINER REPORTS", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                                    Text("EXPORT & TRAINER REPORTS", style = MaterialTheme.typography.labelSmall, color = gymTheme.secondary)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                                         OutlinedButton(
                                             onClick = {
@@ -602,7 +603,7 @@ fun CommunityVaultScreen(
                                                     context, profile?.displayName ?: "Athlete", workouts, prs, healthLogs, meals, asTrainerSummary = true
                                                 )
                                             },
-                                            colors = ButtonDefaults.buttonColors(containerColor = SteelCyan, contentColor = IronObsidian),
+                                            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(48.dp)
@@ -625,11 +626,11 @@ fun CommunityVaultScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = NeonVolt)
+                                        Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = gymTheme.primary)
                                         Spacer(Modifier.width(12.dp))
                                         Column {
-                                            Text("Daily Workout Reminder", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                                            Text("Scheduled locally at %02d:%02d".format(profile?.reminderHour ?: 7, profile?.reminderMinute ?: 30), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("Daily Workout Reminder", style = MaterialTheme.typography.titleMedium, color = gymTheme.onSurface)
+                                            Text("Scheduled locally at %02d:%02d".format(profile?.reminderHour ?: 7, profile?.reminderMinute ?: 30), style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                                         }
                                     }
                                     Switch(
@@ -658,7 +659,7 @@ fun CommunityVaultScreen(
 
                         // ---- What's New & Previous Updates ----
                         item {
-                            IronCard(borderColor = NeonVolt.copy(alpha = 0.42f)) {
+                            IronCard(borderColor = gymTheme.cardBorderTint) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -673,23 +674,23 @@ fun CommunityVaultScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.SystemUpdate,
                                             contentDescription = "What's New and previous updates",
-                                            tint = NeonVolt,
+                                            tint = gymTheme.primary,
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("RELEASE NOTES", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
-                                            Text("What's New & Previous Updates", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                            Text("RELEASE NOTES", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
+                                            Text("What's New & Previous Updates", style = MaterialTheme.typography.titleMedium, color = gymTheme.onSurface)
                                         }
                                     }
                                     Text(
                                         text = "View highlights from the latest release and browse changes from earlier versions of Jimku Polam.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = gymTheme.onSurfaceVariant
                                     )
                                         Button(
                                             onClick = onOpenDiagnostics,
-                                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                                            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                                             shape = RoundedCornerShape(50),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -739,20 +740,20 @@ fun CommunityVaultScreen(
                                             Spacer(Modifier.width(10.dp))
                                             Column {
                                                 Text("STORAGE & CACHE", style = MaterialTheme.typography.labelSmall, color = CoralPulse)
-                                                Text("Clear Temporary Cache", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                                Text("Clear Temporary Cache", style = MaterialTheme.typography.titleMedium, color = gymTheme.onSurface)
                                             }
                                         }
                                         Text(
                                             text = CacheManager.formatBytes(cacheBytes),
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = SteelCyan,
+                                            color = gymTheme.secondary,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
                                     Text(
                                         text = cacheNotice ?: "Removes cached images and temp files. Your workouts, PRs, meals, vault photos, and sign-in stay safe.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = if (cacheNotice != null) NeonVolt else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (cacheNotice != null) GlassEmerald else gymTheme.onSurfaceVariant
                                     )
                                     OutlinedButton(
                                         onClick = {
@@ -803,11 +804,11 @@ fun CommunityVaultScreen(
                         item {
                             IronCard {
                                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("SECURITY & PRIVACY", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                                    Text("SECURITY & PRIVACY", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
                                     Text(
                                         "Cloud records are isolated per Google account in Firestore with TLS transit encryption and local offline caching. Progress photos are encrypted at rest on device with Android Keystore AES-256-GCM. Note: Full HIPAA compliance for clinical records requires a formal Business Associate Agreement (BAA) and is not certified in this standalone app.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = gymTheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -824,19 +825,19 @@ fun CommunityVaultScreen(
                             var switching by remember { mutableStateOf(false) }
                             var switchError by remember { mutableStateOf<String?>(null) }
 
-                            IronCard(borderColor = SteelCyan.copy(alpha = 0.4f)) {
+                            IronCard(borderColor = gymTheme.cardBorderTint) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Text("GOOGLE ACCOUNT", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                                    Text("GOOGLE ACCOUNT", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
                                     Text(
                                         text = activeUser?.email?.takeIf { it.isNotBlank() }
                                             ?: "Guest Mode (Local only)",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White,
+                                        color = gymTheme.onSurface,
                                         fontWeight = FontWeight.Bold
                                     )
                                     switchError?.let { err ->
@@ -870,8 +871,8 @@ fun CommunityVaultScreen(
                                             },
                                             enabled = !switching,
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = SteelCyan,
-                                                contentColor = IronObsidian
+                                                containerColor = gymTheme.primary,
+                                                contentColor = gymTheme.onPrimary
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -880,7 +881,7 @@ fun CommunityVaultScreen(
                                         ) {
                                             if (switching) {
                                                 CircularProgressIndicator(
-                                                    color = IronObsidian,
+                                                    color = gymTheme.onPrimary,
                                                     strokeWidth = 2.dp,
                                                     modifier = Modifier.size(16.dp)
                                                 )
@@ -924,8 +925,8 @@ fun CommunityVaultScreen(
         if (selectedTab == 0 || selectedTab == 1) {
             FloatingActionButton(
                 onClick = { if (selectedTab == 0) showCreatePost = true else showCreateChallenge = true },
-                containerColor = NeonVolt,
-                contentColor = OnNeonVolt,
+                containerColor = gymTheme.primary,
+                contentColor = gymTheme.onPrimary,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(18.dp)
@@ -1030,13 +1031,13 @@ fun CommunityVaultScreen(
     challengeToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { challengeToDelete = null },
-            containerColor = Color(0xFF1E2630),
-            title = { Text("Delete Group?", color = Color.White) },
+            containerColor = gymTheme.surface,
+            title = { Text("Delete Group?", color = gymTheme.onSurface) },
             text = {
                 Text(
                     text = "Delete \"${target.title}\" and all its group activities permanently?",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = gymTheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -1131,6 +1132,7 @@ private fun ChallengeShareDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     val effectiveRepo = remember(context) {
         com.example.data.GitHubReleaseChecker.resolveEffectiveRepo(context)
             .ifBlank { "kishore1101981/Jimku" }
@@ -1142,14 +1144,14 @@ private fun ChallengeShareDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1E2630),
-        title = { Text("Share Challenge & App", color = Color.White) },
+        containerColor = gymTheme.surface,
+        title = { Text("Share Challenge & App", color = gymTheme.onSurface) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = info.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
+                    color = gymTheme.onSurface,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1161,21 +1163,21 @@ private fun ChallengeShareDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF141B22))
-                        .border(1.dp, FrostedBorder, RoundedCornerShape(12.dp))
+                        .background(gymTheme.surfaceHigh)
+                        .border(1.dp, gymTheme.cardBorderTint, RoundedCornerShape(12.dp))
                         .padding(12.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "Join Code: ${info.joinCode}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
+                            color = gymTheme.onSurface,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "APK Download: $apkLink",
                             style = MaterialTheme.typography.bodySmall,
-                            color = GlassBlue
+                            color = gymTheme.primary
                         )
                     }
                 }
@@ -1204,7 +1206,7 @@ private fun ChallengeShareDialog(
                         .height(48.dp)
                         .testTag("challenge_copy_link_btn")
                 ) {
-                    Text("Copy Invite & APK Link", fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Copy Invite & APK Link", fontWeight = FontWeight.SemiBold, color = gymTheme.onSurface)
                 }
                 OutlinedButton(
                     onClick = {
@@ -1236,7 +1238,7 @@ private fun ChallengeShareDialog(
                         )
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("challenge_share_via_apps_btn")
@@ -1247,7 +1249,7 @@ private fun ChallengeShareDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Done", color = Color.White.copy(alpha = 0.85f)) }
+            TextButton(onClick = onDismiss) { Text("Done", color = gymTheme.onSurfaceVariant) }
         }
     )
 }
@@ -1312,12 +1314,16 @@ private fun CreatePostDialog(
     onDismiss: () -> Unit,
     onSave: (String, FocusArea, String) -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var routine by remember { mutableStateOf("") }
     var caption by remember { mutableStateOf("") }
     var area by remember { mutableStateOf(FocusArea.FULL_BODY) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = gymTheme.surface,
+        titleContentColor = gymTheme.onSurface,
+        textContentColor = gymTheme.onSurface,
         title = { Text("Share Workout to Feed") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1333,7 +1339,7 @@ private fun CreatePostDialog(
         confirmButton = {
             Button(
                 onClick = { if (routine.isNotBlank()) onSave(routine, area, caption) },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary)
             ) { Text("Post") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -1353,6 +1359,7 @@ private fun CreateChallengeDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, FocusArea, Int, List<String>) -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var title by remember { mutableStateOf("") }
     var desc by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("20 workouts") }
@@ -1374,6 +1381,9 @@ private fun CreateChallengeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = gymTheme.surface,
+        titleContentColor = gymTheme.onSurface,
+        textContentColor = gymTheme.onSurface,
         title = { Text("Launch Group Challenge") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1381,13 +1391,13 @@ private fun CreateChallengeDialog(
                 OutlinedTextField(desc, { desc = it }, label = { Text("Description") }, maxLines = 2)
                 OutlinedTextField(target, { target = it }, label = { Text("Goal (e.g., Complete Train Plan)") }, singleLine = true)
                 OutlinedTextField(days, { days = it }, label = { Text("Duration (days)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Text("Focus Area:", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                Text("Focus Area:", style = MaterialTheme.typography.labelSmall, color = gymTheme.secondary)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FocusArea.entries.forEach { a ->
                         FilterChip(selected = area == a, onClick = { area = a }, label = { Text(a.label) })
                     }
                 }
-                Text("Connect Train Routine (Group Activities):", style = MaterialTheme.typography.labelSmall, color = NeonVolt)
+                Text("Connect Train Routine (Group Activities):", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     routineChoices.forEach { rt ->
                         FilterChip(
@@ -1402,7 +1412,7 @@ private fun CreateChallengeDialog(
                     Text(
                         text = "Exercises (${names.size}): ${names.joinToString(", ")}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = gymTheme.onSurfaceVariant,
                         maxLines = 2
                     )
                 }
@@ -1422,7 +1432,7 @@ private fun CreateChallengeDialog(
                         )
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                 modifier = Modifier.height(48.dp)
             ) { Text("Launch") }
         },

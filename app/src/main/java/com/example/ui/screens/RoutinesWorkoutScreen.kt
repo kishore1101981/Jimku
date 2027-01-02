@@ -94,9 +94,8 @@ import com.example.ui.theme.GlassBlue
 import com.example.ui.theme.GlassEmerald
 import com.example.ui.theme.GlassPearl
 import com.example.ui.theme.GlassRose
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.OnGlassPearl
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
 import com.example.ui.theme.SteelCyan
 import com.example.ui.viewmodel.ActiveWorkoutState
 
@@ -119,6 +118,7 @@ fun RoutinesWorkoutScreen(
     onDeletePr: (String) -> Unit,
     onExerciseCompleted: (String, String, FocusArea, Int, String) -> Unit = { _, _, _, _, _ -> }
 ) {
+    val gymTheme = LocalGymTheme.current
     var celebrationData by remember { mutableStateOf<CelebrationData?>(null) }
 
     if (activeWorkout != null) {
@@ -200,7 +200,7 @@ fun RoutinesWorkoutScreen(
             Text(
                 text = "Training & Records",
                 style = MaterialTheme.typography.headlineLarge,
-                color = Color.White,
+                color = gymTheme.onSurface,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
             Spacer(Modifier.height(8.dp))
@@ -208,7 +208,7 @@ fun RoutinesWorkoutScreen(
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = Color.Transparent,
-                contentColor = GlassBlue
+                contentColor = gymTheme.primary
             ) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Routines") })
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("PR Log (${prs.size})") })
@@ -222,7 +222,7 @@ fun RoutinesWorkoutScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         item {
-                            Text("Structured Plans", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
+                            Text("Structured Plans", style = MaterialTheme.typography.titleMedium, color = gymTheme.onSurface.copy(alpha = 0.85f))
                         }
                         items(ExerciseCatalog.starterRoutines, key = { it.id }) { rt ->
                             val levelColor = when (rt.level) {
@@ -230,7 +230,7 @@ fun RoutinesWorkoutScreen(
                                 DifficultyLevel.INTERMEDIATE -> GlassAmber
                                 DifficultyLevel.ADVANCED -> GlassRose
                             }
-                            IronCard(containerColor = Color(0x3625303A)) {
+                            IronCard(containerColor = gymTheme.cardTint, borderColor = gymTheme.cardBorderTint) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -238,26 +238,26 @@ fun RoutinesWorkoutScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(rt.name, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                            Text(rt.name, style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
                                             Row(
                                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                GlassPillTag(rt.focusArea.label, GlassBlue, Color.White)
+                                                GlassPillTag(rt.focusArea.label, gymTheme.primary, gymTheme.onPrimary)
                                                 GlassPillTag(rt.level.label, levelColor, Color.White)
                                                 GlassPillTag("${rt.estimatedMinutes} min", GlassPearl, OnGlassPearl)
                                             }
-                                            Text(rt.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(rt.subtitle, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                                             Text(
                                                 "${rt.exerciseIds.size} exercises • ${rt.restSeconds}s rest",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = gymTheme.onSurfaceVariant
                                             )
                                         }
                                         Spacer(Modifier.width(10.dp))
                                         Button(
                                             onClick = { onStartWorkout(rt.name, rt.focusArea, rt.exerciseIds, rt.restSeconds) },
-                                            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                                            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                                             shape = RoundedCornerShape(50),
                                             modifier = Modifier
                                                 .height(48.dp)
@@ -290,7 +290,7 @@ fun RoutinesWorkoutScreen(
                         if (customRoutines.isNotEmpty()) {
                             item {
                                 Spacer(Modifier.height(4.dp))
-                                Text("Custom Routines", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f))
+                                Text("Custom Routines", style = MaterialTheme.typography.titleMedium, color = gymTheme.onSurface.copy(alpha = 0.85f))
                             }
                             items(customRoutines, key = { it.id }) { rt ->
                                 val customLevel = DifficultyLevel.fromWire(rt.level)
@@ -299,7 +299,7 @@ fun RoutinesWorkoutScreen(
                                     DifficultyLevel.INTERMEDIATE -> GlassAmber
                                     DifficultyLevel.ADVANCED -> GlassRose
                                 }
-                                IronCard(containerColor = Color(0x3625303A)) {
+                                IronCard(containerColor = gymTheme.cardTint, borderColor = gymTheme.cardBorderTint) {
                                     Column(modifier = Modifier.padding(14.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -307,18 +307,18 @@ fun RoutinesWorkoutScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                Text(rt.name, style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                                Text(rt.name, style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
                                                 Row(
                                                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
-                                                    GlassPillTag(FocusArea.fromWire(rt.focusArea).label, GlassBlue, Color.White)
+                                                    GlassPillTag(FocusArea.fromWire(rt.focusArea).label, gymTheme.primary, gymTheme.onPrimary)
                                                     GlassPillTag(customLevel.label, customLevelColor, Color.White)
                                                 }
                                                 Text(
                                                     "${rt.exerciseIds.size} exercises • ${rt.restSeconds}s rest",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    color = gymTheme.onSurfaceVariant
                                                 )
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,7 +329,7 @@ fun RoutinesWorkoutScreen(
                                                     onClick = {
                                                         onStartWorkout(rt.name, FocusArea.fromWire(rt.focusArea), rt.exerciseIds, rt.restSeconds.toInt())
                                                     },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                                                     shape = RoundedCornerShape(50),
                                                     modifier = Modifier.height(48.dp)
                                                 ) {
@@ -369,9 +369,9 @@ fun RoutinesWorkoutScreen(
                     ) {
                         if (prs.size >= 2) {
                             item {
-                                IronCard(containerColor = Color(0x3625303A)) {
+                                IronCard(containerColor = gymTheme.cardTint, borderColor = gymTheme.cardBorderTint) {
                                     Column(modifier = Modifier.padding(16.dp)) {
-                                        Text("PR Progression", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("PR Progression", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant)
                                         Spacer(Modifier.height(8.dp))
                                         SparklineChart(
                                             values = prs.take(12).reversed().map { it.value.toFloat() },
@@ -395,11 +395,11 @@ fun RoutinesWorkoutScreen(
                                     ) {
                                         Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = EmberAmber, modifier = Modifier.size(40.dp))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("No Personal Records yet", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        Text("No Personal Records yet", style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
                                         Text(
                                             "Tap + to log your heaviest lift or fastest sprint.",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = gymTheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -425,15 +425,15 @@ fun RoutinesWorkoutScreen(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(FocusArea.fromWire(pr.focusArea).label.uppercase(), style = MaterialTheme.typography.labelSmall, color = EmberAmber)
-                                        Text(pr.exerciseName, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
+                                        Text(pr.exerciseName, style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface, maxLines = 1)
                                         if (pr.notes.isNotBlank()) {
-                                            Text(pr.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                            Text(pr.notes, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant, maxLines = 2)
                                         }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(horizontalAlignment = Alignment.End) {
-                                            Text("${pr.value} ${pr.unit}", style = MaterialTheme.typography.headlineMedium, color = NeonVolt)
-                                            Text("× ${pr.reps} reps", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("${pr.value} ${pr.unit}", style = MaterialTheme.typography.headlineMedium, color = gymTheme.primary)
+                                            Text("× ${pr.reps} reps", style = MaterialTheme.typography.labelSmall, color = gymTheme.onSurfaceVariant)
                                         }
                                         IconButton(onClick = { onDeletePr(pr.id) }) {
                                             Icon(Icons.Rounded.Delete, contentDescription = "Delete PR", tint = CoralPulse)
@@ -459,13 +459,13 @@ fun RoutinesWorkoutScreen(
                                             .padding(28.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(40.dp))
+                                        Icon(Icons.Rounded.Timer, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(40.dp))
                                         Spacer(Modifier.height(8.dp))
-                                        Text("No completed sessions yet", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                                        Text("No completed sessions yet", style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface)
                                         Text(
                                             "Start any routine to track sets, timer, and volume.",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = gymTheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -493,21 +493,21 @@ fun RoutinesWorkoutScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text(log.routineName, style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f))
+                                            Text(log.routineName, style = MaterialTheme.typography.titleLarge, color = gymTheme.onSurface, modifier = Modifier.weight(1f))
                                             Text(
                                                 "${log.durationSeconds / 60}m ${log.durationSeconds % 60}s",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = NeonVolt
+                                                color = gymTheme.primary
                                             )
                                         }
                                         Spacer(Modifier.height(4.dp))
                                         Text(
                                             "${log.setsCompleted} sets  •  ${log.totalVolumeKg.toInt()} kg  •  ${log.caloriesBurned} kcal",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = SteelCyan
+                                            color = gymTheme.secondary
                                         )
                                         if (log.notes.isNotBlank()) {
-                                            Text(log.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(log.notes, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -521,8 +521,8 @@ fun RoutinesWorkoutScreen(
         if (selectedTab == 0 || selectedTab == 1) {
             FloatingActionButton(
                 onClick = { if (selectedTab == 0) showCreateRoutine = true else showAddPr = true },
-                containerColor = NeonVolt,
-                contentColor = OnNeonVolt,
+                containerColor = gymTheme.primary,
+                contentColor = gymTheme.onPrimary,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(18.dp)
@@ -587,6 +587,7 @@ private fun ActiveWorkoutView(
     onFinish: (String, Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     var showFinishDialog by remember { mutableStateOf(false) }
     var activeSampleExercise by remember { mutableStateOf<Exercise?>(null) }
 
@@ -617,14 +618,14 @@ private fun ActiveWorkoutView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                GlassPillTag("Active • ${state.focusArea.label}", GlassBlue, Color.White)
-                Text(state.routineName, style = MaterialTheme.typography.headlineLarge, color = Color.White)
+                GlassPillTag("Active • ${state.focusArea.label}", gymTheme.primary, gymTheme.onPrimary)
+                Text(state.routineName, style = MaterialTheme.typography.headlineLarge, color = gymTheme.onSurface)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "%02d:%02d".format(mins, secs),
                     style = MaterialTheme.typography.displayMedium,
-                    color = if (state.timerRunning) Color.White else GlassAmber
+                    color = if (state.timerRunning) gymTheme.onSurface else GlassAmber
                 )
                 Text(
                     text = when {
@@ -644,7 +645,7 @@ private fun ActiveWorkoutView(
                     Icon(
                         imageVector = if (state.timerRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (state.timerRunning) "Pause timer" else "Resume timer",
-                        tint = Color.White
+                        tint = gymTheme.onSurface
                     )
                 }
             }
@@ -656,8 +657,8 @@ private fun ActiveWorkoutView(
         if (!state.timerRunning) {
             Spacer(Modifier.height(10.dp))
             IronCard(
-                borderColor = FrostedBorder,
-                containerColor = Color(0x4225303A)
+                borderColor = gymTheme.cardBorderTint,
+                containerColor = gymTheme.cardTint
             ) {
                 Row(
                     modifier = Modifier
@@ -670,18 +671,18 @@ private fun ActiveWorkoutView(
                         Text(
                             text = if (state.elapsedSeconds == 0L) "Ready to Train" else "Session Paused",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White
+                            color = gymTheme.onSurface
                         )
                         Text(
                             text = if (state.elapsedSeconds == 0L) "Tap Start to begin your session timer." else "Tap Resume to continue counting.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = gymTheme.onSurfaceVariant
                         )
                     }
                     Spacer(Modifier.width(10.dp))
                     Button(
                         onClick = onToggleTimer,
-                        colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .height(48.dp)
@@ -700,7 +701,7 @@ private fun ActiveWorkoutView(
 
         if (state.resting) {
             Spacer(Modifier.height(8.dp))
-            IronCard(borderColor = FrostedBorder, containerColor = GlassBlue.copy(alpha = 0.22f)) {
+            IronCard(borderColor = gymTheme.primary.copy(alpha = 0.45f), containerColor = gymTheme.primary.copy(alpha = if (gymTheme.isLight) 0.12f else 0.22f)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -709,8 +710,8 @@ private fun ActiveWorkoutView(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Rest Interval", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
-                        Text("${state.restRemainingSeconds}s remaining", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                        Text("Rest Interval", style = MaterialTheme.typography.labelSmall, color = gymTheme.primary)
+                        Text("${state.restRemainingSeconds}s remaining", style = MaterialTheme.typography.headlineMedium, color = gymTheme.onSurface)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { onAdjustRest(-15) }, modifier = Modifier.height(48.dp)) { Text("-15s") }
@@ -725,7 +726,7 @@ private fun ActiveWorkoutView(
         Text(
             text = "$doneCount / ${state.sets.size} sets completed",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = gymTheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
 
@@ -763,12 +764,12 @@ private fun ActiveWorkoutView(
                             Text(
                                 text = section,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White.copy(alpha = 0.90f)
+                                color = gymTheme.onSurface.copy(alpha = 0.90f)
                             )
                             GlassPillTag(
                                 text = "${sectionEntries.size}",
-                                containerColor = Color(0x451D2630),
-                                contentColor = Color.White.copy(alpha = 0.85f)
+                                containerColor = gymTheme.surfaceHigh,
+                                contentColor = gymTheme.onSurface
                             )
                         }
                     }
@@ -782,8 +783,8 @@ private fun ActiveWorkoutView(
                     }
 
                 IronCard(
-                    borderColor = if (allGroupDone) GlassEmerald.copy(alpha = 0.6f) else FrostedBorder,
-                    containerColor = if (allGroupDone) GlassEmerald.copy(alpha = 0.14f) else Color(0x3625303A)
+                    borderColor = if (allGroupDone) GlassEmerald.copy(alpha = 0.6f) else gymTheme.cardBorderTint,
+                    containerColor = if (allGroupDone) GlassEmerald.copy(alpha = 0.14f) else gymTheme.cardTint
                 ) {
                     Column(
                         modifier = Modifier
@@ -809,14 +810,14 @@ private fun ActiveWorkoutView(
                                 Text(
                                     text = firstSet.exerciseName,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = Color.White,
+                                    color = gymTheme.onSurface,
                                     maxLines = 2
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     GlassPillTag(
                                         text = if (allGroupDone) "Done" else "$completedInGroup/${indexedSets.size} sets",
-                                        containerColor = if (allGroupDone) GlassEmerald else GlassBlue,
-                                        contentColor = Color.White
+                                        containerColor = if (allGroupDone) GlassEmerald else gymTheme.primary,
+                                        contentColor = if (allGroupDone) Color.White else gymTheme.onPrimary
                                     )
                                     GlassPillTag(
                                         text = "Target ${firstSet.targetReps}",
@@ -841,8 +842,8 @@ private fun ActiveWorkoutView(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
-                                        if (set.done) GlassEmerald.copy(alpha = 0.12f)
-                                        else Color.White.copy(alpha = 0.06f)
+                                        if (set.done) GlassEmerald.copy(alpha = 0.14f)
+                                        else gymTheme.surfaceHigh.copy(alpha = 0.65f)
                                     )
                                     .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -851,7 +852,7 @@ private fun ActiveWorkoutView(
                                 Text(
                                     text = "Set ${set.setNumber}",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = if (set.done) GlassEmerald else Color.White,
+                                    color = if (set.done) GlassEmerald else gymTheme.onSurface,
                                     modifier = Modifier.width(46.dp)
                                 )
                                 OutlinedTextField(
@@ -898,7 +899,7 @@ private fun ActiveWorkoutView(
         Spacer(Modifier.height(10.dp))
         Button(
             onClick = { showFinishDialog = true },
-            colors = ButtonDefaults.buttonColors(containerColor = GlassBlue, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
             shape = RoundedCornerShape(50),
             modifier = Modifier
                 .fillMaxWidth()
@@ -915,6 +916,9 @@ private fun ActiveWorkoutView(
         var postToFeed by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { showFinishDialog = false },
+            containerColor = gymTheme.surface,
+            titleContentColor = gymTheme.onSurface,
+            textContentColor = gymTheme.onSurface,
             title = { Text("Finish ${state.routineName}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -935,7 +939,7 @@ private fun ActiveWorkoutView(
                         onFinish(notes, postToFeed)
                         showFinishDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                    colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary)
                 ) { Text("Save & Done") }
             },
             dismissButton = { TextButton(onClick = { showFinishDialog = false }) { Text("Keep Going") } }
@@ -955,6 +959,7 @@ private fun CreateRoutineDialog(
     onDismiss: () -> Unit,
     onSave: (String, FocusArea, DifficultyLevel, List<String>, Int) -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var name by remember { mutableStateOf("") }
     var area by remember { mutableStateOf(FocusArea.FULL_BODY) }
     var level by remember { mutableStateOf(DifficultyLevel.INTERMEDIATE) }
@@ -963,6 +968,9 @@ private fun CreateRoutineDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = gymTheme.surface,
+        titleContentColor = gymTheme.onSurface,
+        textContentColor = gymTheme.onSurface,
         title = { Text("Create Custom Routine") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -973,7 +981,7 @@ private fun CreateRoutineDialog(
                             selected = area == a,
                             onClick = { area = a },
                             label = { Text(a.label) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = NeonVolt, selectedLabelColor = OnNeonVolt)
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = gymTheme.primary, selectedLabelColor = gymTheme.onPrimary)
                         )
                     }
                 }
@@ -996,7 +1004,7 @@ private fun CreateRoutineDialog(
                             Text(
                                 text = "$section (${sectionExercises.size})",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = GlassBlue,
+                                color = gymTheme.primary,
                                 modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                             )
                         }
@@ -1016,7 +1024,7 @@ private fun CreateRoutineDialog(
                                 })
                                 ExerciseMiniSample(exercise = ex, size = 38.dp)
                                 Spacer(Modifier.width(8.dp))
-                                Text(ex.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                Text(ex.name, style = MaterialTheme.typography.bodyMedium, color = gymTheme.onSurface, maxLines = 1)
                             }
                         }
                     }
@@ -1030,7 +1038,7 @@ private fun CreateRoutineDialog(
                         onSave(name, area, level, selectedIds.toList(), rest.toIntOrNull() ?: 90)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary)
             ) { Text("Create") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -1042,6 +1050,7 @@ private fun QuickAddPrDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, FocusArea, Double, String, Int, String) -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     var selectedEx by remember { mutableStateOf(ExerciseCatalog.exercises.first()) }
     var value by remember { mutableStateOf("100") }
     var unit by remember { mutableStateOf("kg") }
@@ -1050,6 +1059,9 @@ private fun QuickAddPrDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = gymTheme.surface,
+        titleContentColor = gymTheme.onSurface,
+        textContentColor = gymTheme.onSurface,
         title = { Text("Log Personal Record") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1068,7 +1080,7 @@ private fun QuickAddPrDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(148.dp)
-                        .border(1.dp, NeonVolt.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .border(1.dp, gymTheme.primary.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                 )
                 OutlinedTextField(value, { value = it }, label = { Text("Value") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(unit, { unit = it }, label = { Text("Unit (kg, lb, s)") }, singleLine = true)
@@ -1083,7 +1095,7 @@ private fun QuickAddPrDialog(
                     val r = reps.toIntOrNull() ?: 1
                     if (v > 0) onSave(selectedEx.id, selectedEx.name, selectedEx.focusArea, v, unit.ifBlank { "kg" }, r.coerceAtLeast(1), notes)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt)
+                colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary)
             ) { Text("Save PR") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

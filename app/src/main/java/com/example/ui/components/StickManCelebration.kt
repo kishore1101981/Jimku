@@ -42,11 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
-import com.example.ui.theme.FrostedBorder
-import com.example.ui.theme.GlassBlue
 import com.example.ui.theme.GlassEmerald
 import com.example.ui.theme.GlassPearl
-import com.example.ui.theme.IronObsidian
+import com.example.ui.theme.LocalGymTheme
 import com.example.ui.theme.OnGlassPearl
 import kotlin.math.abs
 
@@ -89,6 +87,7 @@ fun StickManCelebrationDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
 
     LaunchedEffect(data.title) {
         try {
@@ -108,7 +107,7 @@ fun StickManCelebrationDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(IronObsidian.copy(alpha = 0.72f))
+                .background(Color.Black.copy(alpha = if (gymTheme.isLight) 0.45f else 0.72f))
                 .padding(horizontal = 22.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -117,16 +116,16 @@ fun StickManCelebrationDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(Color(0xE6222B34))
+                    .background(gymTheme.surface)
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.14f),
-                                Color.White.copy(alpha = 0.04f)
+                                gymTheme.cardTint,
+                                Color.Transparent
                             )
                         )
                     )
-                    .border(1.dp, FrostedBorder, shape)
+                    .border(1.dp, gymTheme.cardBorderTint, shape)
                     .padding(22.dp)
                     .testTag("celebration_overlay"),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -169,14 +168,14 @@ fun StickManCelebrationDialog(
                 Text(
                     text = data.title,
                     style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
+                    color = gymTheme.onSurface,
                     textAlign = TextAlign.Center
                 )
 
                 Text(
                     text = data.greeting,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = gymTheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
 
@@ -185,8 +184,8 @@ fun StickManCelebrationDialog(
                 Button(
                     onClick = onNextLevel,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GlassBlue,
-                        contentColor = Color.White
+                        containerColor = gymTheme.primary,
+                        contentColor = gymTheme.onPrimary
                     ),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -214,7 +213,7 @@ fun StickManCelebrationDialog(
                 ) {
                     Text(
                         text = "Close",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = gymTheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelLarge
                     )
                 }

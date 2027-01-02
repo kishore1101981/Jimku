@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -31,12 +35,13 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.FrostedWhite
-import com.example.ui.theme.GlassBlue
+import com.example.ui.theme.LocalGymTheme
 import kotlinx.coroutines.delay
 
 /**
- * Frosted liquid-glass squircle Jimku Polam brand mark.
- * Calm at rest — specular glass halo illuminates softly on touch or tap.
+ * ColorOS 17 smoked liquid-glass squircle Jimku Polam brand mark.
+ * Its background dynamically samples the device's phone wallpaper colors on Android 12+
+ * (falling back cleanly to the active glass theme on older devices).
  */
 @Composable
 fun ThorThunderAppSymbol(
@@ -46,10 +51,26 @@ fun ThorThunderAppSymbol(
     compactMode: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
+    val gymTheme = LocalGymTheme.current
     val isPreview = LocalInspectionMode.current
     val previewPainter: Painter? = if (isPreview) {
-        painterResource(R.drawable.ic_anime_arnold_icon)
+        painterResource(R.drawable.ic_launcher_fg_anime)
     } else null
+
+    val wallpaperColors = remember(context, gymTheme.isLight, isPreview) {
+        if (!isPreview && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                if (gymTheme.isLight) dynamicLightColorScheme(context)
+                else dynamicDarkColorScheme(context)
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+    }
+    val wallBgStart = wallpaperColors?.primaryContainer ?: gymTheme.primaryContainer
+    val wallBgEnd = wallpaperColors?.secondaryContainer ?: gymTheme.surfaceContainer
+    val wallAccent = wallpaperColors?.primary ?: gymTheme.primary
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -80,18 +101,9 @@ fun ThorThunderAppSymbol(
         )
     } else Modifier
 
-    val activePack = com.example.data.LocalIconPack.current
     val bezelSize = if (compactMode) iconSize + 6.dp else iconSize + 12.dp
-    val outerCorner = when (activePack) {
-        com.example.data.GymIconPackId.COLOR_OS_GLASS,
-        com.example.data.GymIconPackId.NOTHING_REDLINE -> bezelSize / 2
-        else -> if (compactMode) 14.dp else 22.dp
-    }
-    val innerCorner = when (activePack) {
-        com.example.data.GymIconPackId.COLOR_OS_GLASS,
-        com.example.data.GymIconPackId.NOTHING_REDLINE -> iconSize / 2
-        else -> if (compactMode) 11.dp else 18.dp
-    }
+    val outerCorner = if (compactMode) 14.dp else 22.dp
+    val innerCorner = if (compactMode) 11.dp else 18.dp
     val outerShape = RoundedCornerShape(outerCorner)
     val innerShape = RoundedCornerShape(innerCorner)
 
@@ -110,8 +122,7 @@ fun ThorThunderAppSymbol(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                if (activePack == com.example.data.GymIconPackId.NOTHING_REDLINE) Color(0x6BD71920)
-                                else GlassBlue.copy(alpha = 0.42f * glowAlpha),
+                                wallAccent.copy(alpha = 0.44f * glowAlpha),
                                 FrostedWhite.copy(alpha = 0.16f * glowAlpha),
                                 Color.Transparent
                             )
@@ -120,28 +131,20 @@ fun ThorThunderAppSymbol(
             )
         }
 
-        val frameBg = when (activePack) {
-            com.example.data.GymIconPackId.NOTHING_BLACK -> Brush.linearGradient(listOf(Color(0xFF0E0F12), Color(0xFF141518)))
-            com.example.data.GymIconPackId.NOTHING_REDLINE -> Brush.linearGradient(listOf(Color(0xFF141517), Color(0xFF1C1E22)))
-            else -> Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.24f + 0.12f * glowAlpha),
-                    Color.White.copy(alpha = 0.10f + 0.08f * glowAlpha),
-                    Color.White.copy(alpha = 0.05f)
-                )
+        val frameBg = Brush.linearGradient(
+            colors = listOf(
+                wallBgStart.copy(alpha = 0.88f + 0.10f * glowAlpha),
+                wallBgEnd.copy(alpha = 0.92f)
             )
-        }
-        val frameBorder = when (activePack) {
-            com.example.data.GymIconPackId.NOTHING_REDLINE -> Brush.linearGradient(listOf(Color(0xFFD71920), Color(0x88D71920)))
-            else -> Brush.linearGradient(
-                colors = listOf(
-                    if (glowAlpha > 0.1f) GlassBlue.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.56f),
-                    if (glowAlpha > 0.1f) FrostedWhite.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.18f)
-                )
+        )
+        val frameBorder = Brush.linearGradient(
+            colors = listOf(
+                if (glowAlpha > 0.1f) wallAccent.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.62f),
+                if (glowAlpha > 0.1f) FrostedWhite.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.18f)
             )
-        }
+        )
 
-        // Outer translucent / icon-pack bezel
+        // Outer wallpaper-tinted translucent frosted glass bezel
         Box(
             modifier = Modifier
                 .size(bezelSize)
@@ -154,20 +157,29 @@ fun ThorThunderAppSymbol(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // Crisp emblem with delicate frosted top-edge sheen
+            // Inner glass tile tinted by phone wallpaper with transparent foreground emblem
             Box(
                 modifier = Modifier
                     .size(iconSize)
                     .clip(innerShape)
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                wallAccent.copy(alpha = 0.45f),
+                                wallBgStart,
+                                wallBgEnd
+                            )
+                        )
+                    )
                     .border(
                         width = if (compactMode) 0.8.dp else 1.2.dp,
-                        color = Color.White.copy(alpha = 0.34f + 0.26f * glowAlpha),
+                        color = Color.White.copy(alpha = 0.36f + 0.24f * glowAlpha),
                         shape = innerShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
-                    model = R.drawable.ic_anime_arnold_icon,
+                    model = R.drawable.ic_launcher_fg_anime,
                     contentDescription = "Jimku Polam emblem",
                     placeholder = previewPainter,
                     error = previewPainter,

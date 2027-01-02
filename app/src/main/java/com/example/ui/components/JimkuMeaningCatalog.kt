@@ -47,17 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import coil.compose.AsyncImage
-import com.example.R
 import com.example.ui.theme.EmberAmber
-import com.example.ui.theme.FrostedBorder
-import com.example.ui.theme.FrostedSurface
-import com.example.ui.theme.FrostedWhite
-import com.example.ui.theme.IronObsidian
-import com.example.ui.theme.IronSurface
-import com.example.ui.theme.NeonVolt
-import com.example.ui.theme.OnNeonVolt
-import com.example.ui.theme.SteelCyan
+import com.example.ui.theme.LocalGymTheme
 import kotlin.random.Random
 
 data class GymGreeting(
@@ -105,6 +96,7 @@ fun JimkuMeaningEasterEggDialog(
     onNextLanguage: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val gymTheme = LocalGymTheme.current
     val pulse = rememberInfiniteTransition(label = "easter_egg_glow")
     val glowAlpha by pulse.animateFloat(
         initialValue = 0.45f,
@@ -115,15 +107,6 @@ fun JimkuMeaningEasterEggDialog(
         ),
         label = "glow_alpha"
     )
-    val iconScale by pulse.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 950, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "icon_scale"
-    )
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -132,12 +115,12 @@ fun JimkuMeaningEasterEggDialog(
                 .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.verticalGradient(
-                        listOf(IronSurface, IronObsidian, IronSurface)
+                        listOf(gymTheme.surfaceHigh, gymTheme.surface, gymTheme.surfaceHigh)
                     )
                 )
                 .border(
                     width = 2.dp,
-                    color = NeonVolt.copy(alpha = 0.55f + 0.45f * glowAlpha),
+                    color = gymTheme.primary.copy(alpha = 0.55f + 0.45f * glowAlpha),
                     shape = RoundedCornerShape(24.dp)
                 )
                 .padding(22.dp)
@@ -178,7 +161,7 @@ fun JimkuMeaningEasterEggDialog(
             Text(
                 text = "\"Jimku Polam\" means",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = gymTheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
@@ -186,8 +169,8 @@ fun JimkuMeaningEasterEggDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(IronObsidian.copy(alpha = 0.9f))
-                    .border(1.dp, NeonVolt.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .background(gymTheme.surfaceContainer.copy(alpha = 0.92f))
+                    .border(1.dp, gymTheme.primary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -195,21 +178,21 @@ fun JimkuMeaningEasterEggDialog(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(SteelCyan.copy(alpha = 0.16f))
+                        .background(gymTheme.secondary.copy(alpha = 0.16f))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Language,
                         contentDescription = null,
-                        tint = SteelCyan,
+                        tint = gymTheme.secondary,
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = greeting.language,
                         style = MaterialTheme.typography.labelSmall,
-                        color = SteelCyan,
+                        color = gymTheme.secondary,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -217,7 +200,7 @@ fun JimkuMeaningEasterEggDialog(
                 Text(
                     text = greeting.nativeText,
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = NeonVolt,
+                    color = gymTheme.primary,
                     textAlign = TextAlign.Center
                 )
 
@@ -225,7 +208,7 @@ fun JimkuMeaningEasterEggDialog(
                     Text(
                         text = trans,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
+                        color = gymTheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -234,7 +217,7 @@ fun JimkuMeaningEasterEggDialog(
                     Text(
                         text = "(\"${greeting.englishMeaning}\")",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = gymTheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -252,13 +235,13 @@ fun JimkuMeaningEasterEggDialog(
                         .height(48.dp)
                         .testTag("easter_egg_shuffle_btn")
                 ) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = gymTheme.secondary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("RANDOM", color = SteelCyan, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("RANDOM", color = gymTheme.secondary, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 Button(
                     onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                    colors = ButtonDefaults.buttonColors(containerColor = gymTheme.primary, contentColor = gymTheme.onPrimary),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
