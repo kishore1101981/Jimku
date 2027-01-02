@@ -95,90 +95,30 @@ fun AnimatedGymBackdrop(
     overlayStrength: Float = 0.72f,
     playing: Boolean = true
 ) {
-    val context = LocalContext.current
-    val gymTheme = LocalGymTheme.current
-    val introSettings by IntroVideoManager.observe(context).collectAsStateWithLifecycle()
-    val customBackdropPath = if (introSettings.useCustomForBackdrop) introSettings.activeCustomPath else null
-
-    Box(modifier = modifier.background(gymTheme.background)) {
-        if (introSettings.backgroundVideoLoopEnabled) {
-            RealisticVideoPlayer(
-                videoResId = ExerciseVideoAssets.openingMontageVideoResId,
-                customVideoPath = customBackdropPath,
-                posterResId = R.drawable.ex_poster_anime_intro,
-                playing = playing,
-                muted = true,
-                looping = true,
-                modifier = Modifier.fillMaxSize()
-            )
-
-            // Soft edge vignette on opening pages (center clear for background video) or themed smoked veil inside workspace
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        if (overlayStrength <= 0.4f) {
-                            Brush.verticalGradient(
-                                0.0f to gymTheme.background.copy(alpha = 0.62f),
-                                0.24f to Color.Transparent,
-                                0.74f to Color.Transparent,
-                                1.0f to gymTheme.background.copy(alpha = 0.78f)
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                0.0f to gymTheme.backdropTopTint.copy(alpha = (overlayStrength * 0.90f).coerceIn(0.60f, 0.92f)),
-                                0.42f to gymTheme.backdropMidTint.copy(alpha = (overlayStrength * 0.84f).coerceIn(0.56f, 0.88f)),
-                                0.82f to gymTheme.surface.copy(alpha = (overlayStrength * 0.95f).coerceIn(0.72f, 0.94f)),
-                                1.0f to gymTheme.background.copy(alpha = 0.96f)
-                            )
-                        }
-                    )
-            )
-        } else {
-            FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
-        }
-    }
+    FrostedGlassBackdrop(modifier = modifier)
 }
 
 /**
- * Atmospheric smoked frosted bokeh backdrop dynamically tinted by the active Gym Theme.
+ * Clean, distraction-free ColorOS 17 ambient backdrop with subtle luminous gradients
+ * and zero background photo or video noise.
  */
 @Composable
 private fun FrostedGlassBackdrop(modifier: Modifier = Modifier) {
     val gymTheme = LocalGymTheme.current
-    val isPreview = LocalInspectionMode.current
-    val previewPainter = if (isPreview) painterResource(gymTheme.pausedBackdropResId) else null
-    val mirrorHorizontally = gymTheme.id == com.example.data.GymThemeId.TWILIGHT_VIOLET ||
-        gymTheme.id == com.example.data.GymThemeId.SOLAR_QUARTZ
 
     Box(
         modifier = modifier.background(gymTheme.background)
     ) {
-        // Real architectural gym room backdrop styled per active Gym Theme
-        AsyncImage(
-            model = gymTheme.pausedBackdropResId,
-            contentDescription = "${gymTheme.name} studio backdrop",
-            placeholder = previewPainter,
-            error = previewPainter,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (mirrorHorizontally) Modifier.scale(scaleX = -1f, scaleY = 1f)
-                    else Modifier
-                )
-        )
-
-        // Theme-tinted translucent frosted veil preserving architectural depth + white text contrast
+        // Clean ColorOS 17 fluid ambient depth gradient
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to gymTheme.backdropTopTint.copy(alpha = 0.64f),
-                        0.32f to gymTheme.backdropMidTint.copy(alpha = 0.44f),
-                        0.68f to gymTheme.surface.copy(alpha = 0.68f),
-                        1.0f to gymTheme.background.copy(alpha = 0.90f)
+                        0.0f to gymTheme.surfaceContainer.copy(alpha = 0.55f),
+                        0.35f to gymTheme.surface.copy(alpha = 0.40f),
+                        0.75f to gymTheme.background.copy(alpha = 0.85f),
+                        1.0f to gymTheme.background
                     )
                 )
         )
@@ -416,34 +356,7 @@ fun IronCoreGlowSplash(
             )
             .testTag("splash_tap_anywhere_to_login")
     ) {
-        if (introSettings.backgroundVideoLoopEnabled) {
-            // Full-screen original quality opening workout video (or user-selected custom video)
-            RealisticVideoPlayer(
-                videoResId = ExerciseVideoAssets.openingMontageVideoResId,
-                customVideoPath = introSettings.activeCustomPath,
-                posterResId = R.drawable.ex_poster_anime_intro,
-                playing = true,
-                muted = true,
-                looping = true,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
-        }
-
-        // Subtle edge gradient for top/bottom text legibility while leaving the middle background video undisturbed
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to IronObsidian.copy(alpha = 0.68f),
-                        0.26f to Color.Transparent,
-                        0.78f to Color.Transparent,
-                        1.0f to IronObsidian.copy(alpha = 0.80f)
-                    )
-                )
-        )
+        FrostedGlassBackdrop(modifier = Modifier.fillMaxSize())
 
         // Dedicated full-screen tap overlay ABOVE the TextureView so any tap exits to Login
         Box(

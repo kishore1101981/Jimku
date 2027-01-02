@@ -47,11 +47,16 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsRun
+import android.nfc.NfcAdapter
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
+import com.example.data.NfcShareManager
+import com.example.ui.components.ColorOsNfcGlowOverlay
+import com.example.ui.components.ColorOsNfcTouchToShareSheet
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -182,6 +187,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+        val nfcPayload = NfcShareManager.parseNdefIntent(intent)
+        if (nfcPayload != null) {
+            NfcShareManager.triggerSuccessfulShare(this, nfcPayload, isSender = false)
+        }
         if (intent.getBooleanExtra("open_app_update_sheet", false)) {
             openUpdatesSignal++
         }
@@ -232,6 +241,61 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        enableNfcReaderMode()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        disableNfcReaderMode()
+    }
+
+    private fun enableNfcReaderMode() {
+        try {
+            val adapter = NfcAdapter.getDefaultAdapter(this)
+            if (adapter != null && adapter.isEnabled) {
+                adapter.enableReaderMode(
+                    this,
+                    { tag ->
+                        val ndef = android.nfc.tech.Ndef.get(tag)
+                        if (ndef != null) {
+                            try {
+                                ndef.connect()
+                                val outgoing = NfcShareManager.activePayloadToShare.value
+                                if (outgoing != null && ndef.isWritable) {
+                                    val msg = NfcShareManager.createNdefMessage(outgoing, packageName)
+                                    ndef.writeNdefMessage(msg)
+                                    NfcShareManager.triggerSuccessfulShare(this@MainActivity, outgoing, isSender = true)
+                                } else {
+                                    val readMsg = ndef.ndefMessage
+                                    if (readMsg != null) {
+                                        val parsed = NfcShareManager.parseNdefMessage(readMsg)
+                                        if (parsed != null) {
+                                            NfcShareManager.triggerSuccessfulShare(this@MainActivity, parsed, isSender = false)
+                                        }
+                                    }
+                                }
+                            } catch (_: Exception) {
+                            } finally {
+                                try { ndef.close() } catch (_: Exception) {}
+                            }
+                        }
+                    },
+                    NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS,
+                    null
+                )
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun disableNfcReaderMode() {
+        try {
+            val adapter = NfcAdapter.getDefaultAdapter(this)
+            adapter?.disableReaderMode(this)
+        } catch (_: Exception) {}
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1032,6 +1096,9 @@ private fun IronCoreAppContent(
                 onDismiss = { showSecretOwnerMenu = false }
             )
         }
+
+        // ColorOS 17 holographic head-to-head rainbow arc NFC glow overlay
+        ColorOsNfcGlowOverlay()
     }
 }
 
@@ -1528,6 +1595,7 @@ private fun IronCoreDashboardScaffold(
     var socialInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var showAppMenu by rememberSaveable { mutableStateOf(false) }
     var showNothingWidgetSheet by rememberSaveable { mutableStateOf(false) }
+    var showNfcShareSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(openChallengesSignal) {
         if (openChallengesSignal > 0) {
@@ -1735,6 +1803,16 @@ private fun IronCoreDashboardScaffold(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
+                                onClick = { showNfcShareSheet = true },
+                                modifier = Modifier.testTag("topbar_nfc_share_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Nfc,
+                                    contentDescription = "ColorOS Touch to Share (NFC)",
+                                    tint = androidx.compose.ui.graphics.Color(0xFF00F0FF)
+                                )
+                            }
+                            IconButton(
                                 onClick = onOpenGymThemes,
                                 modifier = Modifier.testTag("topbar_gym_themes_btn")
                             ) {
@@ -1794,6 +1872,7 @@ private fun IronCoreDashboardScaffold(
                         onOpenGymThemes = onOpenGymThemes,
                         onOpenIconPacks = onOpenIconPacks,
                         onOpenPhoneWidgets = { showNothingWidgetSheet = true },
+                        onOpenNfcShare = { showNfcShareSheet = true },
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = onOpenAppUpdates
                     )
@@ -1966,6 +2045,13 @@ private fun IronCoreDashboardScaffold(
                     selectedTab = 4
                 },
                 onDismiss = { showNothingWidgetSheet = false }
+            )
+        }
+
+        if (showNfcShareSheet) {
+            ColorOsNfcTouchToShareSheet(
+                currentUserProfile = profile,
+                onDismiss = { showNfcShareSheet = false }
             )
         }
     }

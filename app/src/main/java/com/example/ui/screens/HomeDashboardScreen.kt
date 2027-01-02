@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Sensors
@@ -133,6 +134,7 @@ fun HomeDashboardScreen(
     onOpenGymThemes: () -> Unit = {},
     onOpenIconPacks: () -> Unit = {},
     onOpenPhoneWidgets: () -> Unit = {},
+    onOpenNfcShare: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onOpenAppUpdates: () -> Unit = {},
     watchMetricsSynced: Boolean = false
@@ -407,6 +409,85 @@ fun HomeDashboardScreen(
                                     maxLines = 1
                                 )
                             }
+                        }
+                    }
+                }
+
+                // ColorOS 17 Touch to Share Quick Banner
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF00F0FF).copy(alpha = 0.22f),
+                                    gymTheme.surfaceContainer.copy(alpha = 0.88f)
+                                )
+                            )
+                        )
+                        .border(1.2.dp, Color(0xFF00F0FF).copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenNfcShare)
+                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                        .testTag("home_touch_to_share_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(
+                                                Color(0xFF00F0FF),
+                                                Color(0xFF8B5CF6)
+                                            )
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Nfc,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Touch to Share (NFC)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Tap phones top-to-top to beam workouts",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.72f)
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF00F0FF).copy(alpha = 0.20f))
+                                .border(0.8.dp, Color(0xFF00F0FF), RoundedCornerShape(50))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "ColorOS 17",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF00F0FF),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

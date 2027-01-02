@@ -38,7 +38,7 @@ data class GymThemeSpec(
     val name: String,
     val subtitle: String,
     val badgeLabel: String,
-    @DrawableRes val pausedBackdropResId: Int,
+    @DrawableRes val pausedBackdropResId: Int = 0,
     val primary: Color,
     val onPrimary: Color,
     val primaryContainer: Color,

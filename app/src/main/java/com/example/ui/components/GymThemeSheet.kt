@@ -340,9 +340,6 @@ fun GymThemeOptionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isPreview = LocalInspectionMode.current
-    val previewPainter = if (isPreview) painterResource(spec.pausedBackdropResId) else null
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -375,56 +372,58 @@ fun GymThemeOptionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Clean ColorOS 17 glass palette preview tile
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(15.dp))
-                .border(1.5.dp, spec.primary.copy(alpha = 0.76f), RoundedCornerShape(15.dp)),
-            contentAlignment = Alignment.BottomCenter
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            spec.surfaceContainer,
+                            spec.background
+                        )
+                    )
+                )
+                .border(1.5.dp, spec.primary.copy(alpha = 0.76f), RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = spec.pausedBackdropResId,
-                contentDescription = "${spec.name} studio preview",
-                placeholder = previewPainter,
-                error = previewPainter,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.0f to spec.backdropTopTint.copy(alpha = 0.36f),
-                            1.0f to spec.background.copy(alpha = 0.72f)
+                        Brush.radialGradient(
+                            listOf(
+                                spec.primary.copy(alpha = 0.40f),
+                                Color.Transparent
+                            )
                         )
                     )
             )
             Row(
-                modifier = Modifier.padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(12.dp)
                         .clip(CircleShape)
                         .background(spec.primary)
-                        .border(0.8.dp, Color.White, CircleShape)
+                        .border(1.dp, Color.White, CircleShape)
                 )
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(12.dp)
                         .clip(CircleShape)
                         .background(spec.secondary)
-                        .border(0.8.dp, Color.White, CircleShape)
+                        .border(1.dp, Color.White, CircleShape)
                 )
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(12.dp)
                         .clip(CircleShape)
                         .background(spec.tertiary)
-                        .border(0.8.dp, Color.White, CircleShape)
+                        .border(1.dp, Color.White, CircleShape)
                 )
             }
         }
