@@ -546,41 +546,41 @@ fun LiquidGlassSquareWidget(
                     com.example.data.GymIconPackId.COLOR_OS_GLASS -> {
                         Modifier
                             .background(
-                                if (accentWash == Color.Transparent) Color(0x46202836)
-                                else accentWash.copy(alpha = 0.30f)
+                                if (accentWash == Color.Transparent) Color(0xE8161D2B)
+                                else accentWash.copy(alpha = 0.45f)
                             )
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.White.copy(alpha = 0.26f),
-                                        Color.White.copy(alpha = 0.08f)
+                                        Color.White.copy(alpha = 0.35f),
+                                        Color.White.copy(alpha = 0.12f)
                                     )
                                 )
                             )
-                            .border(1.2.dp, Color.White.copy(alpha = 0.48f), shape)
+                            .border(1.5.dp, Color.White.copy(alpha = 0.70f), shape)
                     }
                     com.example.data.GymIconPackId.LIQUID_FROST -> {
                         Modifier
                             .background(
-                                if (accentWash == Color.Transparent) gymTheme.surface.copy(alpha = 0.34f)
-                                else accentWash.copy(alpha = 0.26f)
+                                if (accentWash == Color.Transparent) gymTheme.surface.copy(alpha = 0.92f)
+                                else accentWash.copy(alpha = 0.40f)
                             )
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        Color.White.copy(alpha = 0.24f),
-                                        Color.White.copy(alpha = 0.11f),
-                                        Color.White.copy(alpha = 0.05f)
+                                        Color.White.copy(alpha = 0.32f),
+                                        Color.White.copy(alpha = 0.15f),
+                                        Color.White.copy(alpha = 0.08f)
                                     )
                                 )
                             )
                             .border(
-                                width = 1.dp,
+                                width = 1.2.dp,
                                 brush = Brush.linearGradient(
                                     colors = listOf(
-                                        Color.White.copy(alpha = 0.56f),
-                                        Color.White.copy(alpha = 0.20f),
-                                        Color.White.copy(alpha = 0.10f)
+                                        Color.White.copy(alpha = 0.80f),
+                                        Color.White.copy(alpha = 0.35f),
+                                        Color.White.copy(alpha = 0.18f)
                                     )
                                 ),
                                 shape = shape
