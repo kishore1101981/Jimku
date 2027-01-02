@@ -518,6 +518,37 @@ class GuestIronCoreViewModel(
         _events.tryEmit("Joined \"$groupName\" locally! Sign in with Google to notify other members live.")
     }
 
+    fun updateChallenge(
+        challengeId: String,
+        title: String,
+        desc: String,
+        target: String,
+        area: FocusArea,
+        days: Int
+    ) {
+        val cleanTitle = title.trim()
+        val cleanDesc = desc.trim()
+        val safeTarget = target.trim().ifBlank { "30 workouts" }.take(40)
+        val safeDays = days.coerceIn(1, 365).toLong()
+        challenges.value = challenges.value.map { ch ->
+            if (ch.id == challengeId) {
+                ch.copy(
+                    title = cleanTitle.take(60),
+                    description = cleanDesc.take(240),
+                    targetLabel = safeTarget,
+                    focusArea = area.wireName,
+                    durationDays = safeDays
+                )
+            } else {
+                ch
+            }
+        }
+        challengeEvents.value = challengeEvents.value.map { ev ->
+            if (ev.challengeId == challengeId) ev.copy(groupName = cleanTitle.take(60)) else ev
+        }
+        _events.tryEmit("Group updated locally")
+    }
+
     fun deleteChallenge(challengeId: String) {
         challenges.value = challenges.value.filterNot { it.id == challengeId }
         challengeTasks.value = challengeTasks.value.filterNot { it.challengeId == challengeId }

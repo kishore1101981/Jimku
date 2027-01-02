@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.HealthAndSafety
@@ -115,6 +116,7 @@ import com.example.data.WorkoutRoutine
 import com.example.ui.components.CacheManager
 import com.example.ui.components.ConnectedDeviceDetailsCard
 import com.example.ui.components.ConnectedUserInfoCard
+import com.example.ui.components.EditChallengeDialog
 import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.GlassPillTag
@@ -158,6 +160,7 @@ fun CommunityVaultScreen(
     onDeletePost: (String) -> Unit,
     onCreateChallenge: (String, String, String, FocusArea, Int, List<String>) -> Unit,
     onJoinChallenge: (challengeId: String, groupName: String, tasksLeft: Long) -> Unit,
+    onUpdateChallenge: (challengeId: String, title: String, description: String, targetLabel: String, focusArea: FocusArea, durationDays: Int) -> Unit = { _, _, _, _, _, _ -> },
     onDeleteChallenge: (String) -> Unit = {},
     selectedChallengeId: String? = null,
     challengeParticipants: List<ChallengeParticipant> = emptyList(),
@@ -189,6 +192,7 @@ fun CommunityVaultScreen(
     var showCreatePost by remember { mutableStateOf(false) }
     var showCreateChallenge by remember { mutableStateOf(false) }
     var shareChallengeDraft by remember { mutableStateOf<ShareChallengeInfo?>(null) }
+    var challengeToEdit by remember { mutableStateOf<Challenge?>(null) }
     var challengeToDelete by remember { mutableStateOf<Challenge?>(null) }
     var sampleExercise by remember { mutableStateOf<Exercise?>(null) }
 
@@ -389,15 +393,27 @@ fun CommunityVaultScreen(
                                             Text(ch.title, style = MaterialTheme.typography.titleLarge, color = Color.White)
                                         }
                                         if (ch.userId == currentUid || (currentUid == null && ch.userId == "guest") || isVerifiedOwner) {
-                                            IconButton(
-                                                onClick = { challengeToDelete = ch },
-                                                modifier = Modifier.testTag("challenge_delete_btn_${ch.id}")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Delete,
-                                                    contentDescription = "Delete group ${ch.title}",
-                                                    tint = CoralPulse
-                                                )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(
+                                                    onClick = { challengeToEdit = ch },
+                                                    modifier = Modifier.testTag("challenge_edit_btn_${ch.id}")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Edit,
+                                                        contentDescription = "Edit group ${ch.title}",
+                                                        tint = NeonVolt
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = { challengeToDelete = ch },
+                                                    modifier = Modifier.testTag("challenge_delete_btn_${ch.id}")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Delete,
+                                                        contentDescription = "Delete group ${ch.title}",
+                                                        tint = CoralPulse
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -987,7 +1003,27 @@ fun CommunityVaultScreen(
                 onToggleChallengeTask(activeChallenge.id, activeChallenge.title, task, markDone)
             },
             onSendTestReminder = { onSendTestGroupReminder(activeChallenge) },
+            isOwner = isVerifiedOwner,
+            onEditGroup = { title, desc, target, area, days ->
+                onUpdateChallenge(activeChallenge.id, title, desc, target, area, days)
+            },
             onDismiss = { onSelectChallenge(null) }
+        )
+    }
+
+    challengeToEdit?.let { target ->
+        EditChallengeDialog(
+            initialTitle = target.title,
+            initialDescription = target.description,
+            initialTargetLabel = target.targetLabel,
+            initialFocusArea = FocusArea.fromWire(target.focusArea),
+            initialDurationDays = target.durationDays.toInt().coerceIn(1, 365),
+            onDismiss = { challengeToEdit = null },
+            onSave = { title, desc, goal, area, days ->
+                val id = target.id
+                challengeToEdit = null
+                onUpdateChallenge(id, title, desc, goal, area, days)
+            }
         )
     }
 

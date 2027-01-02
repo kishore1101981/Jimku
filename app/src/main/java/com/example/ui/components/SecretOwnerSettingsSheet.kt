@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.DirectionsBike
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Forum
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -152,6 +154,7 @@ fun SecretOwnerSettingsSheet(
     currentWatchBrand: String,
     onOpenAppUpdates: () -> Unit = {},
     onOpenGymThemes: () -> Unit = {},
+    onOpenPhoneWidgets: () -> Unit = {},
     onOpenChallenges: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -257,6 +260,10 @@ fun SecretOwnerSettingsSheet(
                     onOpenGymThemes = {
                         onDismiss()
                         onOpenGymThemes()
+                    },
+                    onOpenPhoneWidgets = {
+                        onDismiss()
+                        onOpenPhoneWidgets()
                     },
                     onOpenChallenges = {
                         onDismiss()
@@ -475,6 +482,7 @@ private fun OwnerDashboardContent(
     scope: kotlinx.coroutines.CoroutineScope,
     onOpenAppUpdates: () -> Unit,
     onOpenGymThemes: () -> Unit,
+    onOpenPhoneWidgets: () -> Unit,
     onOpenChallenges: () -> Unit,
     onChangePin: () -> Unit,
     onLockMenu: () -> Unit
@@ -495,6 +503,7 @@ private fun OwnerDashboardContent(
     var loadingGroups by remember { mutableStateOf(false) }
     var groupsError by remember { mutableStateOf<String?>(null) }
     var groupsActionNotice by remember { mutableStateOf<String?>(null) }
+    var groupToEdit by remember { mutableStateOf<OwnerGroupSummary?>(null) }
     var confirmDeleteGroup by remember { mutableStateOf<OwnerGroupSummary?>(null) }
     var confirmPurgeUnused by remember { mutableStateOf(false) }
 
@@ -668,6 +677,18 @@ private fun OwnerDashboardContent(
                             Text("Community", maxLines = 1)
                         }
                     }
+                    OutlinedButton(
+                        onClick = onOpenPhoneWidgets,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("owner_quick_phone_widgets")
+                    ) {
+                        Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Phone Widgets (Nothing OS)", maxLines = 1)
+                    }
                 }
             }
 
@@ -769,6 +790,7 @@ private fun OwnerDashboardContent(
                                 cloudGroups.forEach { group ->
                                     OwnerGroupRow(
                                         group = group,
+                                        onEdit = { groupToEdit = group },
                                         onDelete = { confirmDeleteGroup = group }
                                     )
                                 }
@@ -1072,6 +1094,47 @@ private fun OwnerDashboardContent(
         }
     }
 
+    // ---- Edit Single Group Dialog ----
+    groupToEdit?.let { target ->
+        EditChallengeDialog(
+            initialTitle = target.title,
+            initialDescription = target.description,
+            initialTargetLabel = target.targetLabel,
+            initialFocusArea = FocusArea.fromWire(target.focusArea),
+            initialDurationDays = target.durationDays.toInt().coerceIn(1, 365),
+            onDismiss = { groupToEdit = null },
+            onSave = { title, desc, goal, area, days ->
+                val editing = target
+                groupToEdit = null
+                scope.launch {
+                    telemetryRepo.updateGroupAsOwner(
+                        challengeId = editing.id,
+                        title = title,
+                        description = desc,
+                        targetLabel = goal,
+                        focusArea = area,
+                        durationDays = days
+                    ).onSuccess {
+                        cloudGroups = cloudGroups.map { row ->
+                            if (row.id == editing.id) {
+                                row.copy(
+                                    title = title,
+                                    description = desc,
+                                    targetLabel = goal,
+                                    focusArea = area.wireName,
+                                    durationDays = days.toLong()
+                                )
+                            } else row
+                        }
+                        groupsActionNotice = "Updated \"${title}\"."
+                    }.onFailure { err ->
+                        groupsError = err.message ?: "Failed to update group."
+                    }
+                }
+            }
+        )
+    }
+
     // ---- Delete Single Group Confirmation ----
     confirmDeleteGroup?.let { target ->
         AlertDialog(
@@ -1183,6 +1246,7 @@ private fun OwnerSignInRequiredBanner(signedInEmail: String?) {
 @Composable
 private fun OwnerGroupRow(
     group: OwnerGroupSummary,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val focusLabel = FocusArea.fromWire(group.focusArea).label
@@ -1198,7 +1262,7 @@ private fun OwnerGroupRow(
             )
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(
@@ -1233,6 +1297,16 @@ private fun OwnerGroupRow(
                 text = "${group.participantsCount} member(s) • ${group.tasksCount} tasks • ${group.completionsCount} completions",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (group.isUnused) EmberAmber else SteelCyan
+            )
+        }
+        IconButton(
+            onClick = onEdit,
+            modifier = Modifier.testTag("owner_edit_group_${group.id}")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = "Edit group ${group.title}",
+                tint = NeonVolt
             )
         }
         IconButton(

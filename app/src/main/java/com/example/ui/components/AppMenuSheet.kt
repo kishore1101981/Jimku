@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.credentials.CredentialManager
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -184,6 +186,8 @@ fun AppMenuSheet(
     onGoHome: () -> Unit = {},
     onPreviewOpeningVideo: () -> Unit = {},
     onOpenGymThemes: () -> Unit = {},
+    onOpenIconPacks: () -> Unit = {},
+    onOpenPhoneWidgets: () -> Unit = {},
     onOpenSecretOwnerMenu: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
     onSignedOut: () -> Unit = {},
@@ -768,9 +772,9 @@ fun AppMenuSheet(
                                 )
                                 Text(
                                     text = if (introVideoSettings.backgroundVideoLoopEnabled) {
-                                        "Playing behind app screens. Stop to switch to the frosted glass background."
+                                        "Playing behind app screens. Stop to use your Gym Theme studio backdrop."
                                     } else {
-                                        "Stopped — frosted glass smoky background is active."
+                                        "Paused — showing ${gymTheme.name} studio backdrop."
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = FrostedWhite.copy(alpha = 0.72f)
@@ -1130,8 +1134,10 @@ fun AppMenuSheet(
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         GymThemeCatalog.themes.forEach { spec ->
@@ -1173,20 +1179,37 @@ fun AppMenuSheet(
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            onDismiss()
-                            onOpenGymThemes()
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("settings_open_all_themes_btn")
-                    ) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("EXPLORE ALL 6 GYM THEMES", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenGymThemes()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_open_all_themes_btn")
+                        ) {
+                            Icon(Icons.Rounded.Palette, contentDescription = null, tint = gymTheme.primary, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("THEMES (${GymThemeCatalog.themes.size})", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenIconPacks()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("settings_open_icon_packs_btn")
+                        ) {
+                            Icon(Icons.Rounded.Widgets, contentDescription = null, tint = SteelCyan, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("ICON PACKS", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -1318,6 +1341,30 @@ fun AppMenuSheet(
                         }
                         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
                     }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable {
+                                onDismiss()
+                                onOpenPhoneWidgets()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("menu_phone_widgets_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Widgets, contentDescription = null, tint = CoralPulse, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Phone Widgets (Nothing OS)", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                            Text(
+                                "Add home widget for daily, weekly, challenge, HR & steps",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(IronSurfaceHigh))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -427,8 +427,8 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        isValidTimestampField(incoming().updatedAt) && (
-                         (existing().userId == request.auth.uid &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'targetLabel', 'updatedAt'])) ||
+                         ((existing().userId == request.auth.uid || isOwnerAdmin()) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'targetLabel', 'focusArea', 'durationDays', 'updatedAt'])) ||
                          (incoming().diff(existing()).affectedKeys().hasOnly(['participantsCount', 'updatedAt']) &&
                           incoming().participantsCount == existing().participantsCount + 1 &&
                           !exists(/databases/$(database)/documents/challenges/$(challengeId)/participants/$(request.auth.uid)) &&

@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,33 +18,42 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.Challenge
@@ -61,6 +71,7 @@ import com.example.ui.theme.IronObsidian
 import com.example.ui.theme.NeonVolt
 import com.example.ui.theme.OnGlassPearl
 import com.example.ui.theme.OnNeonVolt
+import com.example.ui.theme.SteelCyan
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,10 +87,14 @@ fun GroupChallengeDetailSheet(
     onStartInTrain: () -> Unit,
     onToggleTask: (task: ChallengeTask, markDone: Boolean) -> Unit,
     onSendTestReminder: () -> Unit,
+    isOwner: Boolean = false,
+    onEditGroup: (title: String, description: String, targetLabel: String, focusArea: FocusArea, durationDays: Int) -> Unit = { _, _, _, _, _ -> },
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showEditDialog by remember { mutableStateOf(false) }
 
+    val canEdit = challenge.userId == currentUid || isOwner
     val isMember = participants.any { it.userId == currentUid } || challenge.userId == currentUid
     val startMs = challenge.createdAt?.toDate()?.time ?: System.currentTimeMillis()
     val elapsedDays = ((System.currentTimeMillis() - startMs).coerceAtLeast(0L) / 86_400_000L)
@@ -135,11 +150,21 @@ fun GroupChallengeDetailSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(
-                    onClick = onShare,
-                    modifier = Modifier.testTag("group_detail_share_btn")
-                ) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Share challenge and APK", tint = GlassBlue)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (canEdit) {
+                        IconButton(
+                            onClick = { showEditDialog = true },
+                            modifier = Modifier.testTag("group_detail_edit_btn")
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit group ${challenge.title}", tint = NeonVolt)
+                        }
+                    }
+                    IconButton(
+                        onClick = onShare,
+                        modifier = Modifier.testTag("group_detail_share_btn")
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = "Share challenge and APK", tint = GlassBlue)
+                    }
                 }
             }
 
@@ -477,4 +502,123 @@ fun GroupChallengeDetailSheet(
             Spacer(Modifier.height(12.dp))
         }
     }
+
+    if (showEditDialog) {
+        EditChallengeDialog(
+            initialTitle = challenge.title,
+            initialDescription = challenge.description,
+            initialTargetLabel = challenge.targetLabel,
+            initialFocusArea = FocusArea.fromWire(challenge.focusArea),
+            initialDurationDays = challenge.durationDays.toInt().coerceIn(1, 365),
+            onDismiss = { showEditDialog = false },
+            onSave = { title, desc, target, area, days ->
+                showEditDialog = false
+                onEditGroup(title, desc, target, area, days)
+            }
+        )
+    }
+}
+
+@Composable
+fun EditChallengeDialog(
+    initialTitle: String,
+    initialDescription: String,
+    initialTargetLabel: String,
+    initialFocusArea: FocusArea,
+    initialDurationDays: Int,
+    onDismiss: () -> Unit,
+    onSave: (title: String, description: String, targetLabel: String, focusArea: FocusArea, durationDays: Int) -> Unit
+) {
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    var desc by remember(initialDescription) { mutableStateOf(initialDescription) }
+    var target by remember(initialTargetLabel) { mutableStateOf(initialTargetLabel) }
+    var days by remember(initialDurationDays) { mutableStateOf(initialDurationDays.toString()) }
+    var area by remember(initialFocusArea) { mutableStateOf(initialFocusArea) }
+
+    val parsedDays = days.trim().toIntOrNull()
+    val validTitle = title.trim().length in 3..60
+    val validDesc = desc.trim().length in 3..240
+    val validTarget = target.trim().length in 1..40
+    val validDays = parsedDays != null && parsedDays in 1..365
+    val canSave = validTitle && validDesc && validTarget && validDays
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF1E2630),
+        title = { Text("Edit Group", color = Color.White) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { if (it.length <= 60) title = it },
+                    label = { Text("Group Title (3–60 chars)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_group_title_input")
+                )
+                OutlinedTextField(
+                    value = desc,
+                    onValueChange = { if (it.length <= 240) desc = it },
+                    label = { Text("Description (3–240 chars)") },
+                    maxLines = 3,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_group_desc_input")
+                )
+                OutlinedTextField(
+                    value = target,
+                    onValueChange = { if (it.length <= 40) target = it },
+                    label = { Text("Goal (1–40 chars)") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_group_target_input")
+                )
+                OutlinedTextField(
+                    value = days,
+                    onValueChange = { days = it.filter { ch -> ch.isDigit() }.take(3) },
+                    label = { Text("Duration (1–365 days)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_group_days_input")
+                )
+                Text("Focus Area:", style = MaterialTheme.typography.labelSmall, color = SteelCyan)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FocusArea.entries.forEach { a ->
+                        FilterChip(
+                            selected = area == a,
+                            onClick = { area = a },
+                            label = { Text(a.label) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (canSave && parsedDays != null) {
+                        onSave(title.trim(), desc.trim(), target.trim(), area, parsedDays)
+                    }
+                },
+                enabled = canSave,
+                colors = ButtonDefaults.buttonColors(containerColor = NeonVolt, contentColor = OnNeonVolt),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("save_edit_group_btn")
+            ) { Text("Save Changes") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White.copy(alpha = 0.85f)) }
+        }
+    )
 }

@@ -61,16 +61,27 @@ private data class ReleaseNoteEntry(
 
 private val releaseHistory = listOf(
     ReleaseNoteEntry(
+        versionTag = "v4.8",
+        buildLabel = "Build 30",
+        dateLabel = "Latest",
+        title = "Nothing OS Phone Widgets, Multi Icon Packs & Studio Backdrops",
+        highlights = listOf(
+            "Added Nothing OS style 4×2 & 2×2 Phone Home Screen Widgets showing daily sets, MON–SUN dot-matrix weekly workout bars, group challenge progress, active/quick workout start, heart rate BPM, and steps — with one-tap Add to Phone.",
+            "Added 4 selectable Icon Packs (Liquid Frost, Nothing Black dot-matrix, ColorOS Glass, and Nothing Redline) plus 7 screenshot-inspired Gym Themes with distinct architectural studio backdrops when the background video is paused.",
+            "Added full Group Challenge editing for group creators and the App Owner Console, and compressed media & DEX packaging to keep the app compact under 7 MB."
+        ),
+        isCurrent = true
+    ),
+    ReleaseNoteEntry(
         versionTag = "v4.7",
         buildLabel = "Build 29",
-        dateLabel = "Latest",
+        dateLabel = "Previous",
         title = "Weekly Workout Volume Chart, Gym Themes & Full Owner Controls",
         highlights = listOf(
             "Added an interactive 7-day Weekly Workout Volume & Progress graphical chart on the Health Dashboard with Volume (kg) and Sets & Focus toggles, week-over-week comparison, and daily tap inspection.",
-            "Introduced 6 selectable Gym Themes (Cobalt Glass, Iron Volt, Crimson Barbell, Emerald Pulse, Amber Foundry, Ultraviolet Night) accessible from the Health Dashboard, Top Bar palette button, and Settings.",
+            "Introduced selectable Gym Themes accessible from the Health Dashboard, Top Bar palette button, and Settings.",
             "Upgraded the App Owner Console with full group management — inspect all created groups, delete any created group, bulk-purge unused groups, moderate feed posts, and clean up stale telemetry."
-        ),
-        isCurrent = true
+        )
     ),
     ReleaseNoteEntry(
         versionTag = "v4.6",

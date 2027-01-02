@@ -583,6 +583,30 @@ class IronCoreViewModel(
         }
     }
 
+    fun updateChallenge(
+        challengeId: String,
+        title: String,
+        description: String,
+        targetLabel: String,
+        focusArea: FocusArea,
+        durationDays: Int
+    ) {
+        viewModelScope.launch {
+            repository.updateChallenge(
+                challengeId = challengeId,
+                title = title,
+                description = description,
+                targetLabel = targetLabel,
+                focusArea = focusArea,
+                durationDays = durationDays
+            ).onSuccess {
+                _events.tryEmit("Group updated")
+            }.onFailure { err ->
+                _events.tryEmit("Update group failed: ${err.localizedMessage ?: "error"}")
+            }
+        }
+    }
+
     fun deleteChallenge(challengeId: String) {
         viewModelScope.launch {
             repository.deleteChallengeCascade(challengeId)

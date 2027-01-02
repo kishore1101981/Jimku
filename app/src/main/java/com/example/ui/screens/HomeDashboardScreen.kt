@@ -31,11 +31,14 @@ import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -77,9 +80,12 @@ import com.example.data.AppUpdateUiState
 import com.example.data.Exercise
 import com.example.data.ExerciseCatalog
 import com.example.data.FocusArea
+import com.example.data.GymIconPackCatalog
 import com.example.data.HealthDailyLog
 import com.example.data.IronCoreRepository
+import com.example.data.LocalIconPack
 import com.example.data.MealLog
+import com.example.data.NothingWidgetBridge
 import com.example.data.PersonalRecord
 import com.example.data.PhoneSensorTracker
 import com.example.data.SensorAvailability
@@ -91,6 +97,8 @@ import com.example.ui.components.ExerciseMiniSample
 import com.example.ui.components.ExerciseSampleDialog
 import com.example.ui.components.GlassPillTag
 import com.example.ui.components.IronCard
+import com.example.ui.components.LiquidGlassSquareWidget
+import com.example.ui.components.LiquidGlassSquircleIcon
 import com.example.ui.components.MacroRings
 import com.example.ui.components.SparklineChart
 import com.example.ui.components.WeeklyVolumeProgressCard
@@ -123,12 +131,15 @@ fun HomeDashboardScreen(
     onOpenSecretOwnerMenu: () -> Unit = {},
     onTriggerMeaningEasterEgg: () -> Unit = {},
     onOpenGymThemes: () -> Unit = {},
+    onOpenIconPacks: () -> Unit = {},
+    onOpenPhoneWidgets: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onOpenAppUpdates: () -> Unit = {},
     watchMetricsSynced: Boolean = false
 ) {
     val context = LocalContext.current
     val gymTheme = LocalGymTheme.current
+    val activeIconPack = LocalIconPack.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isPreview = LocalInspectionMode.current
     val todayKey = remember { IronCoreRepository.todayDateKey() }
@@ -189,6 +200,9 @@ fun HomeDashboardScreen(
     val liveSteps = sensorState.stepsToday
     val liveHr = sensorState.heartRateBpm
     LaunchedEffect(liveSteps, liveHr) {
+        if (!isPreview) {
+            NothingWidgetBridge.updateSensors(context, liveSteps, liveHr)
+        }
         if (sensorState.lastUpdatedEpochMs > 0L && (liveSteps != lastSyncedSteps)) {
             if (lastSyncedSteps == -1L || liveSteps - lastSyncedSteps >= 10L || (liveHr > 0L && liveHr != todayLog?.heartRateBpm)) {
                 lastSyncedSteps = liveSteps
@@ -278,7 +292,7 @@ fun HomeDashboardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             GlassPillTag("Strength", gymTheme.primary, gymTheme.onPrimary)
-                            GlassPillTag("${profile?.streakDays ?: 0}d Streak", gymTheme.secondary, Color.White)
+                            GlassPillTag("${profile?.streakDays ?: 0}d Streak", gymTheme.secondary, gymTheme.onSecondary)
                         }
 
                         Row(
@@ -304,6 +318,133 @@ fun HomeDashboardScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // ---- 2x2 Frosted Square Widgets + 4-Icon Style-Aware Dock ----
+        item {
+            val packSpec = remember(activeIconPack) { GymIconPackCatalog.findById(activeIconPack) }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LiquidGlassSquareWidget(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(114.dp)
+                            .clickable { onStartQuickRoutine(FocusArea.FULL_BODY) }
+                            .testTag("glass_widget_workout"),
+                        badgeIcon = Icons.Rounded.PlayArrow,
+                        badgeTint = Color.White,
+                        accentWash = gymTheme.primary
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "QUICK WORKOUT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = gymTheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Column {
+                                Text(
+                                    text = "Full Body",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "${maxOf(profile?.totalWorkouts ?: 0L, workoutLogs.size.toLong())} total sessions",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    LiquidGlassSquareWidget(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(114.dp)
+                            .clickable(onClick = onOpenPhoneWidgets)
+                            .testTag("glass_widget_phone_hub"),
+                        badgeIcon = Icons.Rounded.Widgets,
+                        badgeTint = Color.White,
+                        accentWash = Color(0xFFD71920)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "NOTHING WIDGET",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFF6B70),
+                                fontWeight = FontWeight.Bold
+                            )
+                            Column {
+                                Text(
+                                    text = "Add to Phone",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "${packSpec.name} • 4×2 & 2×2",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    HomeDockIconButton(
+                        label = "Train",
+                        icon = Icons.Rounded.FitnessCenter,
+                        accent = gymTheme.primary,
+                        highlighted = true,
+                        modifier = Modifier.weight(1f).testTag("home_dock_train_btn"),
+                        onClick = { onStartQuickRoutine(FocusArea.FULL_BODY) }
+                    )
+                    HomeDockIconButton(
+                        label = "Macros",
+                        icon = Icons.Rounded.CameraAlt,
+                        accent = GlassEmerald,
+                        modifier = Modifier.weight(1f).testTag("home_dock_macros_btn"),
+                        onClick = onOpenScanner
+                    )
+                    HomeDockIconButton(
+                        label = "Widgets",
+                        icon = Icons.Rounded.Widgets,
+                        accent = Color(0xFFD71920),
+                        badgeCount = 1,
+                        modifier = Modifier.weight(1f).testTag("home_open_widgets_btn"),
+                        onClick = onOpenPhoneWidgets
+                    )
+                    HomeDockIconButton(
+                        label = "Icons",
+                        icon = Icons.Rounded.Style,
+                        accent = gymTheme.secondary,
+                        modifier = Modifier.weight(1f).testTag("home_open_icon_packs_btn"),
+                        onClick = onOpenIconPacks
+                    )
                 }
             }
         }
@@ -439,15 +580,15 @@ fun HomeDashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(GlassBlue.copy(alpha = 0.22f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.DirectionsWalk, contentDescription = "Live steps", tint = GlassBlue, modifier = Modifier.size(18.dp))
-                            }
+                            LiquidGlassSquircleIcon(
+                                icon = Icons.Rounded.DirectionsWalk,
+                                contentDescription = "Live steps",
+                                size = 34.dp,
+                                iconSize = 18.dp,
+                                cornerRadius = 11.dp,
+                                tint = GlassBlue,
+                                accentWash = GlassBlue
+                            )
                             GlassPillTag(
                                 text = when (sensorState.stepStatus) {
                                     SensorAvailability.ACTIVE -> "Live"
@@ -499,20 +640,15 @@ fun HomeDashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(GlassRose.copy(alpha = 0.22f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Favorite,
-                                    contentDescription = "Measure heart rate",
-                                    tint = GlassRose,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            LiquidGlassSquircleIcon(
+                                icon = Icons.Rounded.Favorite,
+                                contentDescription = "Measure heart rate",
+                                size = 34.dp,
+                                iconSize = 18.dp,
+                                cornerRadius = 11.dp,
+                                tint = GlassRose,
+                                accentWash = GlassRose
+                            )
                             GlassPillTag(
                                 text = when {
                                     sensorState.hrStatus == SensorAvailability.ACTIVE && liveHr > 0L -> "Live"
@@ -629,15 +765,15 @@ fun HomeDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(GlassBlue.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.WaterDrop, contentDescription = "Hydration", tint = Color.White)
-                        }
+                        LiquidGlassSquircleIcon(
+                            icon = Icons.Rounded.WaterDrop,
+                            contentDescription = "Hydration",
+                            size = 44.dp,
+                            iconSize = 22.dp,
+                            cornerRadius = 14.dp,
+                            tint = Color.White,
+                            accentWash = GlassBlue
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text("Hydration", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -921,4 +1057,41 @@ private fun EditHealthMetricsDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun HomeDockIconButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    highlighted: Boolean = false,
+    badgeCount: Int = 0,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        LiquidGlassSquircleIcon(
+            icon = icon,
+            contentDescription = label,
+            size = 52.dp,
+            iconSize = 24.dp,
+            accentWash = accent,
+            badgeCount = badgeCount,
+            activeHighlight = highlighted
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+    }
 }

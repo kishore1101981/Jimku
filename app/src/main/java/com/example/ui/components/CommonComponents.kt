@@ -388,24 +388,289 @@ fun IronCard(
             .clip(shape)
             .background(resolvedContainer)
             .background(
-                Brush.verticalGradient(
+                Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.13f),
-                        Color.White.copy(alpha = 0.04f)
+                        Color.White.copy(alpha = 0.18f),
+                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.03f)
                     )
                 )
             )
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(
+                brush = Brush.linearGradient(
                     colors = listOf(
-                        resolvedBorder.copy(alpha = (resolvedBorder.alpha * 1.15f).coerceIn(0.28f, 0.72f)),
-                        resolvedBorder.copy(alpha = (resolvedBorder.alpha * 0.45f).coerceIn(0.08f, 0.35f))
+                        Color.White.copy(alpha = 0.42f),
+                        resolvedBorder.copy(alpha = (resolvedBorder.alpha * 0.85f).coerceIn(0.18f, 0.55f)),
+                        Color.White.copy(alpha = 0.10f)
                     )
                 ),
                 shape = shape
             )
     ) {
+        content()
+    }
+}
+
+/**
+ * Translucent frosted liquid-glass squircle icon tile with monochrome/tinted vector icon,
+ * top-left specular glass border rim, and optional corner notification badge count.
+ */
+@Composable
+fun LiquidGlassSquircleIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 52.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 24.dp,
+    cornerRadius: androidx.compose.ui.unit.Dp = 16.dp,
+    tint: Color = Color.White,
+    accentWash: Color = Color.Transparent,
+    badgeCount: Int = 0,
+    iconPackOverride: com.example.data.GymIconPackId? = null,
+    activeHighlight: Boolean = false
+) {
+    val activePack = iconPackOverride ?: com.example.data.LocalIconPack.current
+    val resolvedShape = when (activePack) {
+        com.example.data.GymIconPackId.LIQUID_FROST -> RoundedCornerShape(cornerRadius)
+        com.example.data.GymIconPackId.NOTHING_BLACK -> RoundedCornerShape((cornerRadius * 0.92f).coerceAtLeast(8.dp))
+        com.example.data.GymIconPackId.COLOR_OS_GLASS -> CircleShape
+        com.example.data.GymIconPackId.NOTHING_REDLINE -> CircleShape
+    }
+    val glyphTint = when (activePack) {
+        com.example.data.GymIconPackId.LIQUID_FROST -> tint
+        com.example.data.GymIconPackId.NOTHING_BLACK -> Color.White
+        com.example.data.GymIconPackId.COLOR_OS_GLASS -> if (activeHighlight) Color(0xFF1D5EFF) else tint
+        com.example.data.GymIconPackId.NOTHING_REDLINE -> if (activeHighlight) Color.White else tint
+    }
+
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(resolvedShape)
+                .then(
+                    when (activePack) {
+                        com.example.data.GymIconPackId.LIQUID_FROST -> {
+                            Modifier
+                                .background(accentWash.copy(alpha = if (accentWash == Color.Transparent) 0f else 0.20f))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.26f),
+                                            Color.White.copy(alpha = 0.12f),
+                                            Color.White.copy(alpha = 0.06f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.62f),
+                                            Color.White.copy(alpha = 0.24f),
+                                            Color.White.copy(alpha = 0.12f)
+                                        )
+                                    ),
+                                    shape = resolvedShape
+                                )
+                        }
+                        com.example.data.GymIconPackId.NOTHING_BLACK -> {
+                            Modifier
+                                .background(Color(0xFF0E0F12))
+                                .border(1.dp, Color.White.copy(alpha = 0.24f), resolvedShape)
+                        }
+                        com.example.data.GymIconPackId.COLOR_OS_GLASS -> {
+                            if (activeHighlight) {
+                                Modifier
+                                    .background(Color.White.copy(alpha = 0.94f))
+                                    .border(1.dp, Color.White, resolvedShape)
+                            } else {
+                                Modifier
+                                    .background(accentWash.copy(alpha = if (accentWash == Color.Transparent) 0f else 0.26f))
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = 0.28f),
+                                                Color.White.copy(alpha = 0.12f)
+                                            )
+                                        )
+                                    )
+                                    .border(1.dp, Color.White.copy(alpha = 0.44f), resolvedShape)
+                            }
+                        }
+                        com.example.data.GymIconPackId.NOTHING_REDLINE -> {
+                            Modifier
+                                .background(if (activeHighlight) Color(0xFFD71920) else Color(0xFF141517))
+                                .border(
+                                    width = 1.2.dp,
+                                    color = if (activeHighlight) Color(0xFFD71920) else Color.White.copy(alpha = 0.28f),
+                                    shape = resolvedShape
+                                )
+                        }
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (activePack == com.example.data.GymIconPackId.NOTHING_BLACK) {
+                // Signature Nothing Black dotted orbital ring around glyph
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val dots = 16
+                    val r = (this.size.minDimension / 2f) - 4.5.dp.toPx()
+                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                    for (i in 0 until dots) {
+                        val angle = (2.0 * kotlin.math.PI * i) / dots
+                        val dx = center.x + (r * kotlin.math.cos(angle)).toFloat()
+                        val dy = center.y + (r * kotlin.math.sin(angle)).toFloat()
+                        drawCircle(
+                            color = Color.White.copy(alpha = if (i % 2 == 0) 0.72f else 0.28f),
+                            radius = 1.15.dp.toPx(),
+                            center = Offset(dx, dy)
+                        )
+                    }
+                }
+            }
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = glyphTint,
+                modifier = Modifier.size(if (activePack == com.example.data.GymIconPackId.NOTHING_BLACK) iconSize * 0.86f else iconSize)
+            )
+        }
+        if (badgeCount > 0) {
+            val badgeBg = if (activePack == com.example.data.GymIconPackId.NOTHING_REDLINE || activePack == com.example.data.GymIconPackId.NOTHING_BLACK) {
+                Color(0xFFD71920)
+            } else {
+                Color.White
+            }
+            val badgeTextColor = if (badgeBg == Color.White) Color(0xFF141820) else Color.White
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(badgeBg)
+                    .border(1.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (badgeCount > 99) "99" else badgeCount.toString(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = badgeTextColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Square widget tile adapting cleanly across all Icon Packs (Liquid Frost specular glass,
+ * Nothing Black obsidian matrix, ColorOS soft depth glass, and Nothing Redline monochrome).
+ */
+@Composable
+fun LiquidGlassSquareWidget(
+    modifier: Modifier = Modifier,
+    badgeIcon: ImageVector? = null,
+    badgeTint: Color = Color.White,
+    accentWash: Color = Color.Transparent,
+    content: @Composable () -> Unit
+) {
+    val gymTheme = LocalGymTheme.current
+    val activePack = com.example.data.LocalIconPack.current
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .then(
+                when (activePack) {
+                    com.example.data.GymIconPackId.NOTHING_BLACK,
+                    com.example.data.GymIconPackId.NOTHING_REDLINE -> {
+                        Modifier
+                            .background(Color(0xFF141517))
+                            .border(
+                                width = 1.dp,
+                                color = if (activePack == com.example.data.GymIconPackId.NOTHING_REDLINE) {
+                                    Color(0x66D71920)
+                                } else {
+                                    Color.White.copy(alpha = 0.22f)
+                                },
+                                shape = shape
+                            )
+                    }
+                    com.example.data.GymIconPackId.COLOR_OS_GLASS -> {
+                        Modifier
+                            .background(
+                                if (accentWash == Color.Transparent) Color(0x46202836)
+                                else accentWash.copy(alpha = 0.30f)
+                            )
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.26f),
+                                        Color.White.copy(alpha = 0.08f)
+                                    )
+                                )
+                            )
+                            .border(1.2.dp, Color.White.copy(alpha = 0.48f), shape)
+                    }
+                    com.example.data.GymIconPackId.LIQUID_FROST -> {
+                        Modifier
+                            .background(
+                                if (accentWash == Color.Transparent) gymTheme.surface.copy(alpha = 0.34f)
+                                else accentWash.copy(alpha = 0.26f)
+                            )
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.24f),
+                                        Color.White.copy(alpha = 0.11f),
+                                        Color.White.copy(alpha = 0.05f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.56f),
+                                        Color.White.copy(alpha = 0.20f),
+                                        Color.White.copy(alpha = 0.10f)
+                                    )
+                                ),
+                                shape = shape
+                            )
+                    }
+                }
+            )
+    ) {
+        if (badgeIcon != null) {
+            val badgeContainer = when (activePack) {
+                com.example.data.GymIconPackId.NOTHING_REDLINE -> Color(0xFFD71920)
+                com.example.data.GymIconPackId.NOTHING_BLACK -> Color(0xFF23252A)
+                com.example.data.GymIconPackId.COLOR_OS_GLASS -> Color.White.copy(alpha = 0.88f)
+                com.example.data.GymIconPackId.LIQUID_FROST -> Color.White.copy(alpha = 0.18f)
+            }
+            val resolvedBadgeTint = if (activePack == com.example.data.GymIconPackId.COLOR_OS_GLASS) Color(0xFF1D5EFF) else badgeTint
+            val badgeShape = if (activePack == com.example.data.GymIconPackId.COLOR_OS_GLASS || activePack == com.example.data.GymIconPackId.NOTHING_REDLINE) CircleShape else RoundedCornerShape(8.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(26.dp)
+                    .clip(badgeShape)
+                    .background(badgeContainer)
+                    .border(0.8.dp, Color.White.copy(alpha = 0.40f), badgeShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = badgeIcon,
+                    contentDescription = null,
+                    tint = resolvedBadgeTint,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
         content()
     }
 }
@@ -451,21 +716,15 @@ fun MetricPill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.18f))
-                        .border(1.dp, accent.copy(alpha = 0.38f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = accent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+                LiquidGlassSquircleIcon(
+                    icon = icon,
+                    contentDescription = label,
+                    size = 32.dp,
+                    iconSize = 17.dp,
+                    cornerRadius = 10.dp,
+                    tint = Color.White,
+                    accentWash = accent
+                )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,

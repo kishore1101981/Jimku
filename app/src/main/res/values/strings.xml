@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Jimku Polam</string>
+    <string name="widget_nothing_hub_desc">Nothing OS style daily workout, weekly dot graph, group challenge progress, HR, steps &amp; quick start</string>
+    <string name="widget_nothing_compact_desc">Nothing OS compact daily sets, HR badge, steps &amp; quick start workout</string>
 </resources>

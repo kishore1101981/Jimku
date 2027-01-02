@@ -110,14 +110,17 @@ import com.example.data.ExerciseCatalog
 import com.example.data.FeedPost
 import com.example.data.FocusArea
 import com.example.data.GroupChallengeAlertCache
+import com.example.data.GymIconPackId
 import com.example.data.GymThemeCatalog
 import com.example.data.GymThemeManager
 import com.example.data.HealthDailyLog
+import com.example.data.IconPackManager
 import com.example.data.IronCoreRepository
 import com.example.data.JimkuAppUpdateController
 import com.example.data.JoinedChallengeSummary
 import com.example.data.UpdateAlertHistory
 import com.example.data.MealLog
+import com.example.data.NothingWidgetBridge
 import com.example.data.OwnerTelemetryRepository
 import com.example.data.PersonalRecord
 import com.example.data.ProgressPhotoMeta
@@ -140,6 +143,7 @@ import com.example.ui.components.GymThemeSheet
 import com.example.ui.components.IronCoreGlowSplash
 import com.example.ui.components.JimkuMeaningCatalog
 import com.example.ui.components.JimkuMeaningEasterEggDialog
+import com.example.ui.components.NothingWidgetSheet
 import com.example.ui.components.SecretOwnerSettingsSheet
 import com.example.ui.components.TripleTapDetector
 import com.example.ui.components.WatchCompanionSheet
@@ -173,44 +177,11 @@ class MainActivity : ComponentActivity() {
     private var openUpdatesSignal by mutableIntStateOf(0)
     private var autoStartUpdateSignal by mutableIntStateOf(0)
     private var openChallengesSignal by mutableIntStateOf(0)
+    private var widgetStartWorkoutSignal by mutableIntStateOf(0)
+    private var widgetStartRoutineId by mutableStateOf("")
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        // Configure Firebase App Check with launch intent BEFORE Compose UI, ViewModels, or Firebase calls.
-        configureAppCheck(this, intent)
-
-        if (intent?.getBooleanExtra("open_app_update_sheet", false) == true) {
-            openUpdatesSignal++
-        }
-        if (intent?.getBooleanExtra(ReminderScheduler.EXTRA_AUTO_START_UPDATE, false) == true) {
-            autoStartUpdateSignal++
-        }
-        if (intent?.getBooleanExtra(ReminderScheduler.EXTRA_OPEN_CHALLENGES_TAB, false) == true) {
-            openChallengesSignal++
-        }
-        enableEdgeToEdge()
-        setContent {
-            val activeThemeId by GymThemeManager.observe(applicationContext).collectAsStateWithLifecycle()
-            val activeGymTheme = GymThemeCatalog.findById(activeThemeId)
-            IronCoreTheme(gymTheme = activeGymTheme) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = activeGymTheme.background
-                ) {
-                    IronCoreAppContent(
-                        openUpdatesSignal = openUpdatesSignal,
-                        autoStartUpdateSignal = autoStartUpdateSignal,
-                        openChallengesSignal = openChallengesSignal
-                    )
-                }
-            }
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
         if (intent.getBooleanExtra("open_app_update_sheet", false)) {
             openUpdatesSignal++
         }
@@ -220,6 +191,50 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(ReminderScheduler.EXTRA_OPEN_CHALLENGES_TAB, false)) {
             openChallengesSignal++
         }
+        when (intent.getStringExtra(NothingWidgetBridge.EXTRA_WIDGET_ACTION)) {
+            NothingWidgetBridge.ACTION_START_WORKOUT -> {
+                widgetStartRoutineId = intent.getStringExtra(NothingWidgetBridge.EXTRA_WIDGET_ROUTINE_ID).orEmpty()
+                widgetStartWorkoutSignal++
+            }
+            NothingWidgetBridge.ACTION_OPEN_CHALLENGES -> {
+                openChallengesSignal++
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Configure Firebase App Check with launch intent BEFORE Compose UI, ViewModels, or Firebase calls.
+        configureAppCheck(this, intent)
+        handleIncomingIntent(intent)
+
+        enableEdgeToEdge()
+        setContent {
+            val activeThemeId by GymThemeManager.observe(applicationContext).collectAsStateWithLifecycle()
+            val activeIconPackId by IconPackManager.observe(applicationContext).collectAsStateWithLifecycle()
+            val activeGymTheme = GymThemeCatalog.findById(activeThemeId)
+            IronCoreTheme(gymTheme = activeGymTheme, iconPackId = activeIconPackId) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = activeGymTheme.background
+                ) {
+                    IronCoreAppContent(
+                        openUpdatesSignal = openUpdatesSignal,
+                        autoStartUpdateSignal = autoStartUpdateSignal,
+                        openChallengesSignal = openChallengesSignal,
+                        widgetStartWorkoutSignal = widgetStartWorkoutSignal,
+                        widgetStartRoutineId = widgetStartRoutineId
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
     }
 }
 
@@ -241,7 +256,9 @@ private val ironCoreTabs = listOf(
 private fun IronCoreAppContent(
     openUpdatesSignal: Int = 0,
     autoStartUpdateSignal: Int = 0,
-    openChallengesSignal: Int = 0
+    openChallengesSignal: Int = 0,
+    widgetStartWorkoutSignal: Int = 0,
+    widgetStartRoutineId: String = ""
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -271,9 +288,12 @@ private fun IronCoreAppContent(
 
     val controllerInstallNotice by updateController.installNotice.collectAsStateWithLifecycle()
     val activeThemeId by GymThemeManager.observe(context).collectAsStateWithLifecycle()
+    val activeIconPackId by IconPackManager.observe(context).collectAsStateWithLifecycle()
     var showAppUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
     var showGymThemeSheet by rememberSaveable { mutableStateOf(false) }
+    var gymThemeSheetTab by rememberSaveable { mutableIntStateOf(0) }
+    var openPhoneWidgetsSignal by remember { mutableIntStateOf(0) }
     var ownerOpenChallengesSignal by remember { mutableIntStateOf(0) }
     var showMeaningEasterEgg by rememberSaveable { mutableStateOf(false) }
     var easterEggGreeting by remember { mutableStateOf(JimkuMeaningCatalog.randomGreeting()) }
@@ -645,12 +665,22 @@ private fun IronCoreAppContent(
                     IronCoreAuthenticatedShell(
                         uid = uid,
                         openChallengesSignal = openChallengesSignal + ownerOpenChallengesSignal,
+                        openPhoneWidgetsSignal = openPhoneWidgetsSignal,
+                        widgetStartWorkoutSignal = widgetStartWorkoutSignal,
+                        widgetStartRoutineId = widgetStartRoutineId,
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = { showAppUpdateSheet = true },
                         onCheckForUpgrade = triggerCheckForUpgrade,
                         onOpenDiagnostics = { showDiagnosticsSheet = true },
                         onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
-                        onOpenGymThemes = { showGymThemeSheet = true },
+                        onOpenGymThemes = {
+                            gymThemeSheetTab = 0
+                            showGymThemeSheet = true
+                        },
+                        onOpenIconPacks = {
+                            gymThemeSheetTab = 1
+                            showGymThemeSheet = true
+                        },
                         onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                         onPreviewOpeningVideo = { showSplash = true },
                         onAccountSwitched = {
@@ -667,12 +697,22 @@ private fun IronCoreAppContent(
             guestMode -> {
                 IronCoreGuestShell(
                     openChallengesSignal = openChallengesSignal + ownerOpenChallengesSignal,
+                    openPhoneWidgetsSignal = openPhoneWidgetsSignal,
+                    widgetStartWorkoutSignal = widgetStartWorkoutSignal,
+                    widgetStartRoutineId = widgetStartRoutineId,
                     appUpdateState = appUpdateState,
                     onOpenAppUpdates = { showAppUpdateSheet = true },
                     onCheckForUpgrade = triggerCheckForUpgrade,
                     onOpenDiagnostics = { showDiagnosticsSheet = true },
                     onOpenSecretOwnerMenu = { showSecretOwnerMenu = true },
-                    onOpenGymThemes = { showGymThemeSheet = true },
+                    onOpenGymThemes = {
+                        gymThemeSheetTab = 0
+                        showGymThemeSheet = true
+                    },
+                    onOpenIconPacks = {
+                        gymThemeSheetTab = 1
+                        showGymThemeSheet = true
+                    },
                     onTriggerMeaningEasterEgg = openMeaningEasterEgg,
                     onPreviewOpeningVideo = { showSplash = true },
                     onAccountSwitched = {
@@ -938,6 +978,11 @@ private fun IronCoreAppContent(
                 onSelectTheme = { id ->
                     GymThemeManager.setTheme(context, id)
                 },
+                selectedIconPackId = activeIconPackId,
+                onSelectIconPack = { packId ->
+                    IconPackManager.setIconPack(context, packId)
+                },
+                initialTab = gymThemeSheetTab,
                 onDismiss = { showGymThemeSheet = false }
             )
         }
@@ -947,7 +992,11 @@ private fun IronCoreAppContent(
                 currentUserName = currentUser?.displayName ?: "Athlete",
                 currentWatchBrand = "Phone",
                 onOpenAppUpdates = { showAppUpdateSheet = true },
-                onOpenGymThemes = { showGymThemeSheet = true },
+                onOpenGymThemes = {
+                    gymThemeSheetTab = 0
+                    showGymThemeSheet = true
+                },
+                onOpenPhoneWidgets = { openPhoneWidgetsSignal++ },
                 onOpenChallenges = { ownerOpenChallengesSignal++ },
                 onDismiss = { showSecretOwnerMenu = false }
             )
@@ -959,12 +1008,16 @@ private fun IronCoreAppContent(
 private fun IronCoreAuthenticatedShell(
     uid: String,
     openChallengesSignal: Int = 0,
+    openPhoneWidgetsSignal: Int = 0,
+    widgetStartWorkoutSignal: Int = 0,
+    widgetStartRoutineId: String = "",
     appUpdateState: AppUpdateUiState,
     onOpenAppUpdates: () -> Unit,
     onCheckForUpgrade: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
     onOpenGymThemes: () -> Unit = {},
+    onOpenIconPacks: () -> Unit = {},
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
@@ -1072,6 +1125,10 @@ private fun IronCoreAuthenticatedShell(
     IronCoreDashboardScaffold(
         snackbarHostState = snackbarHostState,
         openChallengesSignal = openChallengesSignal,
+        openPhoneWidgetsSignal = openPhoneWidgetsSignal,
+        widgetStartWorkoutSignal = widgetStartWorkoutSignal,
+        widgetStartRoutineId = widgetStartRoutineId,
+        currentUserId = uid,
         profile = (profileState as? DataUiState.Success)?.data,
         prs = (prsState as? DataUiState.Success)?.data.orEmpty(),
         routines = (routinesState as? DataUiState.Success)?.data.orEmpty(),
@@ -1202,12 +1259,14 @@ private fun IronCoreAuthenticatedShell(
             val allIds = GroupChallengeAlertCache.loadJoinedChallenges(context).map { it.id } + chId
             vm.syncWatchedGroupChallenges(allIds.toSet())
         },
+        onUpdateChallenge = { id, t, d, g, a, days -> vm.updateChallenge(id, t, d, g, a, days) },
         onDeleteChallenge = { vm.deleteChallenge(it) },
         onAddProgressPhoto = { file, lbl, w, day -> vm.addProgressPhotoMeta(file, lbl, w, day) },
         onUnlockPro = { vm.updateProfile(proUnlocked = true) },
         onToggleReminder = { vm.updateProfile(reminderEnabled = it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
         onOpenGymThemes = onOpenGymThemes,
+        onOpenIconPacks = onOpenIconPacks,
         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
         appUpdateState = appUpdateState,
         onOpenAppUpdates = onOpenAppUpdates,
@@ -1222,12 +1281,16 @@ private fun IronCoreAuthenticatedShell(
 @Composable
 private fun IronCoreGuestShell(
     openChallengesSignal: Int = 0,
+    openPhoneWidgetsSignal: Int = 0,
+    widgetStartWorkoutSignal: Int = 0,
+    widgetStartRoutineId: String = "",
     appUpdateState: AppUpdateUiState,
     onOpenAppUpdates: () -> Unit,
     onCheckForUpgrade: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
     onOpenGymThemes: () -> Unit = {},
+    onOpenIconPacks: () -> Unit = {},
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
@@ -1266,6 +1329,10 @@ private fun IronCoreGuestShell(
     IronCoreDashboardScaffold(
         snackbarHostState = snackbarHostState,
         openChallengesSignal = openChallengesSignal,
+        openPhoneWidgetsSignal = openPhoneWidgetsSignal,
+        widgetStartWorkoutSignal = widgetStartWorkoutSignal,
+        widgetStartRoutineId = widgetStartRoutineId,
+        currentUserId = "",
         profile = profile,
         prs = prs,
         routines = routines,
@@ -1315,12 +1382,14 @@ private fun IronCoreGuestShell(
         onDeletePost = { vm.deletePost(it) },
         onCreateChallenge = { t, d, g, a, days, exIds -> vm.createChallenge(t, d, g, a, days, exIds) },
         onJoinChallenge = { chId, gName, _ -> vm.joinChallenge(chId, gName) },
+        onUpdateChallenge = { id, t, d, g, a, days -> vm.updateChallenge(id, t, d, g, a, days) },
         onDeleteChallenge = { vm.deleteChallenge(it) },
         onAddProgressPhoto = { file, lbl, w, day -> vm.addProgressPhoto(file, lbl, w, day) },
         onUnlockPro = { vm.unlockPro() },
         onToggleReminder = { vm.toggleReminder(it) },
         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
         onOpenGymThemes = onOpenGymThemes,
+        onOpenIconPacks = onOpenIconPacks,
         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
         appUpdateState = appUpdateState,
         onOpenAppUpdates = onOpenAppUpdates,
@@ -1341,6 +1410,10 @@ private fun IronCoreDashboardScaffold(
     onTriggerMeaningEasterEgg: () -> Unit,
     onPreviewOpeningVideo: () -> Unit = {},
     openChallengesSignal: Int = 0,
+    openPhoneWidgetsSignal: Int = 0,
+    widgetStartWorkoutSignal: Int = 0,
+    widgetStartRoutineId: String = "",
+    currentUserId: String = "",
     snackbarHostState: SnackbarHostState,
     profile: UserProfile?,
     prs: List<PersonalRecord>,
@@ -1386,12 +1459,14 @@ private fun IronCoreDashboardScaffold(
     onDeletePost: (String) -> Unit,
     onCreateChallenge: (String, String, String, FocusArea, Int, List<String>) -> Unit,
     onJoinChallenge: (String, String, Long) -> Unit,
+    onUpdateChallenge: (String, String, String, String, FocusArea, Int) -> Unit = { _, _, _, _, _, _ -> },
     onDeleteChallenge: (String) -> Unit = {},
     onAddProgressPhoto: (String, String, Double, Int) -> Unit,
     onUnlockPro: () -> Unit,
     onToggleReminder: (Boolean) -> Unit,
     onOpenSecretOwnerMenu: () -> Unit,
     onOpenGymThemes: () -> Unit = {},
+    onOpenIconPacks: () -> Unit = {},
     onAccountSwitched: () -> Unit = {},
     onSignedOut: () -> Unit
 ) {
@@ -1421,12 +1496,74 @@ private fun IronCoreDashboardScaffold(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var socialInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var showAppMenu by rememberSaveable { mutableStateOf(false) }
+    var showNothingWidgetSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(openChallengesSignal) {
         if (openChallengesSignal > 0) {
             socialInitialTab = 1
             selectedTab = 4
         }
+    }
+
+    LaunchedEffect(openPhoneWidgetsSignal) {
+        if (openPhoneWidgetsSignal > 0) {
+            showNothingWidgetSheet = true
+        }
+    }
+
+    val startRoutineById: (String) -> Unit = { routineId ->
+        val custom = routines.firstOrNull { it.id == routineId }
+        val starter = ExerciseCatalog.starterRoutines.firstOrNull { it.id == routineId }
+            ?: ExerciseCatalog.starterRoutines.first()
+        if (activeWorkout == null) {
+            if (custom != null) {
+                AppUsageTracker.logActivity(context, "WORKOUT", "Widget started ${custom.name}")
+                onStartWorkout(
+                    custom.name,
+                    FocusArea.fromWire(custom.focusArea),
+                    custom.exerciseIds,
+                    custom.restSeconds.toInt()
+                )
+            } else {
+                AppUsageTracker.logActivity(context, "WORKOUT", "Widget started ${starter.name}")
+                onStartWorkout(starter.name, starter.focusArea, starter.exerciseIds, starter.restSeconds)
+            }
+        }
+        selectedTab = 2
+    }
+
+    LaunchedEffect(widgetStartWorkoutSignal) {
+        if (widgetStartWorkoutSignal > 0) {
+            val targetId = widgetStartRoutineId.ifBlank {
+                NothingWidgetBridge.loadSnapshot(context).quickRoutineId
+            }
+            startRoutineById(targetId)
+        }
+    }
+
+    LaunchedEffect(
+        workoutLogs,
+        activeWorkout,
+        healthLogs,
+        challenges,
+        selectedChallengeId,
+        challengeTasks,
+        challengeCompletions,
+        routines,
+        currentUserId
+    ) {
+        NothingWidgetBridge.saveSnapshotFromState(
+            context = context,
+            workoutLogs = workoutLogs,
+            activeWorkout = activeWorkout,
+            healthLogs = healthLogs,
+            challenges = challenges,
+            selectedChallengeId = selectedChallengeId,
+            selectedTasks = challengeTasks,
+            selectedCompletions = challengeCompletions,
+            routines = routines,
+            currentUserId = currentUserId
+        )
     }
 
     // Pressing Back never exits the app: close Settings if open, otherwise navigate to Home
@@ -1624,6 +1761,8 @@ private fun IronCoreDashboardScaffold(
                         onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
                         onTriggerMeaningEasterEgg = onTriggerMeaningEasterEgg,
                         onOpenGymThemes = onOpenGymThemes,
+                        onOpenIconPacks = onOpenIconPacks,
+                        onOpenPhoneWidgets = { showNothingWidgetSheet = true },
                         appUpdateState = appUpdateState,
                         onOpenAppUpdates = onOpenAppUpdates
                     )
@@ -1706,6 +1845,7 @@ private fun IronCoreDashboardScaffold(
                         onDeletePost = onDeletePost,
                         onCreateChallenge = onCreateChallenge,
                         onJoinChallenge = onJoinChallenge,
+                        onUpdateChallenge = onUpdateChallenge,
                         onDeleteChallenge = onDeleteChallenge,
                         selectedChallengeId = selectedChallengeId,
                         challengeParticipants = challengeParticipants,
@@ -1777,10 +1917,24 @@ private fun IronCoreDashboardScaffold(
                 },
                 onPreviewOpeningVideo = onPreviewOpeningVideo,
                 onOpenGymThemes = onOpenGymThemes,
+                onOpenIconPacks = onOpenIconPacks,
+                onOpenPhoneWidgets = { showNothingWidgetSheet = true },
                 onOpenSecretOwnerMenu = onOpenSecretOwnerMenu,
                 onAccountSwitched = onAccountSwitched,
                 onSignedOut = onSignedOut,
                 onDismiss = { showAppMenu = false }
+            )
+        }
+
+        if (showNothingWidgetSheet) {
+            NothingWidgetSheet(
+                customRoutines = routines,
+                onStartRoutineFromPreview = { routineId -> startRoutineById(routineId) },
+                onOpenChallengesFromPreview = {
+                    socialInitialTab = 1
+                    selectedTab = 4
+                },
+                onDismiss = { showNothingWidgetSheet = false }
             )
         }
     }

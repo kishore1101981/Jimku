@@ -8,8 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
+import com.example.data.GymIconPackId
 import com.example.data.GymThemeCatalog
 import com.example.data.GymThemeSpec
+import com.example.data.LocalIconPack
 
 val LocalGymTheme = staticCompositionLocalOf { GymThemeCatalog.default }
 
@@ -55,9 +57,13 @@ private val IronCoreShapes = Shapes(
 @Composable
 fun IronCoreTheme(
     gymTheme: GymThemeSpec = GymThemeCatalog.default,
+    iconPackId: GymIconPackId = GymIconPackId.LIQUID_FROST,
     content: @Composable () -> Unit
 ) {
-    CompositionLocalProvider(LocalGymTheme provides gymTheme) {
+    CompositionLocalProvider(
+        LocalGymTheme provides gymTheme,
+        LocalIconPack provides iconPackId
+    ) {
         MaterialTheme(
             colorScheme = buildColorScheme(gymTheme),
             typography = IronCoreTypography,

@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.ironcore.vknqzr"
     minSdk = 24
     targetSdk = 37
-    versionCode = 29
-    versionName = "4.7"
+    versionCode = 30
+    versionName = "4.8"
 
     val rawGithubRepo = (System.getenv("GITHUB_REPOSITORY")
       ?: (project.findProperty("githubRepo") as? String)
@@ -61,6 +61,7 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      isDebuggable = false
       isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true
@@ -88,9 +89,13 @@ android {
       excludes += listOf(
         "**/*.proto",
         "DebugProbesKt.bin",
+        "kotlin/**/*.kotlin_builtins",
         "META-INF/INDEX.LIST",
         "META-INF/DEPENDENCIES",
-        "META-INF/*.version"
+        "META-INF/*.version",
+        "META-INF/**/*.txt",
+        "META-INF/**/LICENSE*",
+        "META-INF/*.kotlin_module"
       )
     }
     dex {
@@ -164,8 +169,9 @@ dependencies {
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.runner)
-  debugImplementation(libs.androidx.compose.ui.test.manifest)
-  debugImplementation(libs.androidx.compose.ui.tooling)
+  // Commented out from debug APK to keep installed size lightweight under 7 MB
+  // debugImplementation(libs.androidx.compose.ui.test.manifest)
+  // debugImplementation(libs.androidx.compose.ui.tooling)
   // "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }

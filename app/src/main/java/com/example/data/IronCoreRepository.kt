@@ -1023,6 +1023,43 @@ class IronCoreRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    suspend fun updateChallenge(
+        challengeId: String,
+        title: String,
+        description: String,
+        targetLabel: String,
+        focusArea: FocusArea,
+        durationDays: Int
+    ): Result<Unit> {
+        var path = "challenges/$challengeId"
+        return try {
+            requireUserId()
+            require(isValidDocId(challengeId)) { "Invalid challenge ID" }
+            val cleanTitle = title.trim()
+            require(cleanTitle.length in 3..60) { "Title must be 3-60 chars" }
+            val cleanDesc = description.trim()
+            require(cleanDesc.length in 3..240) { "Description must be 3-240 chars" }
+            val safeTarget = targetLabel.trim().ifBlank { "30 workouts" }.take(40)
+            val safeDays = durationDays.coerceIn(1, 365).toLong()
+            db.collection("challenges").document(challengeId).update(
+                mapOf(
+                    "title" to cleanTitle,
+                    "description" to cleanDesc,
+                    "targetLabel" to safeTarget,
+                    "focusArea" to focusArea.wireName,
+                    "durationDays" to safeDays,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     suspend fun deleteChallengeCascade(challengeId: String): Result<Unit> {
         var path = "challenges/$challengeId"
         return try {

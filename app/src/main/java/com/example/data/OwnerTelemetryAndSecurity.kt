@@ -59,10 +59,12 @@ data class AppUsageTelemetryDoc(
 data class OwnerGroupSummary(
     val id: String,
     val title: String,
+    val description: String = "",
     val creatorUid: String,
     val creatorName: String,
     val focusArea: String,
     val targetLabel: String,
+    val durationDays: Long = 30L,
     val participantsCount: Long,
     val tasksCount: Int,
     val completionsCount: Int,
@@ -518,10 +520,12 @@ class OwnerTelemetryRepository(context: Context) {
                 OwnerGroupSummary(
                     id = id,
                     title = doc.getString("title") ?: "Untitled Group",
+                    description = doc.getString("description") ?: "",
                     creatorUid = doc.getString("userId") ?: "",
                     creatorName = doc.getString("creatorName") ?: "Athlete",
                     focusArea = doc.getString("focusArea") ?: "FULL_BODY",
                     targetLabel = doc.getString("targetLabel") ?: "",
+                    durationDays = doc.getLong("durationDays") ?: 30L,
                     participantsCount = doc.getLong("participantsCount") ?: 0L,
                     tasksCount = tasksCount,
                     completionsCount = completionsCount,
@@ -534,6 +538,48 @@ class OwnerTelemetryRepository(context: Context) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.LIST, "challenges")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateGroupAsOwner(
+        challengeId: String,
+        title: String,
+        description: String,
+        targetLabel: String,
+        focusArea: FocusArea,
+        durationDays: Int
+    ): Result<Unit> {
+        if (!isVerifiedOwnerSignedIn()) {
+            return Result.failure(
+                SecurityException("Sign in with the verified owner Google account ($OWNER_ADMIN_EMAIL) to edit any group.")
+            )
+        }
+        val firestore = db ?: return Result.failure(
+            IllegalStateException("Cloud database is not configured in this build.")
+        )
+        return try {
+            val cleanTitle = title.trim()
+            require(cleanTitle.length in 3..60) { "Title must be 3-60 chars" }
+            val cleanDesc = description.trim()
+            require(cleanDesc.length in 3..240) { "Description must be 3-240 chars" }
+            val safeTarget = targetLabel.trim().ifBlank { "30 workouts" }.take(40)
+            val safeDays = durationDays.coerceIn(1, 365).toLong()
+            firestore.collection("challenges").document(challengeId).update(
+                mapOf(
+                    "title" to cleanTitle,
+                    "description" to cleanDesc,
+                    "targetLabel" to safeTarget,
+                    "focusArea" to focusArea.wireName,
+                    "durationDays" to safeDays,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "challenges/$challengeId")
             Result.failure(e)
         }
     }

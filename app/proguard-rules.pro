@@ -12,10 +12,9 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
--keepattributes SourceFile,LineNumberTable
--keepattributes Signature,*Annotation*,EnclosingMethod,InnerClasses
+# Keep minimal generic/annotation metadata needed by Gson/Firestore & Coroutines
+-keepattributes Signature,*Annotation*,InnerClasses
+-repackageclasses 'o'
 
 # Keep Firestore-serialized app data models (zero-arg constructors & fields)
 -keep class com.example.data.UserProfile { *; }
