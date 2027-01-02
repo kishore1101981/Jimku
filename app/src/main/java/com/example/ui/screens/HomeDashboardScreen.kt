@@ -137,6 +137,7 @@ fun HomeDashboardScreen(
     onOpenNfcShare: () -> Unit = {},
     appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
     onOpenAppUpdates: () -> Unit = {},
+    onOpenHeartRate: () -> Unit = {},
     watchMetricsSynced: Boolean = false
 ) {
     val context = LocalContext.current
@@ -708,7 +709,7 @@ fun HomeDashboardScreen(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(22.dp))
-                        .clickable { showCameraHrDialog = true }
+                        .clickable { onOpenHeartRate() }
                         .testTag("live_hr_sensor_card"),
                     containerColor = Color(0x3825303A)
                 ) {

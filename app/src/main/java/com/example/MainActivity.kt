@@ -56,11 +56,9 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import com.example.data.NfcShareManager
-import com.example.data.DistortionWaveManager
 import com.example.ui.components.ColorOsNfcGlowOverlay
 import com.example.ui.components.ColorOsNfcTouchToShareSheet
-import com.example.ui.components.DistortionWaveOverlay
-import com.example.ui.components.LiquidMetalIconContainer
+import com.example.ui.screens.HeartRateParticleScreen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -1103,8 +1101,6 @@ private fun IronCoreAppContent(
 
         // ColorOS 17 holographic head-to-head rainbow arc NFC glow overlay
         ColorOsNfcGlowOverlay()
-        // Liquid distortion wave ripples when buttons are pressed
-        DistortionWaveOverlay()
     }
 }
 
@@ -1602,6 +1598,7 @@ private fun IronCoreDashboardScaffold(
     var showAppMenu by rememberSaveable { mutableStateOf(false) }
     var showNothingWidgetSheet by rememberSaveable { mutableStateOf(false) }
     var showNfcShareSheet by rememberSaveable { mutableStateOf(false) }
+    var showHeartRateParticleScreen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(openChallengesSignal) {
         if (openChallengesSignal > 0) {
@@ -1700,25 +1697,19 @@ private fun IronCoreDashboardScaffold(
                             val selected = selectedTab == idx
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = {
-                                    selectedTab = idx
-                                    DistortionWaveManager.triggerWave(540f, 1850f)
-                                },
+                                onClick = { selectedTab = idx },
                                 icon = {
-                                    LiquidMetalIconContainer(isSelected = selected, size = 42.dp) {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label,
-                                            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
                                 },
                                 label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color.Transparent,
+                                    selectedIconColor = gymTheme.onPrimary,
                                     selectedTextColor = Color.White,
-                                    indicatorColor = Color.Transparent,
-                                    unselectedIconColor = Color.Transparent,
+                                    indicatorColor = gymTheme.primary,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             )
@@ -1738,24 +1729,18 @@ private fun IronCoreDashboardScaffold(
                             val selected = selectedTab == idx
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = {
-                                    selectedTab = idx
-                                    DistortionWaveManager.triggerWave(150f, 600f)
-                                },
+                                onClick = { selectedTab = idx },
                                 icon = {
-                                    LiquidMetalIconContainer(isSelected = selected, size = 42.dp) {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label,
-                                            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
                                 },
                                 label = { Text(tab.label) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = Color.Transparent,
+                                    selectedIconColor = gymTheme.onPrimary,
                                     selectedTextColor = Color.White,
-                                    indicatorColor = Color.Transparent
+                                    indicatorColor = gymTheme.primary
                                 )
                             )
                         }
@@ -1892,7 +1877,8 @@ private fun IronCoreDashboardScaffold(
                         onOpenPhoneWidgets = { showNothingWidgetSheet = true },
                         onOpenNfcShare = { showNfcShareSheet = true },
                         appUpdateState = appUpdateState,
-                        onOpenAppUpdates = onOpenAppUpdates
+                        onOpenAppUpdates = onOpenAppUpdates,
+                        onOpenHeartRate = { showHeartRateParticleScreen = true }
                     )
 
                     1 -> ExercisesScreen(
@@ -2070,6 +2056,14 @@ private fun IronCoreDashboardScaffold(
             ColorOsNfcTouchToShareSheet(
                 currentUserProfile = profile,
                 onDismiss = { showNfcShareSheet = false }
+            )
+        }
+
+        if (showHeartRateParticleScreen) {
+            val latestRecordedHr = healthLogs.firstOrNull()?.heartRateBpm ?: 72L
+            HeartRateParticleScreen(
+                initialBpm = if (latestRecordedHr > 0L) latestRecordedHr else 72L,
+                onDismiss = { showHeartRateParticleScreen = false }
             )
         }
     }
