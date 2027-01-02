@@ -709,7 +709,7 @@ fun HomeDashboardScreen(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(22.dp))
-                        .clickable { onOpenHeartRate() }
+                        .clickable { showCameraHrDialog = true }
                         .testTag("live_hr_sensor_card"),
                     containerColor = Color(0x3825303A)
                 ) {

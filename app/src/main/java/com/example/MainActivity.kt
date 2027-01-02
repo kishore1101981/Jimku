@@ -58,7 +58,6 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import com.example.data.NfcShareManager
 import com.example.ui.components.ColorOsNfcGlowOverlay
 import com.example.ui.components.ColorOsNfcTouchToShareSheet
-import com.example.ui.screens.HeartRateParticleScreen
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -1598,7 +1597,6 @@ private fun IronCoreDashboardScaffold(
     var showAppMenu by rememberSaveable { mutableStateOf(false) }
     var showNothingWidgetSheet by rememberSaveable { mutableStateOf(false) }
     var showNfcShareSheet by rememberSaveable { mutableStateOf(false) }
-    var showHeartRateParticleScreen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(openChallengesSignal) {
         if (openChallengesSignal > 0) {
@@ -1877,8 +1875,7 @@ private fun IronCoreDashboardScaffold(
                         onOpenPhoneWidgets = { showNothingWidgetSheet = true },
                         onOpenNfcShare = { showNfcShareSheet = true },
                         appUpdateState = appUpdateState,
-                        onOpenAppUpdates = onOpenAppUpdates,
-                        onOpenHeartRate = { showHeartRateParticleScreen = true }
+                        onOpenAppUpdates = onOpenAppUpdates
                     )
 
                     1 -> ExercisesScreen(
@@ -2056,14 +2053,6 @@ private fun IronCoreDashboardScaffold(
             ColorOsNfcTouchToShareSheet(
                 currentUserProfile = profile,
                 onDismiss = { showNfcShareSheet = false }
-            )
-        }
-
-        if (showHeartRateParticleScreen) {
-            val latestRecordedHr = healthLogs.firstOrNull()?.heartRateBpm ?: 72L
-            HeartRateParticleScreen(
-                initialBpm = if (latestRecordedHr > 0L) latestRecordedHr else 72L,
-                onDismiss = { showHeartRateParticleScreen = false }
             )
         }
     }
